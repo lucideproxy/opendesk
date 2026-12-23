@@ -2,7 +2,8 @@
 
 #import <Foundation/Foundation.h>
 
-static const CGFloat refresh_rate = 60;
+static const CGFloat fast_refresh_rate = 120;
+static const CGFloat usual_refresh_rate = 60;
 static const CGFloat side_in_millimeters = 600;
 
 @protocol ODVirtualMode
@@ -95,7 +96,7 @@ uint32_t od_monitor_display(void *monitor) {
   return ((__bridge id<ODVirtualDisplay>)monitor).displayID;
 }
 
-bool od_monitor_apply(void *monitor, int width, int height) {
+static bool apply_mode(void *monitor, int width, int height, CGFloat refresh_rate) {
   @autoreleasepool {
     @try {
       id<ODVirtualSettings> settings = [settings_class() new];
@@ -109,6 +110,11 @@ bool od_monitor_apply(void *monitor, int width, int height) {
       return false;
     }
   }
+}
+
+bool od_monitor_apply(void *monitor, int width, int height) {
+  return apply_mode(monitor, width, height, fast_refresh_rate) ||
+         apply_mode(monitor, width, height, usual_refresh_rate);
 }
 
 void od_monitor_release(void *monitor) {

@@ -13,7 +13,7 @@ const retina = 2
 
 type area struct{ x, y, width, height float64 }
 
-type mode struct{ points, pixels int }
+type mode struct{ points, pixels, hertz int }
 
 type screens struct {
 	main   func() uint32
@@ -39,7 +39,11 @@ func modeOf(id uint32) mode {
 		return mode{}
 	}
 	defer C.CGDisplayModeRelease(current)
-	return mode{points: int(C.CGDisplayModeGetWidth(current)), pixels: int(C.CGDisplayModeGetPixelWidth(current))}
+	return mode{
+		points: int(C.CGDisplayModeGetWidth(current)),
+		pixels: int(C.CGDisplayModeGetPixelWidth(current)),
+		hertz:  int(C.CGDisplayModeGetRefreshRate(current)),
+	}
 }
 
 func (a area) isEmpty() bool { return a.width <= 0 || a.height <= 0 }

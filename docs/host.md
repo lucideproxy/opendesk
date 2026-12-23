@@ -34,6 +34,7 @@ Each operating system implements the interfaces in `host/internal/media`, `host/
 - `VirtualMonitor` returns `errors.ErrUnsupported` when the platform can't create one. The settings window then leaves the option out.
 - Capture, the cursor and input have to agree on which display is shared, so on a Mac all three ask the same `Shared` value.
 - The monitor exists while someone watches and for 15 seconds after, so a reconnect finds its windows where they were. Turning the setting off or quitting removes it at once.
+- It refreshes 120 times a second, or 60 on a Mac that refuses that, so a viewer can choose 120 fps.
 - Its shorter side has at least 800 points and its longer side at most 2560. It changes size at most every 2 seconds, and the last size wins.
 - When it can't be created, or capture can't start on it, the host shows a problem and shares the main display.
 - `Config.MaxSize` turns with the display, so a portrait screen gets the longer limit for its height.
