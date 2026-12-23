@@ -16,11 +16,11 @@ import type { StatusTone } from "../../components/status.tsx";
 import { ROUTE_NAMES } from "../../lib/routes.ts";
 import type { ViewerCredentials } from "../../sdk.ts";
 import { KeyRow } from "./key-row.tsx";
-import { QUALITIES, type Quality } from "./quality.ts";
 import { SessionBanners } from "./session-banners.tsx";
 import { StatsPanel } from "./stats-panel.tsx";
 import { describeState } from "./status-copy.ts";
 import { StatusOverlay } from "./status-overlay.tsx";
+import { toStreamSettings, useStreamChoices } from "./stream-choices.ts";
 import { Toolbar } from "./toolbar.tsx";
 import { useAutoHide } from "./use-auto-hide.ts";
 import { useFullscreen } from "./use-fullscreen.ts";
@@ -54,10 +54,11 @@ export function RemoteSession({ machine, credentials, routes }: RemoteSessionPro
   const [notice, setNotice] = useState<NoticeCode | null>(null);
   const [problem, setProblem] = useState<OpenDeskError | null>(null);
   const [viewOnly, setViewOnly] = useState(false);
-  const [quality, setQuality] = useState<Quality>("best");
+  const [choices, choose] = useStreamChoices();
+  const [qualityOpen, setQualityOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   const [keyboard, setKeyboard] = useState<KeyboardState>({ open: false, modifiers: [] });
-  const toolbar = useAutoHide(state.status !== "connected");
+  const toolbar = useAutoHide(state.status !== "connected" || qualityOpen);
   const fullscreen = useFullscreen(stage);
   const visibleArea = useVisibleArea(keyboard.open);
   const canType = state.status === "connected" && state.canControl && !viewOnly;
@@ -100,7 +101,7 @@ export function RemoteSession({ machine, credentials, routes }: RemoteSessionPro
           hostKey={credentials.hostKey}
           getGrant={credentials.getGrant}
           viewOnly={viewOnly}
-          settings={QUALITIES[quality].settings}
+          settings={toStreamSettings(choices)}
           label={`Screen of ${machine.name}`}
           onStateChange={follow}
           onStats={(sample) =>
@@ -138,17 +139,17 @@ export function RemoteSession({ machine, credentials, routes }: RemoteSessionPro
         connection={summary.word}
         tone={summary.tone}
         visible={toolbar.visible}
+        stage={stage}
         exitRef={exit}
         viewOnly={viewOnly}
         canControl={state.status !== "connected" || state.canControl}
-        quality={quality}
+        choices={choices}
+        qualityOpen={qualityOpen}
         statsOpen={statsOpen}
         fullscreen={fullscreen}
         onViewOnly={setViewOnly}
-        onQuality={(next) => {
-          setQuality(next);
-          focusScreen();
-        }}
+        onChoose={choose}
+        onQuality={setQualityOpen}
         onPointerLock={() => desktop.current?.requestPointerLock()}
         onStats={setStatsOpen}
         onDone={focusScreen}

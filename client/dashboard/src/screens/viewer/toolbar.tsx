@@ -8,28 +8,33 @@ import {
   Minimize,
   MousePointer2,
   Power,
+  SlidersHorizontal,
 } from "lucide-react";
-import type { ComponentProps, MouseEvent, Ref } from "react";
+import type { ComponentProps, MouseEvent, Ref, RefObject } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Link } from "../../components/link.tsx";
 import { Status, type StatusTone } from "../../components/status.tsx";
 import { HOME } from "../../lib/router.ts";
-import { isQuality, QUALITIES, type Quality } from "./quality.ts";
+import { QualityPanel } from "./quality-panel.tsx";
+import type { StreamChoice, StreamChoices } from "./stream-choices.ts";
 
 export type ToolbarProps = {
   machineName: string;
   connection: string;
   tone: StatusTone;
   visible: boolean;
+  stage: RefObject<HTMLElement | null>;
   exitRef: Ref<HTMLSpanElement>;
   viewOnly: boolean;
   canControl: boolean;
-  quality: Quality;
+  choices: StreamChoices;
+  qualityOpen: boolean;
   statsOpen: boolean;
   fullscreen: { active: boolean; supported: boolean; toggle: () => void };
   onViewOnly: (viewOnly: boolean) => void;
-  onQuality: (quality: Quality) => void;
+  onChoose: (choice: StreamChoice, value: string) => void;
+  onQuality: (open: boolean) => void;
   onPointerLock: () => void;
   onStats: (open: boolean) => void;
   onDone: () => void;
@@ -99,6 +104,12 @@ export function Toolbar(props: ToolbarProps) {
         >
           Lock pointer
         </Tool>
+        <Popover open={props.qualityOpen} onOpenChange={props.onQuality}>
+          <PopoverTrigger render={<Tool icon={SlidersHorizontal}>Quality</Tool>} />
+          <PopoverContent container={props.stage} aria-label="Quality" sideOffset={14}>
+            <QualityPanel choices={props.choices} onChoose={props.onChoose} />
+          </PopoverContent>
+        </Popover>
         <Tool
           icon={ChartColumn}
           aria-pressed={statsOpen}
@@ -114,20 +125,6 @@ export function Toolbar(props: ToolbarProps) {
             {fullscreen.active ? "Exit full screen" : "Full screen"}
           </Tool>
         ) : null}
-        <NativeSelect
-          size="sm"
-          aria-label="Quality limit"
-          value={props.quality}
-          onChange={(event) => {
-            if (isQuality(event.target.value)) props.onQuality(event.target.value);
-          }}
-        >
-          {Object.entries(QUALITIES).map(([value, { label }]) => (
-            <NativeSelectOption key={value} value={value}>
-              {label}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
         <span ref={props.exitRef}>
           <Link
             href={HOME}

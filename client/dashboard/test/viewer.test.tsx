@@ -1,9 +1,11 @@
 import { pinned, resetSdk, sessions, type FakeSession } from "./support/fake-sdk.ts";
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, jest, test } from "bun:test";
+import { act } from "react";
 import { json, serve } from "./support/fake-server.ts";
 import { button, cleanup, click, find, render, see, settle, text, until } from "./support/ui.tsx";
 
 const { Viewer } = await import("../src/screens/viewer/viewer.tsx");
+const { HIDE_AFTER_MS } = await import("../src/screens/viewer/use-auto-hide.ts");
 
 const PINNED = "P".repeat(42) + "A";
 const studio = {
@@ -39,8 +41,27 @@ function surface(): HTMLElement {
   return element;
 }
 
+function during(work: () => unknown): Promise<void> {
+  return act(async () => {
+    work();
+    await Promise.resolve();
+  });
+}
+
+async function choose(label: string, option: string): Promise<void> {
+  const name = [...document.querySelectorAll("label")].find((node) => node.textContent === label);
+  const select = document.getElementById(name?.htmlFor ?? "") as HTMLSelectElement | null;
+  const wanted = [...(select?.options ?? [])].find((node) => node.textContent === option);
+  if (!select || !wanted) throw new Error(`no ${option} in ${label}`);
+  await settle(() => {
+    select.value = wanted.value;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+}
+
 beforeEach(() => {
   resetSdk();
+  localStorage.clear();
   pinned.set(studio.id, PINNED);
   serve({ "GET /api/machines": () => json([studio]) });
 });
@@ -124,21 +145,67 @@ describe("viewer", () => {
     );
   });
 
-  test("view only and quality change the running session", async () => {
-    const session = await openViewer();
+  test("view only changes the running session", async () => {
+    await openViewer();
     await emit("state", connected);
     await click(button("View only"));
     expect(surface().hasAttribute("inert")).toBe(true);
     expect(button("Lock pointer").disabled).toBe(true);
+  });
 
-    const select = document.querySelector<HTMLSelectElement>('select[aria-label="Quality limit"]');
-    if (!select) throw new Error("no quality select");
-    await settle(() => {
-      select.value = "saver";
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-    expect(session.settingsUpdates.at(-1)).toEqual({ maxKbps: 2000, maxFps: 30 });
+  test("resolution, frame rate and bitrate change the running session and are remembered", async () => {
+    const session = await openViewer();
+    await emit("state", connected);
+    await click(button("Quality"));
+    await choose("Resolution", "1080p");
+    await choose("Frame rate", "120 fps");
+    await choose("Bitrate", "50 Mbps");
+    const chosen = {
+      maxWidth: 1920,
+      maxHeight: 1080,
+      keepSize: true,
+      maxFps: 120,
+      maxKbps: 50_000,
+    };
+    expect(session.settingsUpdates.at(-1)).toEqual(chosen);
     expect(openSession()).toBe(session);
+
+    await cleanup();
+    const later = await openViewer();
+    expect(later).not.toBe(session);
+    expect(later.options.settings).toEqual(chosen);
+    await click(button("Quality"));
+    await choose("Resolution", "Automatic");
+    expect(later.settingsUpdates.at(-1)).toMatchObject({
+      maxWidth: 3840,
+      maxHeight: 2160,
+      keepSize: false,
+    });
+  });
+
+  test("ignores remembered settings it does not know", async () => {
+    localStorage.setItem("opendesk.stream", '{"resolution":"9000p","frameRate":"30"}');
+    expect((await openViewer()).options.settings).toEqual({ maxFps: 30, maxKbps: 20_000 });
+    await cleanup();
+    localStorage.setItem("opendesk.stream", "not json");
+    expect((await openViewer()).options.settings).toEqual({ maxFps: 60, maxKbps: 20_000 });
+  });
+
+  test("keeps the controls on screen while the quality panel is open", async () => {
+    const session = await openViewer();
+    const controls = find('[role="group"]', "Session controls");
+    jest.useFakeTimers();
+    try {
+      await during(() => session.emit("state", connected));
+      await during(() => button("Quality").click());
+      await during(() => jest.advanceTimersByTime(HIDE_AFTER_MS));
+      expect(controls.dataset["visible"]).toBe("true");
+      await during(() => button("Quality").click());
+      await during(() => jest.advanceTimersByTime(HIDE_AFTER_MS));
+      expect(controls.dataset["visible"]).toBe("false");
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   test("shows remote keys while the phone keyboard is open", async () => {

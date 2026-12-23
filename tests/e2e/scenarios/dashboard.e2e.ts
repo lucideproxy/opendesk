@@ -37,6 +37,35 @@ test("a new user signs up, pairs a machine and controls it from the dashboard", 
   await expect.poll(() => host.events()).toContainEqual(expect.objectContaining({ code: "KeyQ" }));
 });
 
+test("resolution and frame rate change while connected and are remembered", async ({ lab }) => {
+  const { page } = await controlFromDashboard(lab);
+  const video = page.locator("video");
+  const size = () => video.evaluate((shown: HTMLVideoElement) => shown.videoWidth);
+  const stats = page.getByRole("complementary");
+  await expect.poll(size).toBe(1920);
+
+  await page.mouse.move(640, 2);
+  await page.getByRole("button", { name: "Stats" }).click();
+  await page.mouse.move(640, 2);
+  await page.getByRole("button", { name: "Quality" }).click();
+  await page.getByLabel("Resolution").selectOption("720p");
+  await page.getByLabel("Frame rate").selectOption("30 fps");
+  await expect.poll(size).toBe(1280);
+  await expect(stats).toContainText("1280 × 720");
+  await expect(stats).toContainText(/rate(29|30|31) fps/);
+  await page.getByLabel("Resolution").selectOption("1080p");
+  await page.getByLabel("Frame rate").selectOption("60 fps");
+  await expect.poll(size).toBe(1920);
+  await expect(stats).toContainText(/rate(5[5-9]|6[0-5]) fps/);
+  await page.getByLabel("Resolution").selectOption("720p");
+
+  await page.keyboard.press("Escape");
+  await expect(page.getByLabel("Resolution")).toBeHidden();
+  await page.reload();
+  await expectMovingPicture(page);
+  await expect.poll(size).toBe(1280);
+});
+
 test("a phone taps, scrolls and types from the dashboard", async ({ lab }) => {
   const { host, page } = await controlFromDashboard(lab, devices["Pixel 7"]);
   const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
