@@ -131,7 +131,7 @@ A host serves one session at a time. If the new viewer is the same user, it repl
 
 ## Routes
 
-The server sends an ordered list made of `cloudflare`, `coturn` and `direct`. The viewer tries the route that last worked for that machine, then the rest in order. Every try is a new `session.request` with `attempt` increased by one and a new peer connection on both sides. A try that isn't connected after `routeTimeoutMs` is dropped.
+The server sends an ordered list made of `direct`, `cloudflare` and `coturn`. The viewer tries them in order. When it had to settle for a later one, it starts with that one for the next ten minutes, then goes back to the order of the list. Every try is a new `session.request` with `attempt` increased by one and a new peer connection on both sides. A try that isn't connected after `routeTimeoutMs` is dropped.
 
 On `cloudflare` and `coturn` the viewer uses `iceTransportPolicy: "relay"`. The host always uses `all`.
 

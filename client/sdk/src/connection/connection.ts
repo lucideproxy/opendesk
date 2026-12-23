@@ -36,14 +36,15 @@ export class Connection {
     const { signaling, ready } = await this.reachServer();
     if (!ready.hostOnline) throw new OpenDeskError("host-offline", "The host is offline");
     const triedRoutes: TriedRoute[] = [];
-    for (const route of orderRoutes(ready.routes, routes, recallRoute(machineId))) {
+    const remembered = recallRoute(machineId);
+    for (const route of orderRoutes(ready.routes, routes, remembered)) {
       onRoute(route);
       const grant = await grants.get();
       this.lifetime.signal.throwIfAborted();
       signaling.throwIfClosed();
       const reason = await this.tryRoute(signaling, route, grant, ready.routeTimeoutMs);
       if (reason === null && this.peer) {
-        rememberRoute(machineId, route);
+        if (route !== remembered) rememberRoute(machineId, route);
         return { peer: this.peer, route, canControl: grant.canControl };
       }
       if (reason !== null) triedRoutes.push({ route, reason });

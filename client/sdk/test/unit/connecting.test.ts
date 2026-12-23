@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { verifyDescription } from "@opendesk/grants";
 import { openDevice } from "../../src/device/index.ts";
 import { connect } from "../../src/index.ts";
@@ -17,7 +17,10 @@ let stage: Awaited<ReturnType<typeof setStage>>;
 beforeEach(async () => {
   stage = await setStage();
 });
-afterEach(() => stage.strike());
+afterEach(() => {
+  setSystemTime();
+  stage.strike();
+});
 
 test("connects over the first route and reports each state", async () => {
   const { host, view } = stage;
@@ -110,6 +113,34 @@ test("tries the route that last worked first", async () => {
   host.routes = ["cloudflare", "coturn", "direct"];
   await view().reaches("connected");
   expect(host.requests.map(({ route }) => route)).toEqual(["coturn"]);
+});
+
+test("goes back to the first route ten minutes after settling for another", async () => {
+  const { host, view } = stage;
+  const minutes = (count: number) => new Date(start + count * 60_000);
+  const start = Date.now();
+  host.routes = ["direct", "cloudflare"];
+  host.workingRoutes = new Set(["cloudflare"]);
+  const routesTried = async (time: Date) => {
+    setSystemTime(time);
+    host.requests.length = 0;
+    const viewer = view();
+    await viewer.reaches("connected");
+    viewer.session.close();
+    return host.requests.map(({ route }) => route);
+  };
+  expect(await routesTried(minutes(0))).toEqual(["direct", "cloudflare"]);
+  expect(await routesTried(minutes(9))).toEqual(["cloudflare"]);
+  expect(await routesTried(minutes(11))).toEqual(["direct", "cloudflare"]);
+  host.workingRoutes = new Set(["direct", "cloudflare"]);
+  expect(await routesTried(minutes(22))).toEqual(["direct"]);
+}, 5000);
+
+test("forgets a route that an older version remembered for good", async () => {
+  const { host, view } = stage;
+  localStorage.setItem(`opendesk.route.${MACHINE_ID}`, "cloudflare");
+  host.routes = ["direct", "cloudflare"];
+  expect((await view().reaches("connected")).route).toBe("direct");
 });
 
 test("connects when localStorage is unavailable", async () => {

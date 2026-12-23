@@ -27,8 +27,8 @@ describe("routes", () => {
 
   test("uses every configured route when none are listed", () => {
     expect(routesFor({})).toEqual(["direct"]);
-    expect(routesFor(coturn)).toEqual(["coturn", "direct"]);
-    expect(routesFor({ ...cloudflare, ...coturn })).toEqual(["cloudflare", "coturn", "direct"]);
+    expect(routesFor(coturn)).toEqual(["direct", "coturn"]);
+    expect(routesFor({ ...cloudflare, ...coturn })).toEqual(["direct", "cloudflare", "coturn"]);
   });
 
   test("refuses a listed route that is missing a setting", () => {

@@ -14,42 +14,42 @@ const knockOut = (route: "cloudflare" | "coturn" | "direct"): Action => ({
 
 describe("route attempts", () => {
   test("a dropped route is tried again before the next one takes over", () => {
-    const dropped = after([knockOut("cloudflare")]);
-    expect(dropped.phase).toMatchObject({ kind: "trying", route: "cloudflare" });
+    const dropped = after([knockOut("direct")]);
+    expect(dropped.phase).toMatchObject({ kind: "trying", route: "direct" });
     const next = after([SETTLE], dropped);
-    expect(next.phase).toMatchObject({ kind: "trying", route: "coturn" });
-    expect(laneState(next, "cloudflare")).toBe("unanswered");
-    expect(after([SETTLE], next).phase).toEqual({ kind: "connected", route: "coturn" });
+    expect(next.phase).toMatchObject({ kind: "trying", route: "cloudflare" });
+    expect(laneState(next, "direct")).toBe("unanswered");
+    expect(after([SETTLE], next).phase).toEqual({ kind: "connected", route: "cloudflare" });
   });
 
   test("the route that worked last is tried first", () => {
-    const onDirect = after([knockOut("cloudflare"), knockOut("coturn"), SETTLE, SETTLE, SETTLE]);
-    expect(onDirect.phase).toEqual({ kind: "connected", route: "direct" });
+    const onRelay = after([knockOut("direct"), knockOut("cloudflare"), SETTLE, SETTLE, SETTLE]);
+    expect(onRelay.phase).toEqual({ kind: "connected", route: "coturn" });
     const restored = after(
-      [{ type: "set-working", route: "cloudflare", working: true }, knockOut("direct")],
-      onDirect,
+      [{ type: "set-working", route: "direct", working: true }, knockOut("coturn")],
+      onRelay,
     );
-    expect(restored.phase).toMatchObject({ kind: "trying", route: "direct" });
-    expect(after([SETTLE], restored).phase).toMatchObject({ route: "cloudflare" });
+    expect(restored.phase).toMatchObject({ kind: "trying", route: "coturn" });
+    expect(after([SETTLE], restored).phase).toMatchObject({ route: "direct" });
   });
 
   test("a route that isn't in use can go without touching the connection", () => {
-    const changed = after([knockOut("direct")]);
-    expect(changed.phase).toEqual({ kind: "connected", route: "cloudflare" });
-    expect(laneState(changed, "direct")).toBe("off");
+    const changed = after([knockOut("coturn")]);
+    expect(changed.phase).toEqual({ kind: "connected", route: "direct" });
+    expect(laneState(changed, "coturn")).toBe("off");
   });
 
   test("fails when nothing answers and starts over when a route returns", () => {
     const failed = after([
+      knockOut("direct"),
       knockOut("cloudflare"),
       knockOut("coturn"),
-      knockOut("direct"),
       SETTLE,
       SETTLE,
       SETTLE,
     ]);
     expect(failed.phase).toEqual({ kind: "failed" });
-    const back = after([{ type: "set-working", route: "coturn", working: true }], failed);
-    expect(after([SETTLE, SETTLE], back).phase).toEqual({ kind: "connected", route: "coturn" });
+    const back = after([{ type: "set-working", route: "cloudflare", working: true }], failed);
+    expect(after([SETTLE, SETTLE], back).phase).toEqual({ kind: "connected", route: "cloudflare" });
   });
 });

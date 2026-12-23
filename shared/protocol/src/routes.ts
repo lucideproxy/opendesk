@@ -3,7 +3,7 @@ import * as v from "valibot";
 export const Route = v.picklist(["cloudflare", "coturn", "direct"]);
 export type Route = v.InferOutput<typeof Route>;
 
-export const DEFAULT_ROUTES: readonly Route[] = ["cloudflare", "coturn", "direct"];
+export const DEFAULT_ROUTES: readonly Route[] = ["direct", "cloudflare", "coturn"];
 export const DEFAULT_ROUTE_TIMEOUT_MS = 4000;
 
 export const IceServer = v.object({

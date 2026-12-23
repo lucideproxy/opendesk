@@ -1,4 +1,4 @@
-export const ROUTES = ["cloudflare", "coturn", "direct"] as const;
+export const ROUTES = ["direct", "cloudflare", "coturn"] as const;
 export type Route = (typeof ROUTES)[number];
 
 export type Phase =
@@ -16,10 +16,10 @@ export type Attempts = {
 export type Action = { type: "set-working"; route: Route; working: boolean } | { type: "settle" };
 
 export const INITIAL: Attempts = {
-  working: { cloudflare: true, coturn: true, direct: true },
-  lastWorked: "cloudflare",
+  working: { direct: true, cloudflare: true, coturn: true },
+  lastWorked: "direct",
   unanswered: [],
-  phase: { kind: "connected", route: "cloudflare" },
+  phase: { kind: "connected", route: "direct" },
 };
 
 function start(attempts: Attempts): Attempts {

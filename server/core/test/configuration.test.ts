@@ -36,10 +36,10 @@ describe("configuration", () => {
   });
 
   test("keeps the listed route order and drops routes without settings", () => {
-    expect(routesFor({ ...cloudflare, ...coturn })).toEqual(["cloudflare", "coturn", "direct"]);
-    expect(routesFor({ ...coturn, ROUTES: "direct,coturn,cloudflare" })).toEqual([
-      "direct",
+    expect(routesFor({ ...cloudflare, ...coturn })).toEqual(["direct", "cloudflare", "coturn"]);
+    expect(routesFor({ ...coturn, ROUTES: "cloudflare,coturn,direct" })).toEqual([
       "coturn",
+      "direct",
     ]);
     expect(routesFor({ ...cloudflare, TURN_KEY_ID: "", TURN_KEY_API_TOKEN: "" })).toEqual([
       "direct",

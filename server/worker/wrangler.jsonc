@@ -65,7 +65,7 @@
     "PUBLIC_ORIGIN": "",
     "EMAIL_FROM": "",
     "SIGNUP": "first",
-    "ROUTES": "cloudflare,coturn,direct",
+    "ROUTES": "direct,cloudflare,coturn",
     "ROUTE_TIMEOUT_MS": "",
     "COTURN_URLS": "",
     "STUN_URLS": "",

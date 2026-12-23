@@ -56,7 +56,7 @@ Without coturn you only need 80 and 443.
 
 ## Choosing routes
 
-`OPENDESK_ROUTES` is an ordered list of `cloudflare`, `coturn` and `direct`. The viewer tries them in that order, gives each one about four seconds (`ROUTE_TIMEOUT_MS`), and then remembers which one worked for each computer. The server won't start if a route you list is missing its settings.
+`OPENDESK_ROUTES` is an ordered list of `cloudflare`, `coturn` and `direct`. The viewer tries them in that order, gives each one about four seconds (`ROUTE_TIMEOUT_MS`), and for the next ten minutes starts with whichever one worked. The server won't start if a route you list is missing its settings.
 
 **`direct`** connects the two machines to each other. It costs you nothing and has the least delay, but it fails behind strict firewalls and some NATs, and each side learns the other's IP address. It finds public addresses through `stun:stun.cloudflare.com:3478`; with coturn running you can set `STUN_URLS=stun:turn.example.com:3478` to keep Cloudflare out of it. `STUN_URLS` takes at most eight comma-separated addresses, and so does `COTURN_URLS`, which Compose fills in for you.
 
@@ -64,14 +64,14 @@ Without coturn you only need 80 and 443.
 
 **`coturn`** relays through your own server, on your own domain, including over TLS. Relayed video uses your bandwidth both in and out, and you're the one keeping it patched and reachable.
 
-Putting a relay first works on more networks and keeps the viewer's IP address from the computer being controlled, at the price of some delay and relay traffic you didn't strictly need. It doesn't work the other way round: the computer still offers the viewer its own addresses. Putting `direct` first reverses the trade.
+Put `direct` first, with a relay after it for the networks that block it. That has the least delay and only uses the relay when it's needed. Putting a relay first keeps the viewer's IP address from the computer being controlled, at the price of some delay and relay traffic. It doesn't work the other way round: the computer still offers the viewer its own addresses.
 
 ## Running coturn
 
 Set these in `.env`, then run `docker compose up -d`:
 
 ```sh
-OPENDESK_ROUTES=coturn,direct
+OPENDESK_ROUTES=direct,coturn
 COMPOSE_PROFILES=coturn
 TURN_DOMAIN=turn.example.com
 TURN_EXTERNAL_IP=203.0.113.20
