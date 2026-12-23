@@ -61,7 +61,8 @@ func (s *source) Start(ctx context.Context, config media.Config, deliver func(me
 
 func (s *source) prepare(ctx context.Context, config media.Config, deliver func(media.Frame)) (*stream, error) {
 	initial := rate{kbps: config.BitrateKbps, fps: config.FPS}
-	sizer := newSizer(initial)
+	limit := sizeLimit{size: config.MaxSize, keep: config.KeepSize}
+	sizer := newSizer(initial, limit)
 	feed, err := s.open(ctx, config, sizer.demand())
 	if err != nil {
 		return nil, err
@@ -74,7 +75,7 @@ func (s *source) prepare(ctx context.Context, config media.Config, deliver func(
 	}
 	return &stream{
 		feed:       feed,
-		controls:   newControls(initial),
+		controls:   newControls(initial, limit),
 		newEncoder: s.newEncoder,
 		deliver:    deliver,
 		sizer:      sizer,
@@ -100,6 +101,10 @@ func (s *source) RequestKeyframe() { s.adjust((*controls).requestKeyframe) }
 func (s *source) SetBitrate(kbps int) { s.adjust(func(c *controls) { c.setBitrate(kbps) }) }
 
 func (s *source) SetFrameRate(fps int) { s.adjust(func(c *controls) { c.setFrameRate(fps) }) }
+
+func (s *source) SetMaxSize(size media.Size, keep bool) {
+	s.adjust(func(c *controls) { c.setLimit(sizeLimit{size: size, keep: keep}) })
+}
 
 func (s *source) Failed() <-chan error { return s.failures }
 

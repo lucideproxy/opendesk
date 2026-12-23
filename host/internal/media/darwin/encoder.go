@@ -38,6 +38,7 @@ type encoderFactory func(encoderSettings) (videoEncoder, error)
 
 type compressionSession struct {
 	handle *C.od_encoder
+	size   media.Size
 }
 
 func newEncoder(settings encoderSettings) (videoEncoder, error) {
@@ -53,11 +54,11 @@ func newEncoder(settings encoderSettings) (videoEncoder, error) {
 }
 
 func newCompressionSession(settings encoderSettings, lowLatency bool) (videoEncoder, error) {
-	session := &compressionSession{}
+	session := &compressionSession{size: settings.size}
 	status := C.od_encoder_create(C.od_encoder_settings{
 		width:       C.int(settings.size.Width),
 		height:      C.int(settings.size.Height),
-		fps:         C.int(settings.fps),
+		fps:         C.int(allowedFrameRate(settings.size, settings.fps)),
 		kbps:        C.int(settings.kbps),
 		baseline:    C.bool(settings.profile == media.ProfileBaseline),
 		low_latency: C.bool(lowLatency),
@@ -89,7 +90,8 @@ func (s *compressionSession) encode(picture *surface, forceKeyframe bool) (acces
 }
 
 func (s *compressionSession) setRate(kbps, fps int) error {
-	return encoderError("set encoder rate", C.od_encoder_set_rate(s.handle, C.int(kbps), C.int(fps)))
+	allowed := allowedFrameRate(s.size, fps)
+	return encoderError("set encoder rate", C.od_encoder_set_rate(s.handle, C.int(kbps), C.int(allowed)))
 }
 
 func (s *compressionSession) close() { C.od_encoder_destroy(s.handle) }

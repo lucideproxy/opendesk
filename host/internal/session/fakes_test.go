@@ -103,6 +103,8 @@ type fakeSource struct {
 	config    media.Config
 	bitrates  []int
 	rates     []int
+	sizes     []media.Size
+	keepsSize bool
 	keyframes int
 	started   bool
 	closed    bool
@@ -178,6 +180,12 @@ func (f *fakeSource) SetFrameRate(fps int) {
 	f.lock.Lock()
 	defer f.lock.Unlock()
 	f.rates = append(f.rates, fps)
+}
+
+func (f *fakeSource) SetMaxSize(size media.Size, keep bool) {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	f.sizes, f.keepsSize = append(f.sizes, size), keep
 }
 
 func (f *fakeSource) Failed() <-chan error { return f.failed }

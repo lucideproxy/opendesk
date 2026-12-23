@@ -15,6 +15,7 @@ import (
 var patternSize = media.Size{Width: 1920, Height: 1080}
 
 type patternFeed struct {
+	initial  media.Size
 	painter  *pattern.Painter
 	pool     *surfacePool
 	waiting  mailbox
@@ -24,16 +25,19 @@ type patternFeed struct {
 	painting sync.WaitGroup
 }
 
+func patternSizeFor(wanted demand) media.Size { return fit(patternSize, wanted.limit, largestArea) }
+
 func NewPatternSource() media.Source { return newSource(openPattern, newEncoder) }
 
-func openPattern(ctx context.Context, config media.Config, wanted demand) (feed, error) {
-	size := fit(patternSize, config.MaxSize, largestArea)
+func openPattern(ctx context.Context, _ media.Config, wanted demand) (feed, error) {
+	size := patternSizeFor(wanted)
 	pool, err := newSurfacePool(size)
 	if err != nil {
 		return nil, err
 	}
 	ctx, stop := context.WithCancel(ctx)
 	opened := &patternFeed{
+		initial:  size,
 		painter:  pattern.New(size),
 		pool:     pool,
 		demands:  newLatest[demand](),
@@ -56,6 +60,10 @@ func (p *patternFeed) paintUntilStopped(ctx context.Context, fps int) {
 			return
 		case wanted := <-p.demands:
 			schedule.changeRate(wanted.fps, frame)
+			if err := p.resize(patternSizeFor(wanted)); err != nil {
+				p.failures <- fmt.Errorf("resize test pattern: %w", err)
+				return
+			}
 		case <-next.C:
 			now := time.Now()
 			frame = schedule.frameAt(now)
@@ -66,6 +74,19 @@ func (p *patternFeed) paintUntilStopped(ctx context.Context, fps int) {
 		}
 		next.Reset(time.Until(schedule.deadline(frame + 1)))
 	}
+}
+
+func (p *patternFeed) resize(size media.Size) error {
+	if size == p.painter.Size() {
+		return nil
+	}
+	pool, err := newSurfacePool(size)
+	if err != nil {
+		return err
+	}
+	p.pool.release()
+	p.pool, p.painter = pool, pattern.New(size)
+	return nil
 }
 
 func (p *patternFeed) paint(frame uint32, capturedAt time.Time) error {
@@ -84,7 +105,7 @@ func (p *patternFeed) paint(frame uint32, capturedAt time.Time) error {
 	return nil
 }
 
-func (p *patternFeed) size() media.Size { return p.painter.Size() }
+func (p *patternFeed) size() media.Size { return p.initial }
 
 func (p *patternFeed) pictures() <-chan picture { return p.waiting }
 

@@ -76,8 +76,15 @@ type Wheel struct {
 type Release struct{}
 
 type Settings struct {
-	MaxKbps int `json:"maxKbps"`
-	MaxFPS  int `json:"maxFps"`
+	MaxKbps int           `json:"maxKbps"`
+	MaxFPS  int           `json:"maxFps"`
+	Size    *SettingsSize `json:"size,omitempty"`
+}
+
+type SettingsSize struct {
+	MaxWidth  int  `json:"maxWidth"`
+	MaxHeight int  `json:"maxHeight"`
+	Keep      bool `json:"keep"`
 }
 
 type Viewport struct {
@@ -157,10 +164,17 @@ func parseWheel(r *fields.Reader) Message {
 func parseRelease(*fields.Reader) Message { return Release{} }
 
 func parseSettings(r *fields.Reader) Message {
-	return Settings{
+	settings := Settings{
 		MaxKbps: int(r.Integer("maxKbps", 250, 100_000)),
 		MaxFPS:  int(r.Integer("maxFps", 1, 240)),
 	}
+	if r.Has("size") {
+		size := r.Object("size")
+		width, height := readMaxSize(size)
+		settings.Size = &SettingsSize{MaxWidth: width, MaxHeight: height, Keep: size.Bool("keep")}
+		r.Adopt("size", size)
+	}
+	return settings
 }
 
 func parseViewport(r *fields.Reader) Message {

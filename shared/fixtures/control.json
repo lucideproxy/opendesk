@@ -35,6 +35,16 @@
       "maxFps": 60
     },
     {
+      "type": "settings",
+      "maxKbps": 50000,
+      "maxFps": 120,
+      "size": {
+        "maxWidth": 1920,
+        "maxHeight": 1080,
+        "keep": true
+      }
+    },
+    {
       "type": "viewport",
       "width": 390,
       "height": 844
@@ -138,6 +148,25 @@
       "type": "settings",
       "maxKbps": 1,
       "maxFps": 60
+    },
+    {
+      "type": "settings",
+      "maxKbps": 8000,
+      "maxFps": 60,
+      "size": {
+        "maxWidth": 1920,
+        "keep": true
+      }
+    },
+    {
+      "type": "settings",
+      "maxKbps": 8000,
+      "maxFps": 60,
+      "size": {
+        "maxWidth": 10,
+        "maxHeight": 1080,
+        "keep": false
+      }
     },
     {
       "type": "viewport",

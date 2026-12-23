@@ -38,7 +38,6 @@ type attempt struct {
 	hostChallenge   string
 	config          Config
 	log             *slog.Logger
-	maxFPS          int
 	drawsCursor     bool
 
 	peer      *peer
@@ -77,7 +76,7 @@ func newAttempt(config Config, request protocol.SessionRequest, viewer viewer) (
 	a := &attempt{
 		id: sessionID{request.SessionID, request.Attempt}, viewer: viewer,
 		viewerChallenge: request.Challenge, hostChallenge: trust.RandomChallenge(),
-		config: config, maxFPS: request.Video.MaxFPS,
+		config:      config,
 		drawsCursor: request.Video.Cursor == protocol.CursorLocal,
 		log:         config.Log.With("session", request.SessionID, "attempt", request.Attempt),
 		peer:        created, track: newVideoTrack(), keyframes: newKeyframeRequests(),
@@ -212,12 +211,19 @@ func (a *attempt) receiveControl(message webrtc.DataChannelMessage) {
 	case protocol.Ping:
 		a.tell(protocol.Pong(parsed))
 	case protocol.Settings:
-		a.governor.setLimit(parsed.MaxKbps)
-		a.capture.setFrameRate(min(a.maxFPS, parsed.MaxFPS))
+		a.applySettings(parsed)
 	case protocol.Viewport:
 		a.monitor.Fit(display.Size(parsed))
 	default:
 		a.input.handleControl(parsed)
+	}
+}
+
+func (a *attempt) applySettings(settings protocol.Settings) {
+	a.governor.setLimit(settings.MaxKbps)
+	a.capture.setFrameRate(settings.MaxFPS)
+	if size := settings.Size; size != nil {
+		a.capture.setMaxSize(media.Size{Width: size.MaxWidth, Height: size.MaxHeight}, size.Keep)
 	}
 }
 

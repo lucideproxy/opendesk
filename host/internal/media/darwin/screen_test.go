@@ -117,7 +117,7 @@ func (f *fakeMac) start(waiting mailbox, config media.Config, wanted demand) (di
 	f.config, f.wanted = config, wanted
 	f.mailbox = waiting
 	f.capture = &fakeCapture{
-		mac: f, shown: f.display, pixels: fit(f.display, config.MaxSize, wanted.area), number: f.replaced,
+		mac: f, shown: f.display, pixels: fit(f.display, wanted.limit, wanted.area), number: f.replaced,
 		ended: make(chan error, 1),
 	}
 	return f.capture, nil
@@ -172,7 +172,7 @@ func (c *fakeCapture) reconfigure(ctx context.Context, wanted demand) error {
 		c.mac.hang("reconfigure")
 		c.mac.change(func() {
 			c.mac.wanted = wanted
-			c.pixels = fit(c.shown, c.mac.config.MaxSize, wanted.area)
+			c.pixels = fit(c.shown, wanted.limit, wanted.area)
 		})
 		return nil
 	})
@@ -468,12 +468,16 @@ func TestRestartedCaptureKeepsTheLatestSettings(t *testing.T) {
 			t.Fatal(err)
 		}
 		source.SetFrameRate(24)
+		source.SetMaxSize(media.Size{Width: 1920, Height: 1080}, true)
 		synctest.Wait()
 		mac.endCapture(errTemporary)
 		time.Sleep(time.Second)
 		mustClose(t, source)
 		if mac.count("start") != 2 || !mac.config.HideCursor || mac.wanted.fps != 24 {
 			t.Fatalf("restarted %d times with %+v and %+v", mac.count("start")-1, mac.config, mac.wanted)
+		}
+		if want := (media.Size{Width: 1662, Height: 1080}); mac.capture.pixels != want {
+			t.Fatalf("restarted at %v, want %v", mac.capture.pixels, want)
 		}
 	})
 }

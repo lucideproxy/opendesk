@@ -125,6 +125,16 @@ func TestFeedbackAndSettingsReachTheSource(t *testing.T) {
 	eventually(t, "new limits", source.inspect(func(s *fakeSource) bool {
 		return slices.Contains(s.bitrates, 2500) && slices.Contains(s.rates, 30)
 	}))
+	if source.inspect(func(s *fakeSource) bool { return len(s.sizes) > 0 })() {
+		t.Error("the size changed without being asked for")
+	}
+	chosen := media.Size{Width: 1280, Height: 720}
+	v.sendControl(protocol.Settings{
+		MaxKbps: 2500, MaxFPS: 120, Size: &protocol.SettingsSize{MaxWidth: 1280, MaxHeight: 720, Keep: true},
+	})
+	eventually(t, "a chosen size and a higher frame rate", source.inspect(func(s *fakeSource) bool {
+		return slices.Contains(s.sizes, chosen) && s.keepsSize && slices.Contains(s.rates, 120)
+	}))
 }
 
 func TestViewOnlyGrantCannotControl(t *testing.T) {

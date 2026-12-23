@@ -83,7 +83,7 @@ func startScreenCapture(
 		display:  media.Size{Width: int(display.width), Height: int(display.height)},
 		config:   config,
 	}
-	capture.pixels = fit(capture.display, config.MaxSize, wanted.area)
+	capture.pixels = fit(capture.display, wanted.limit, wanted.area)
 	settings := nativeSettings(capture.pixels, wanted.fps, config.HideCursor)
 	failure := C.od_capture_start(display, settings, C.uintptr_t(capture.handle), &capture.native)
 	if err := captureError(failure); err != nil {
@@ -100,7 +100,7 @@ func (s *screenCapture) stopped() <-chan error { return s.receiver.stopped }
 func (s *screenCapture) change() displayChange { return s.receiver.watch.change() }
 
 func (s *screenCapture) reconfigure(ctx context.Context, wanted demand) error {
-	settings := nativeSettings(fit(s.display, s.config.MaxSize, wanted.area), wanted.fps, s.config.HideCursor)
+	settings := nativeSettings(fit(s.display, wanted.limit, wanted.area), wanted.fps, s.config.HideCursor)
 	s.calls.Add(1)
 	return awaitDone(ctx, func() error {
 		defer s.calls.Done()

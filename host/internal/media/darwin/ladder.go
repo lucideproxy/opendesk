@@ -2,9 +2,13 @@
 
 package darwin
 
+import "github.com/lucideproxy/opendesk/host/internal/media"
+
 const (
 	largestArea         = 3840 * 2160
 	encodedPixelsPerSec = largestArea * 30
+	macroblockSide      = 16
+	macroblocksPerSec   = 2_073_600
 )
 
 type rung struct {
@@ -47,3 +51,9 @@ func rungBelow(area int) int {
 	}
 	return len(ladder) - 1
 }
+
+func allowedFrameRate(size media.Size, fps int) int {
+	return min(fps, macroblocksPerSec/(macroblocks(size.Width)*macroblocks(size.Height)))
+}
+
+func macroblocks(length int) int { return (length + macroblockSide - 1) / macroblockSide }

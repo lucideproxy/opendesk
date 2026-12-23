@@ -13,7 +13,7 @@ func nativeSettings(size media.Size, fps int, hideCursor bool) C.od_capture_sett
 	return C.od_capture_settings{
 		width:       C.int(size.Width),
 		height:      C.int(size.Height),
-		fps:         C.int(fps),
+		fps:         C.int(allowedFrameRate(size, fps)),
 		hide_cursor: C.bool(hideCursor),
 	}
 }

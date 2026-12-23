@@ -110,12 +110,13 @@ func (s *stream) applyWaitingControls() error {
 }
 
 func (s *stream) applyControls() error {
-	latest, keyframe := s.controls.take()
+	latest, limit, keyframe := s.controls.take()
 	if keyframe {
 		s.keyframeDue = true
 		s.refresh.Reset(s.refreshDelay())
 	}
 	s.sizer.setRate(latest)
+	s.sizer.setLimit(limit)
 	s.adjustFeed()
 	if latest == s.rate() {
 		return nil

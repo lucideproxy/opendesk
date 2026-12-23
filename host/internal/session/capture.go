@@ -49,6 +49,9 @@ func (c *capture) start(
 	if c.config.FPS != config.FPS {
 		source.SetFrameRate(c.config.FPS)
 	}
+	if c.config.MaxSize != config.MaxSize || c.config.KeepSize != config.KeepSize {
+		source.SetMaxSize(c.config.MaxSize, c.config.KeepSize)
+	}
 	return source.Failed(), nil
 }
 
@@ -78,6 +81,18 @@ func (c *capture) setFrameRate(fps int) {
 	c.config.FPS = fps
 	if c.source != nil {
 		c.source.SetFrameRate(fps)
+	}
+}
+
+func (c *capture) setMaxSize(size media.Size, keep bool) {
+	c.lock.Lock()
+	defer c.lock.Unlock()
+	if c.config.MaxSize == size && c.config.KeepSize == keep {
+		return
+	}
+	c.config.MaxSize, c.config.KeepSize = size, keep
+	if c.source != nil {
+		c.source.SetMaxSize(size, keep)
 	}
 }
 

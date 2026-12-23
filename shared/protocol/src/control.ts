@@ -1,5 +1,6 @@
 import * as v from "valibot";
 import { NoticeCode } from "./codes.ts";
+import { MaxHeight, MaxWidth } from "./picture-size.ts";
 
 const Unit = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(65_535));
 const Finite = v.pipe(v.number(), v.finite());
@@ -30,6 +31,7 @@ export const SettingsMessage = v.object({
   type: v.literal("settings"),
   maxKbps: v.pipe(v.number(), v.integer(), v.minValue(250), v.maxValue(100_000)),
   maxFps: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(240)),
+  size: v.optional(v.object({ maxWidth: MaxWidth, maxHeight: MaxHeight, keep: v.boolean() })),
 });
 
 export const MAX_VIEWPORT_SIDE = 16_384;

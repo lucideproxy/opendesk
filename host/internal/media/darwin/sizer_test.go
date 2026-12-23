@@ -9,10 +9,18 @@ import (
 	"github.com/lucideproxy/opendesk/host/internal/media"
 )
 
-var retina = media.Size{Width: 3326, Height: 2160}
+var (
+	retina    = media.Size{Width: 3326, Height: 2160}
+	automatic = sizeLimit{size: media.Size{Width: 3840, Height: 2160}}
+)
+
+func sizeOf(sizes *sizer) media.Size {
+	wanted := sizes.demand()
+	return fit(retina, wanted.limit, wanted.area)
+}
 
 func sizeFor(kbps, fps int) media.Size {
-	return fit(retina, media.Size{Width: 3840, Height: 2160}, newSizer(rate{kbps: kbps, fps: fps}).demand().area)
+	return sizeOf(newSizer(rate{kbps: kbps, fps: fps}, automatic))
 }
 
 func TestSizesForBitrates(t *testing.T) {
@@ -47,7 +55,7 @@ func review(sizes *sizer, start time.Time, length time.Duration, kbps func(step 
 func steady(kbps int) func(int) int { return func(int) int { return kbps } }
 
 func TestBitrateMustHoldBeforeTheSizeMoves(t *testing.T) {
-	sizes := newSizer(rate{kbps: 6000, fps: 60})
+	sizes := newSizer(rate{kbps: 6000, fps: 60}, automatic)
 	start := sizes.demand().area
 	now := review(sizes, time.Now(), 1500*time.Millisecond, steady(2000))
 	if sizes.demand().area != start {
@@ -73,7 +81,7 @@ func TestBitrateMustHoldBeforeTheSizeMoves(t *testing.T) {
 }
 
 func TestBitrateNoiseAroundAThresholdDoesNotFlap(t *testing.T) {
-	sizes := newSizer(rate{kbps: 6000, fps: 60})
+	sizes := newSizer(rate{kbps: 6000, fps: 60}, automatic)
 	changes, previous, now := 0, sizes.demand().area, time.Now()
 	for index := range 600 {
 		now = review(sizes, now, sizeReviewInterval, steady([]int{3150, 3500, 3250, 3450}[index%4]))
@@ -107,7 +115,7 @@ func (m *encoderModel) run(length time.Duration) int {
 }
 
 func TestSlowEncoderGetsSmallerPicturesWithoutFlapping(t *testing.T) {
-	model := &encoderModel{sizes: newSizer(rate{kbps: 20000, fps: 60}), now: time.Now()}
+	model := &encoderModel{sizes: newSizer(rate{kbps: 20000, fps: 60}, automatic), now: time.Now()}
 	model.cost = func(area int) time.Duration { return time.Duration(area) * 5 }
 	model.run(3 * time.Second)
 	if took := model.cost(model.sizes.demand().area); took > frameInterval(60)*overloadPercent/100 {
@@ -119,7 +127,7 @@ func TestSlowEncoderGetsSmallerPicturesWithoutFlapping(t *testing.T) {
 }
 
 func TestSizeReturnsWhenTheEncoderRecovers(t *testing.T) {
-	sizes := newSizer(rate{kbps: 20000, fps: 60})
+	sizes := newSizer(rate{kbps: 20000, fps: 60}, automatic)
 	full := sizes.demand().area
 	model := &encoderModel{sizes: sizes, now: time.Now(), cost: func(int) time.Duration { return 25 * time.Millisecond }}
 	model.run(5 * time.Second)
@@ -134,7 +142,7 @@ func TestSizeReturnsWhenTheEncoderRecovers(t *testing.T) {
 }
 
 func TestOccasionalPicturesDoNotCountAsOverload(t *testing.T) {
-	sizes := newSizer(rate{kbps: 20000, fps: 60})
+	sizes := newSizer(rate{kbps: 20000, fps: 60}, automatic)
 	full, now := sizes.demand().area, time.Now()
 	for range 200 {
 		now = now.Add(500 * time.Millisecond)
@@ -142,5 +150,26 @@ func TestOccasionalPicturesDoNotCountAsOverload(t *testing.T) {
 	}
 	if sizes.demand().area != full {
 		t.Fatal("rare slow pictures lowered the size")
+	}
+}
+
+func TestAChosenSizeIsKeptUntilItIsAutomaticAgain(t *testing.T) {
+	sizes := newSizer(rate{kbps: 20000, fps: 60}, automatic)
+	before := sizeOf(sizes)
+	sizes.setLimit(sizeLimit{size: media.Size{Width: 3840, Height: 2160}, keep: true})
+	if got := sizeOf(sizes); got != retina {
+		t.Fatalf("the full size gives %v, want %v", got, retina)
+	}
+	model := &encoderModel{sizes: sizes, now: time.Now(), cost: func(int) time.Duration { return 25 * time.Millisecond }}
+	if changes := model.run(time.Minute); changes != 0 {
+		t.Fatalf("a slow encoder changed a chosen size %d times", changes)
+	}
+	sizes.setLimit(sizeLimit{size: media.Size{Width: 1280, Height: 720}, keep: true})
+	if got, want := sizeOf(sizes), (media.Size{Width: 1108, Height: 720}); got != want {
+		t.Fatalf("720p gives %v, want %v", got, want)
+	}
+	sizes.setLimit(automatic)
+	if got := sizeOf(sizes); got != before {
+		t.Fatalf("automatic gives %v again, want %v", got, before)
 	}
 }

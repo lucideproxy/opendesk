@@ -3,6 +3,7 @@
 package darwin
 
 import (
+	"slices"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -136,6 +137,62 @@ func TestBitrateChangesOutputSize(t *testing.T) {
 	t.Logf("average frame: %d bytes at 300 kbps, %d bytes at 20000 kbps", low, high)
 	if high < 2*low {
 		t.Fatalf("raising the bitrate moved the average frame from %d to %d bytes", low, high)
+	}
+}
+
+func TestTheSizeChangesWhileStreaming(t *testing.T) {
+	source, recorded := startPattern(t, hd)
+	recorded.waitForCount(t, 10)
+	source.SetMaxSize(media.Size{Width: 1920, Height: 1080}, true)
+	source.SetFrameRate(120)
+	raised := recorded.count()
+	recorded.waitForCount(t, raised+60)
+	assertNoFailure(t, source)
+	decoding := decoder.New()
+	defer decoding.Close()
+	var sizes []media.Size
+	for _, frame := range recorded.since(0) {
+		picture, err := decoding.Decode(frame.Data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if size := (media.Size{Width: picture.Width, Height: picture.Height}); !slices.Contains(sizes, size) {
+			sizes = append(sizes, size)
+		}
+	}
+	if want := []media.Size{hd.MaxSize, patternSize}; !slices.Equal(sizes, want) {
+		t.Fatalf("the picture was %v, want %v", sizes, want)
+	}
+}
+
+func TestTheEncoderAcceptsEverySizeAtEveryFrameRate(t *testing.T) {
+	for _, profile := range []media.Profile{media.ProfileHigh, media.ProfileBaseline} {
+		for _, native := range []media.Size{{Width: 8000, Height: 8000}, {Width: 9000, Height: 3000}, {Width: 3840, Height: 2160}, retina, patternSize} {
+			size := fit(native, media.Size{}, largestArea)
+			encoder, err := newEncoder(encoderSettings{size: size, fps: 30, kbps: 20000, profile: profile})
+			if err != nil {
+				t.Fatal(err)
+			}
+			pool, err := newSurfacePool(size)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, fps := range []int{120, 240} {
+				if err := encoder.setRate(20000, fps); err != nil {
+					t.Fatal(err)
+				}
+				shown, err := pool.take()
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := encoder.encode(shown, true); err != nil {
+					t.Errorf("%v at %d fps with profile %d: %v", size, fps, profile, err)
+				}
+				shown.release()
+			}
+			encoder.close()
+			pool.release()
+		}
 	}
 }
 

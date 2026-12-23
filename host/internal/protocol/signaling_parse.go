@@ -166,10 +166,11 @@ func readSDP(r *fields.Reader) string {
 
 func readVideo(r *fields.Reader) VideoRequest {
 	child := r.Object("video")
+	width, height := readMaxSize(child)
 	video := VideoRequest{
 		Codecs:    fields.EachOf(child, "codecs", CodecH264High, CodecH264Baseline),
-		MaxWidth:  int(child.Integer("maxWidth", 320, 7680)),
-		MaxHeight: int(child.Integer("maxHeight", 240, 4320)),
+		MaxWidth:  width,
+		MaxHeight: height,
 		MaxFPS:    int(child.Integer("maxFps", 1, 240)),
 	}
 	if child.Has("cursor") {
@@ -180,6 +181,10 @@ func readVideo(r *fields.Reader) VideoRequest {
 	}
 	r.Adopt("video", child)
 	return video
+}
+
+func readMaxSize(r *fields.Reader) (width, height int) {
+	return int(r.Integer("maxWidth", 320, 7680)), int(r.Integer("maxHeight", 240, 4320))
 }
 
 func readIceServers(r *fields.Reader) []IceServer {

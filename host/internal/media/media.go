@@ -25,6 +25,7 @@ const (
 
 type Config struct {
 	MaxSize     Size
+	KeepSize    bool
 	FPS         int
 	BitrateKbps int
 	Profile     Profile
@@ -44,6 +45,7 @@ type Source interface {
 	RequestKeyframe()
 	SetBitrate(kbps int)
 	SetFrameRate(fps int)
+	SetMaxSize(size Size, keep bool)
 	Failed() <-chan error
 	Close() error
 }

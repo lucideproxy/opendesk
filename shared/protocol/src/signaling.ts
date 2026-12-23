@@ -1,6 +1,7 @@
 import * as v from "valibot";
 import { EndCode, RejectCode, ServerErrorCode } from "./codes.ts";
 import { Digest, Id, MAX_MESSAGE_BYTES, PublicKey, Signature, Token } from "./ids.ts";
+import { MaxHeight, MaxWidth } from "./picture-size.ts";
 import { IceServers, Route } from "./routes.ts";
 
 const Attempt = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(1_000_000));
@@ -8,8 +9,8 @@ const Sdp = v.pipe(v.string(), v.minLength(1), v.maxLength(65_536));
 
 export const VideoRequest = v.object({
   codecs: v.pipe(v.array(v.picklist(["h264-high", "h264-baseline"])), v.minLength(1)),
-  maxWidth: v.pipe(v.number(), v.integer(), v.minValue(320), v.maxValue(7680)),
-  maxHeight: v.pipe(v.number(), v.integer(), v.minValue(240), v.maxValue(4320)),
+  maxWidth: MaxWidth,
+  maxHeight: MaxHeight,
   maxFps: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(240)),
   cursor: v.optional(v.picklist(["video", "local"])),
 });
