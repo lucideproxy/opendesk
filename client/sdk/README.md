@@ -52,12 +52,12 @@ session.close();
 
 `getGrant` gets a public key that is new for each session. It is called for every new connection and again when a grant is about to expire, so sign a fresh one every time. If it takes longer than 30 seconds, that attempt fails with `grant-failed`.
 
-| Option     | Meaning                                                                                                                        |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `input`    | The element that takes mouse and keyboard, or `null`. Keep your toolbar outside it                                             |
-| `viewOnly` | Never send input, even when the grant allows control                                                                           |
-| `routes`   | The routes to allow, in order: `cloudflare`, `coturn`, `direct`                                                                |
-| `settings` | `maxWidth`, `maxHeight`, `maxFps`, `maxKbps`. Change the last two with `updateSettings`. A portrait screen swaps the first two |
+| Option     | Meaning                                                                            |
+| ---------- | ---------------------------------------------------------------------------------- |
+| `input`    | The element that takes mouse and keyboard, or `null`. Keep your toolbar outside it |
+| `viewOnly` | Never send input, even when the grant allows control                               |
+| `routes`   | The routes to allow, in order: `cloudflare`, `coturn`, `direct`                    |
+| `settings` | `maxWidth`, `maxHeight`, `maxFps`, `maxKbps` and `keepSize`, described below       |
 
 | Event      | Value                                                                              |
 | ---------- | ---------------------------------------------------------------------------------- |
@@ -69,6 +69,22 @@ session.close();
 | `keyboard` | `open`, and the `modifiers` waiting for the next key                               |
 
 `on` returns a function that removes the listener.
+
+## Resolution, frame rate and bitrate
+
+Pass `settings` to `connect`, or call `updateSettings` at any time to change them while connected. What you leave out stays as it was.
+
+```ts
+session.updateSettings({ maxWidth: 1920, maxHeight: 1080, keepSize: true });
+session.updateSettings({ maxFps: 120, maxKbps: 50_000 });
+```
+
+| Setting                 | Starts at   | Meaning                                                                                            |
+| ----------------------- | ----------- | -------------------------------------------------------------------------------------------------- |
+| `maxWidth`, `maxHeight` | 3840 × 2160 | The largest picture to send. It keeps the shape of the screen, and a portrait screen swaps them    |
+| `keepSize`              | `false`     | Keep that size and drop frames, instead of sending a smaller picture when the host is too slow     |
+| `maxFps`                | 60          | From 1 to 240. The host's screen and encoder can be slower                                         |
+| `maxKbps`               | 20,000      | From 250 to 100,000. The host sends less when the connection can't carry it, and never over 50,000 |
 
 ## Phones and tablets
 

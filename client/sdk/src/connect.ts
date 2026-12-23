@@ -11,7 +11,7 @@ export interface Session {
     name: Name,
     listener: (value: SessionEvents[Name]) => void,
   ): () => void;
-  updateSettings(settings: Pick<StreamSettings, "maxFps" | "maxKbps">): void;
+  updateSettings(settings: StreamSettings): void;
   openKeyboard(): void;
   closeKeyboard(): void;
   pressKey(code: string): void;

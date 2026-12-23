@@ -338,13 +338,17 @@ test("retries blocked playback on the next gesture", async () => {
 
 test("sends the stream settings and later changes to the host", async () => {
   const { host, view } = stage;
+  const hd = { maxWidth: 1280, maxHeight: 720, keep: false };
+  const fullHd = { maxWidth: 1920, maxHeight: 1080, keep: true };
   const viewer = view({ settings: { maxKbps: 8000, maxFps: 30, maxWidth: 1280, maxHeight: 720 } });
   await viewer.reaches("connected");
   expect(host.lastRequest.video).toMatchObject({ maxWidth: 1280, maxHeight: 720, maxFps: 30 });
   viewer.session.updateSettings({ maxKbps: 4000 });
+  viewer.session.updateSettings({ maxWidth: 1920, maxHeight: 1080, maxFps: 120, keepSize: true });
   expect(host.peer.control.control.filter(({ type }) => type === "settings")).toEqual([
-    { type: "settings", maxKbps: 8000, maxFps: 30 },
-    { type: "settings", maxKbps: 4000, maxFps: 30 },
+    { type: "settings", maxKbps: 8000, maxFps: 30, size: hd },
+    { type: "settings", maxKbps: 4000, maxFps: 30, size: hd },
+    { type: "settings", maxKbps: 4000, maxFps: 120, size: fullHd },
   ]);
 });
 

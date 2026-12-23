@@ -11,6 +11,7 @@ import { useKeyboardRelease } from "./keyboard-release.ts";
 import {
   type ConnectOptions,
   connect,
+  DEFAULT_SETTINGS,
   type GetGrant,
   type KeyboardState,
   type ModifierKey,
@@ -98,7 +99,13 @@ export function useRemoteDesktop(options: UseRemoteDesktopOptions): RemoteDeskto
   const serverUrl = String(options.serverUrl);
   const { machineId, hostKey } = options;
   const routes = options.routes?.join(",");
-  const { maxWidth, maxHeight, maxFps, maxKbps } = options.settings ?? {};
+  const {
+    maxWidth = DEFAULT_SETTINGS.maxWidth,
+    maxHeight = DEFAULT_SETTINGS.maxHeight,
+    maxFps = DEFAULT_SETTINGS.maxFps,
+    maxKbps = DEFAULT_SETTINGS.maxKbps,
+    keepSize = DEFAULT_SETTINGS.keepSize,
+  } = options.settings ?? {};
 
   const change = useCallback((patch: Partial<Snapshot>) => {
     setSnapshot((previous) => ({ ...previous, ...patch }));
@@ -127,7 +134,7 @@ export function useRemoteDesktop(options: UseRemoteDesktopOptions): RemoteDeskto
       input,
       getGrant: (request) => latest.current.getGrant(request),
       routes: routes === undefined ? undefined : (routes.split(",").filter(Boolean) as Route[]),
-      settings: { ...latest.current.settings, maxWidth, maxHeight },
+      settings: latest.current.settings,
     };
     let session: Session;
     try {
@@ -168,27 +175,15 @@ export function useRemoteDesktop(options: UseRemoteDesktopOptions): RemoteDeskto
       session.close();
       setSnapshot(IDLE);
     };
-  }, [
-    video,
-    input,
-    serverUrl,
-    machineId,
-    hostKey,
-    routes,
-    maxWidth,
-    maxHeight,
-    generation,
-    change,
-    fail,
-  ]);
+  }, [video, input, serverUrl, machineId, hostKey, routes, generation, change, fail]);
 
   useEffect(() => {
     try {
-      current.current?.updateSettings({ maxFps, maxKbps });
+      current.current?.updateSettings({ maxWidth, maxHeight, maxFps, maxKbps, keepSize });
     } catch (cause) {
       queueMicrotask(() => fail(cause));
     }
-  }, [maxFps, maxKbps, fail]);
+  }, [maxWidth, maxHeight, maxFps, maxKbps, keepSize, fail]);
 
   useLayoutEffect(() => {
     if (viewOnly) current.current?.closeKeyboard();

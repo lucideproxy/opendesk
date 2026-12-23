@@ -82,7 +82,7 @@ export class ViewerSession {
     return this.events.on(name, listener);
   }
 
-  updateSettings(settings: Pick<StreamSettings, "maxFps" | "maxKbps">): void {
+  updateSettings(settings: StreamSettings): void {
     this.settings = resolveSettings(settings, this.settings);
     this.peerChannels?.sendControl(toSettingsMessage(this.settings));
   }

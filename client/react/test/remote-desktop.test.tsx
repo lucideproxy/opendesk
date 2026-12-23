@@ -4,7 +4,7 @@ import { Activity, act, createRef, type ReactNode, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { connectFailure, onlySession, openSessions, sessions } from "./support/fake-sdk.ts";
 
-const { RemoteDesktop, OpenDeskError } = await import("../src/index.ts");
+const { RemoteDesktop, OpenDeskError, DEFAULT_SETTINGS } = await import("../src/index.ts");
 type Props = Parameters<typeof RemoteDesktop>[0];
 
 let root: Root;
@@ -207,12 +207,15 @@ describe("forwarding", () => {
 });
 
 describe("live options", () => {
-  test("a new quality limit updates the running session", async () => {
+  test("new stream settings update the running session, and leaving them out resets them", async () => {
     await render(<RemoteDesktop {...props} settings={{ maxKbps: 8000, maxFps: 60 }} />);
     const session = onlySession();
-    await render(<RemoteDesktop {...props} settings={{ maxKbps: 2000, maxFps: 30 }} />);
+    const chosen = { maxWidth: 1280, maxHeight: 720, maxFps: 30, maxKbps: 2000, keepSize: true };
+    await render(<RemoteDesktop {...props} settings={chosen} />);
+    expect(session.settingsUpdates.at(-1)).toEqual(chosen);
+    await render(<RemoteDesktop {...props} />);
+    expect(session.settingsUpdates.at(-1)).toEqual(DEFAULT_SETTINGS);
     expect(onlySession()).toBe(session);
-    expect(session.settingsUpdates.at(-1)).toEqual({ maxKbps: 2000, maxFps: 30 });
   });
 
   test("view only blocks the input surface without reconnecting", async () => {

@@ -7,26 +7,31 @@ export type StreamSettings = {
   maxHeight?: number | undefined;
   maxFps?: number | undefined;
   maxKbps?: number | undefined;
+  keepSize?: boolean | undefined;
 };
 
-export type ResolvedSettings = Required<{ [Name in keyof StreamSettings]: number }>;
+export type ResolvedSettings = {
+  [Name in keyof StreamSettings]-?: NonNullable<StreamSettings[Name]>;
+};
 
-const DEFAULTS: ResolvedSettings = {
+export const DEFAULT_SETTINGS: ResolvedSettings = {
   maxWidth: 3840,
   maxHeight: 2160,
   maxFps: 60,
   maxKbps: 20_000,
+  keepSize: false,
 };
 
 export function resolveSettings(
   settings: StreamSettings = {},
-  base: ResolvedSettings = DEFAULTS,
+  base: ResolvedSettings = DEFAULT_SETTINGS,
 ): ResolvedSettings {
   const resolved = {
     maxWidth: settings.maxWidth ?? base.maxWidth,
     maxHeight: settings.maxHeight ?? base.maxHeight,
     maxFps: settings.maxFps ?? base.maxFps,
     maxKbps: settings.maxKbps ?? base.maxKbps,
+    keepSize: settings.keepSize ?? base.keepSize,
   };
   const isValid =
     safeParse(VideoRequest, toVideoRequest(resolved, ["h264-baseline"])).success &&
@@ -42,6 +47,8 @@ export function toVideoRequest(
   return { codecs, maxWidth, maxHeight, maxFps, cursor: "local" };
 }
 
-export function toSettingsMessage({ maxKbps, maxFps }: ResolvedSettings): ControlFromViewer {
-  return { type: "settings", maxKbps, maxFps };
+export function toSettingsMessage(settings: ResolvedSettings): ControlFromViewer {
+  const { maxWidth, maxHeight, maxFps, maxKbps, keepSize } = settings;
+  const size = { maxWidth, maxHeight, keep: keepSize };
+  return { type: "settings", maxKbps, maxFps, size };
 }

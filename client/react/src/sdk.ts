@@ -2,6 +2,7 @@ export {
   type CloseReason,
   type ConnectOptions,
   connect,
+  DEFAULT_SETTINGS,
   type ErrorCode,
   type GetGrant,
   type GrantRequest,

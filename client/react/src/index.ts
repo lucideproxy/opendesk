@@ -6,6 +6,7 @@ export {
 } from "./remote-desktop.tsx";
 export {
   type CloseReason,
+  DEFAULT_SETTINGS,
   type ErrorCode,
   type GetGrant,
   type GrantRequest,
