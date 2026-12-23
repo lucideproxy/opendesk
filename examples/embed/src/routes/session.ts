@@ -33,7 +33,7 @@ export function sessionRoutes(config: Config, sessions: Sessions) {
 
   routes.get("/me", requireUser(sessions), (context) => {
     const { id, plan } = context.get("user");
-    const account: Account = { name: id, plan, openDeskUrl: config.openDeskOrigin };
+    const account: Account = { name: id, plan, didiDeskUrl: config.didiDeskOrigin };
     return context.json(account);
   });
 

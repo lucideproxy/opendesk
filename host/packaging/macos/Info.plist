@@ -5,15 +5,15 @@
   <key>CFBundleDevelopmentRegion</key>
   <string>en</string>
   <key>CFBundleExecutable</key>
-  <string>opendesk-host</string>
+  <string>dididesk-host</string>
   <key>CFBundleIconFile</key>
-  <string>OpenDesk</string>
+  <string>Dididesk</string>
   <key>CFBundleIdentifier</key>
-  <string>dev.opendesk.host</string>
+  <string>dev.dididesk.host</string>
   <key>CFBundleInfoDictionaryVersion</key>
   <string>6.0</string>
   <key>CFBundleName</key>
-  <string>OpenDesk</string>
+  <string>Dididesk</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
@@ -27,6 +27,6 @@
   <key>NSHighResolutionCapable</key>
   <true/>
   <key>NSLocalNetworkUsageDescription</key>
-  <string>OpenDesk connects directly to viewers on your local network.</string>
+  <string>Dididesk connects directly to viewers on your local network.</string>
 </dict>
 </plist>

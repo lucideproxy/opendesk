@@ -6,7 +6,7 @@ import { join } from "node:path";
 const created = new Set<string>();
 
 export async function temporaryDirectory(label: string): Promise<string> {
-  const path = await mkdtemp(join(tmpdir(), `opendesk-e2e-${label}-`));
+  const path = await mkdtemp(join(tmpdir(), `dididesk-e2e-${label}-`));
   created.add(path);
   return path;
 }

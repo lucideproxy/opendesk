@@ -1,4 +1,4 @@
-# Releasing OpenDesk
+# Releasing Dididesk
 
 Pushing a tag such as `v1.2.3` or `v1.2.3-rc.1` builds a disk image for Apple silicon and Intel, publishes the server image to GitHub's container registry and drafts a release for you to publish. The disk images are signed and notarized when the Apple secrets exist. Without them the release still builds, the file names end in `-unsigned` and the draft starts with a warning. If only some of the Apple secrets are set, the release fails and names the missing ones.
 
@@ -58,7 +58,7 @@ gh secret set CLOUDFLARE_API_TOKEN --env production
 gh secret set CLOUDFLARE_ACCOUNT_ID --env production
 ```
 
-Before the first deploy, create the database with `wrangler d1 create opendesk`, and give the Worker its own `AUTH_SECRET`, `TURN_KEY_ID` and `TURN_KEY_API_TOKEN` with `wrangler secret put`, run from `server/worker`. Those three live on Cloudflare, not on GitHub. Deploying is manual: run the **Deploy** workflow from `main`.
+Before the first deploy, create the database with `wrangler d1 create dididesk`, and give the Worker its own `AUTH_SECRET`, `TURN_KEY_ID` and `TURN_KEY_API_TOKEN` with `wrangler secret put`, run from `server/worker`. Those three live on Cloudflare, not on GitHub. Deploying is manual: run the **Deploy** workflow from `main`.
 
 ## Recommended protection rules
 
@@ -87,7 +87,7 @@ Check that the file names don't say `unsigned` if you expected a signed release,
 
 ```sh
 shasum -a 256 --check --ignore-missing SHA256SUMS
-gh attestation verify OpenDesk-1.2.3-arm64.dmg --repo OWNER/REPOSITORY --source-ref refs/tags/v1.2.3
+gh attestation verify Dididesk-1.2.3-arm64.dmg --repo OWNER/REPOSITORY --source-ref refs/tags/v1.2.3
 ```
 
-For a signed build, `spctl --assess --type open --context context:primary-signature -v OpenDesk-1.2.3-arm64.dmg` should report `Notarized Developer ID`.
+For a signed build, `spctl --assess --type open --context context:primary-signature -v Dididesk-1.2.3-arm64.dmg` should report `Notarized Developer ID`.

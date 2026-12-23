@@ -1,4 +1,4 @@
-import { type Machine, RECOVERY_CODE_LENGTH } from "@opendesk/protocol";
+import { type Machine, RECOVERY_CODE_LENGTH } from "@dididesk/protocol";
 import { type SyntheticEvent, useState } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { CodeField } from "../components/code-field.tsx";

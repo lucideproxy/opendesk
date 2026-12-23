@@ -1,4 +1,4 @@
-import { Token } from "@opendesk/protocol";
+import { Token } from "@dididesk/protocol";
 import { Blocks, Plus } from "lucide-react";
 import { useState } from "react";
 import { is } from "valibot";
@@ -67,7 +67,7 @@ function ProjectDialog({ onClose, onDone }: { onClose: () => void; onDone: () =>
   return (
     <FormDialog
       title="Add project"
-      description="Embed OpenDesk in your own app."
+      description="Embed Dididesk in your own app."
       onSubmit={submit}
       onClose={onClose}
       action={
@@ -107,7 +107,7 @@ export function Projects() {
     >
       {error ? <ErrorNotice message={error} /> : null}
       {data?.length === 0 ? (
-        <p className="text-muted-foreground">Apps that embed OpenDesk show up here</p>
+        <p className="text-muted-foreground">Apps that embed Dididesk show up here</p>
       ) : null}
       {data?.length ? (
         <KeyList

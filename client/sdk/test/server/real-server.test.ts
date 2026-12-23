@@ -8,8 +8,8 @@ import {
   signGrant,
   signProjectToken,
   verifyEnrollment,
-} from "@opendesk/grants";
-import { encodeRecoveryCode, type FromViewer, type ToHost } from "@opendesk/protocol";
+} from "@dididesk/grants";
+import { encodeRecoveryCode, type FromViewer, type ToHost } from "@dididesk/protocol";
 import { contractEnvironment } from "../../../../server/core/test/contract/index.ts";
 import {
   addProject,

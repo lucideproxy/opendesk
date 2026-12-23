@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
-import { encodeTimingBits } from "@opendesk/protocol";
+import { encodeTimingBits } from "@dididesk/protocol";
 import { artifacts } from "../lib/build.ts";
 import { describeReport } from "../probe/report.ts";
 
@@ -41,10 +41,10 @@ test("the in-page probe measures a known delay in real video frames", async ({ p
     },
     { delay: DELAY_MS, patterns: encodeTimingBits({ frame: 0, capturedAt: 0 }).length },
   );
-  await page.waitForFunction(() => window.opendeskProbe.last() !== null);
-  await page.evaluate(() => window.opendeskProbe.restart());
+  await page.waitForFunction(() => window.didideskProbe.last() !== null);
+  await page.evaluate(() => window.didideskProbe.restart());
   await page.waitForTimeout(2000);
-  const report = await page.evaluate(() => window.opendeskProbe.report());
+  const report = await page.evaluate(() => window.didideskProbe.report());
   console.log(describeReport(report));
 
   expect(report.invalid).toBe(0);

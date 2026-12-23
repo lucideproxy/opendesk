@@ -5,7 +5,7 @@ export type Account = { email: string; password: string; userId: string };
 
 export function newCredentials() {
   const id = randomBytes(9).toString("hex");
-  return { email: `e2e-${id}@opendesk.test`, password: randomBytes(18).toString("base64url") };
+  return { email: `e2e-${id}@dididesk.test`, password: randomBytes(18).toString("base64url") };
 }
 
 async function post(page: Page, origin: string, path: string, data: object) {

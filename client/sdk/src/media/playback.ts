@@ -1,4 +1,4 @@
-import { OpenDeskError } from "../errors.ts";
+import { DidideskError } from "../errors.ts";
 
 type TunableReceiver = RTCRtpReceiver & { playoutDelayHint?: number };
 
@@ -15,7 +15,7 @@ export class Playback {
 
   constructor(
     private readonly video: HTMLVideoElement,
-    private readonly report: (error: OpenDeskError) => void,
+    private readonly report: (error: DidideskError) => void,
   ) {
     video.muted = true;
     video.playsInline = true;
@@ -39,7 +39,7 @@ export class Playback {
     this.video.play().catch((cause: unknown) => {
       if (this.stream !== stream) return;
       this.report(
-        new OpenDeskError("playback-blocked", "The browser did not start the video", { cause }),
+        new DidideskError("playback-blocked", "The browser did not start the video", { cause }),
       );
       this.playOnGesture(stream);
     });

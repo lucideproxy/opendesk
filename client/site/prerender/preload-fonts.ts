@@ -4,7 +4,7 @@ const ABOVE_THE_FOLD = /geist-(pixel|sans)[^/]*\.woff2$/;
 
 export function preloadFonts(): Plugin {
   return {
-    name: "opendesk-preload-fonts",
+    name: "dididesk-preload-fonts",
     transformIndexHtml: {
       order: "post",
       handler(_html, { bundle }): HtmlTagDescriptor[] {

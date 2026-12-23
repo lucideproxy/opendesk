@@ -1,4 +1,4 @@
-import { Logo } from "@opendesk/ui";
+import { Logo } from "@dididesk/ui";
 import { cn } from "cn";
 import { CircleUser, LogOut, Search } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";

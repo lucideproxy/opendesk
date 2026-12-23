@@ -38,7 +38,7 @@ test("the browser draws the remote cursor, as its own or where the host reports 
   await page.mouse.up();
   await expect.poll(() => ownCursor(surface)).toContain(CIRCLE_HOTSPOT);
 
-  await page.evaluate(() => window.opendeskViewer.close());
+  await page.evaluate(() => window.didideskViewer.close());
   await connectAndWatch(viewer, machine, ["view"]);
   await page.mouse.move(700, 100);
 

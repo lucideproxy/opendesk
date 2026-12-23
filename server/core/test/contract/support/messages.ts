@@ -1,5 +1,5 @@
-import { randomChallenge, randomId, toBase64Url } from "@opendesk/grants";
-import type { Route, SessionAnswer, SessionOffer, SessionRequest } from "@opendesk/protocol";
+import { randomChallenge, randomId, toBase64Url } from "@dididesk/grants";
+import type { Route, SessionAnswer, SessionOffer, SessionRequest } from "@dididesk/protocol";
 import type * as v from "valibot";
 
 const SDP = "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=B\u00fcro \u2713\r\na=fingerprint:sha-256 AA\r\n";

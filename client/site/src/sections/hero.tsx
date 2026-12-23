@@ -1,4 +1,4 @@
-import { buttonClass } from "@opendesk/ui";
+import { buttonClass } from "@dididesk/ui";
 import type { SiteConfig } from "../../site.config.ts";
 import deskMedium from "../art/desk-medium.png";
 import deskNarrow from "../art/desk-narrow.png";
@@ -37,7 +37,7 @@ export function Hero({ site }: { site: SiteConfig }) {
             src={dashboardPhone}
             width={702}
             height={1260}
-            alt="The OpenDesk dashboard with two paired Macs, one of them online"
+            alt="The Dididesk dashboard with two paired Macs, one of them online"
           />
         </picture>
       </div>

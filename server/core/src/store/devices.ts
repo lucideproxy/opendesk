@@ -1,4 +1,4 @@
-import type { Device } from "@opendesk/protocol";
+import type { Device } from "@dididesk/protocol";
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { Database } from "../database/database.ts";
 import { devices } from "../database/schema.ts";

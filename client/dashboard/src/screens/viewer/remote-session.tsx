@@ -1,14 +1,14 @@
-import type { Machine } from "@opendesk/protocol";
+import type { Machine } from "@dididesk/protocol";
 import {
   type KeyboardState,
   type NoticeCode,
-  type OpenDeskError,
+  type DidideskError,
   RemoteDesktop,
   type RemoteDesktopHandle,
   type Route,
   type SessionState,
   type SessionStats,
-} from "@opendesk/react";
+} from "@dididesk/react";
 import { Keyboard } from "lucide-react";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -52,7 +52,7 @@ export function RemoteSession({ machine, credentials, routes }: RemoteSessionPro
   const [attempted, setAttempted] = useState<Route[]>([]);
   const [samples, setSamples] = useState<SessionStats[]>([]);
   const [notice, setNotice] = useState<NoticeCode | null>(null);
-  const [problem, setProblem] = useState<OpenDeskError | null>(null);
+  const [problem, setProblem] = useState<DidideskError | null>(null);
   const [viewOnly, setViewOnly] = useState(false);
   const [quality, setQuality] = useState<Quality>("best");
   const [statsOpen, setStatsOpen] = useState(false);

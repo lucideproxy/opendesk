@@ -26,7 +26,7 @@ type appWindows struct{ home, settings *appWindow }
 var _ windows = appWindows{}
 
 func newAppWindows(handle cgo.Handle) appWindows {
-	return appWindows{home: newAppWindow(handle, "OpenDesk", true), settings: newAppWindow(handle, "Settings", false)}
+	return appWindows{home: newAppWindow(handle, "Dididesk", true), settings: newAppWindow(handle, "Settings", false)}
 }
 
 func newAppWindow(handle cgo.Handle, title string, isMain bool) *appWindow {

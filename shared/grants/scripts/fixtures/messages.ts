@@ -3,7 +3,7 @@ import {
   type ControlFromViewer,
   MAX_ICE_URLS,
   type SignalingMessage,
-} from "@opendesk/protocol";
+} from "@dididesk/protocol";
 import { signDescription, signGrant } from "../../src/index.ts";
 import * as ids from "./identities.ts";
 

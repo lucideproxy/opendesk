@@ -1,5 +1,5 @@
 {
-  "name": "@opendesk/server",
+  "name": "@dididesk/server",
   "version": "0.1.0",
   "license": "Apache-2.0",
   "type": "module",
@@ -16,8 +16,8 @@
     "migrations": "drizzle-kit generate"
   },
   "dependencies": {
-    "@opendesk/grants": "workspace:*",
-    "@opendesk/protocol": "workspace:*",
+    "@dididesk/grants": "workspace:*",
+    "@dididesk/protocol": "workspace:*",
     "better-auth": "1.7.31",
     "drizzle-orm": "0.45.4",
     "hono": "5.0.5",

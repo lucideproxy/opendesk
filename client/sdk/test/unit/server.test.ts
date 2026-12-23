@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { verifyGrant, verifyKeyProof, verifyProjectToken } from "@opendesk/grants";
+import { verifyGrant, verifyKeyProof, verifyProjectToken } from "@dididesk/grants";
 import {
   fingerprint,
   fromBase64Url,

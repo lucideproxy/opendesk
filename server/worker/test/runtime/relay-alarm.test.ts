@@ -1,7 +1,7 @@
 import { evictDurableObject, runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import { randomChallenge, randomId } from "@opendesk/grants";
-import { schema } from "@opendesk/server";
+import { randomChallenge, randomId } from "@dididesk/grants";
+import { schema } from "@dididesk/server";
 import { eq } from "drizzle-orm";
 import { beforeAll, expect, test } from "vitest";
 import {

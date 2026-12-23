@@ -1,9 +1,9 @@
-import { schema } from "@opendesk/server";
+import { schema } from "@dididesk/server";
 import {
   chooseAccount,
   describePasswordReset,
   preparePasswordReset,
-} from "@opendesk/server/password-reset";
+} from "@dididesk/server/password-reset";
 import { eq } from "drizzle-orm";
 import { openDatabase } from "./database.ts";
 import type { Settings } from "./settings.ts";

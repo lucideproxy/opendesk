@@ -14,7 +14,7 @@ import (
 
 func main() {
 	address := flag.String("ip", "127.0.0.1", "IPv4 address that clients and peers use to reach the relay")
-	realm := flag.String("realm", "opendesk.test", "TURN realm")
+	realm := flag.String("realm", "dididesk.test", "TURN realm")
 	secret := flag.String("secret", "", "shared secret for TURN REST credentials")
 	flag.Parse()
 	if err := run(*address, *realm, *secret, os.Stdin, os.Stdout); err != nil {

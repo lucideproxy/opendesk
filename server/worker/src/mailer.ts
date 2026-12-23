@@ -1,5 +1,5 @@
 import { waitUntil } from "cloudflare:workers";
-import { type Configuration, describeError, type Log, type Mailer } from "@opendesk/server";
+import { type Configuration, describeError, type Log, type Mailer } from "@dididesk/server";
 import type { WorkerEnvironment } from "./environment.ts";
 
 type MailEnvironment = Pick<WorkerEnvironment, "EMAIL" | "EMAIL_FROM">;

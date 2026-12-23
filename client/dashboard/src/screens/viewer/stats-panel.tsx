@@ -1,5 +1,5 @@
-import type { SessionStats } from "@opendesk/react";
-import { DotBars } from "@opendesk/ui";
+import type { SessionStats } from "@dididesk/react";
+import { DotBars } from "@dididesk/ui";
 import { ROUTE_NAMES } from "../../lib/routes.ts";
 
 const PENDING = "Measuring";

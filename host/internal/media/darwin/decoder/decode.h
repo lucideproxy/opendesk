@@ -1,5 +1,5 @@
-#ifndef OPENDESK_DECODE_H
-#define OPENDESK_DECODE_H
+#ifndef DIDIDESK_DECODE_H
+#define DIDIDESK_DECODE_H
 
 #include <CoreMedia/CoreMedia.h>
 #include <VideoToolbox/VideoToolbox.h>

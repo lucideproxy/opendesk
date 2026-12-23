@@ -13,7 +13,7 @@ function routesFor(environment: Record<string, string>): string[] {
 }
 
 describe("routes", () => {
-  test("keeps the order and the choice that OPENDESK_ROUTES gives", () => {
+  test("keeps the order and the choice that DIDIDESK_ROUTES gives", () => {
     const everything = { ...cloudflare, ...coturn };
     for (const routes of [
       ["direct", "coturn", "cloudflare"],
@@ -21,7 +21,7 @@ describe("routes", () => {
       ["cloudflare", "direct"],
       ["direct"],
     ]) {
-      expect(routesFor({ ...everything, OPENDESK_ROUTES: routes.join(", ") })).toEqual(routes);
+      expect(routesFor({ ...everything, DIDIDESK_ROUTES: routes.join(", ") })).toEqual(routes);
     }
   });
 
@@ -33,10 +33,10 @@ describe("routes", () => {
 
   test("refuses a listed route that is missing a setting", () => {
     const refusals: [Record<string, string>, string][] = [
-      [{ OPENDESK_ROUTES: "cloudflare,direct" }, "TURN_KEY_ID and TURN_KEY_API_TOKEN is not set"],
-      [{ OPENDESK_ROUTES: "cloudflare", TURN_KEY_ID: "key" }, "TURN_KEY_API_TOKEN is not set"],
-      [{ OPENDESK_ROUTES: "coturn", COTURN_SECRET: "shared" }, "COTURN_URLS is not set"],
-      [{ OPENDESK_ROUTES: "coturn", COTURN_URLS: coturn.COTURN_URLS }, "COTURN_SECRET is not set"],
+      [{ DIDIDESK_ROUTES: "cloudflare,direct" }, "TURN_KEY_ID and TURN_KEY_API_TOKEN is not set"],
+      [{ DIDIDESK_ROUTES: "cloudflare", TURN_KEY_ID: "key" }, "TURN_KEY_API_TOKEN is not set"],
+      [{ DIDIDESK_ROUTES: "coturn", COTURN_SECRET: "shared" }, "COTURN_URLS is not set"],
+      [{ DIDIDESK_ROUTES: "coturn", COTURN_URLS: coturn.COTURN_URLS }, "COTURN_SECRET is not set"],
     ];
     for (const [environment, message] of refusals) {
       expect(() => routesFor(environment)).toThrow(message);
@@ -44,8 +44,8 @@ describe("routes", () => {
   });
 
   test("refuses unknown and empty route lists", () => {
-    expect(() => routesFor({ OPENDESK_ROUTES: "direct,relay" })).toThrow('"relay" is not one of');
-    expect(() => routesFor({ OPENDESK_ROUTES: " , " })).toThrow("lists no route");
+    expect(() => routesFor({ DIDIDESK_ROUTES: "direct,relay" })).toThrow('"relay" is not one of');
+    expect(() => routesFor({ DIDIDESK_ROUTES: " , " })).toThrow("lists no route");
   });
 });
 
@@ -58,8 +58,8 @@ describe("other settings", () => {
   test("refuses a bad port or proxy", () => {
     expect(() => readSettings({ ...base, PORT: "http" })).toThrow("PORT");
     for (const proxy of ["caddy", "10.0.0.0/33", "10.0.0.0/", "10.0.0.0/8/8"]) {
-      expect(() => readSettings({ ...base, OPENDESK_TRUSTED_PROXIES: proxy })).toThrow(
-        "OPENDESK_TRUSTED_PROXIES",
+      expect(() => readSettings({ ...base, DIDIDESK_TRUSTED_PROXIES: proxy })).toThrow(
+        "DIDIDESK_TRUSTED_PROXIES",
       );
     }
   });

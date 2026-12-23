@@ -4,7 +4,7 @@ import {
   type RoomDependencies,
   schema,
   systemClock,
-} from "@opendesk/server";
+} from "@dididesk/server";
 import { drizzle } from "drizzle-orm/d1";
 import type { WorkerEnvironment } from "./environment.ts";
 import { createRateLimiter } from "./rate-limiter.ts";

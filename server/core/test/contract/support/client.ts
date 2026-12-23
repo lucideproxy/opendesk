@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { ApiError, type ApiErrorCode } from "@opendesk/protocol";
+import { ApiError, type ApiErrorCode } from "@dididesk/protocol";
 import * as v from "valibot";
 import { type ContractServer, PUBLIC_ORIGIN } from "./server.ts";
 

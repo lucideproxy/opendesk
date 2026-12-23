@@ -1,4 +1,4 @@
-import { PublicKey, RegisterDeviceRequest } from "@opendesk/protocol";
+import { PublicKey, RegisterDeviceRequest } from "@dididesk/protocol";
 import { Hono } from "hono";
 import type { Auth } from "../../auth/auth.ts";
 import {

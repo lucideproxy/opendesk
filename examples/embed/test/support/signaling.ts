@@ -17,7 +17,7 @@ export function openSignaling(
   token: string,
 ): Promise<Socket | null> {
   const url = `${origin.replace(/^http/, "ws")}/api/signal/${machineId}?role=${role}`;
-  const socket = new WebSocket(url, ["opendesk.v1", `auth.${token}`]);
+  const socket = new WebSocket(url, ["dididesk.v1", `auth.${token}`]);
   const closed = new Promise<number>((resolve) => {
     socket.addEventListener("close", (event) => resolve(event.code));
   });

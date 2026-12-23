@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { verifyDescription } from "@opendesk/grants";
+import { verifyDescription } from "@dididesk/grants";
 import { openDevice } from "../../src/device/index.ts";
 import { connect } from "../../src/index.ts";
 import { MACHINE_ID, OFFER_SDP } from "./support/fake-host.ts";
@@ -30,7 +30,7 @@ test("connects over the first route and reports each state", async () => {
   ]);
   expect(viewer.errors).toEqual([]);
   expect(host.socket.url.href).toBe(`wss://desk.example.com/api/signal/${MACHINE_ID}?role=viewer`);
-  expect(host.socket.protocols).toEqual(["opendesk.v1", `auth.${host.lastRequest.grant}`]);
+  expect(host.socket.protocols).toEqual(["dididesk.v1", `auth.${host.lastRequest.grant}`]);
 });
 
 test("asks for a grant with a new session key every time", async () => {

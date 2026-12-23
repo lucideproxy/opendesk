@@ -1,6 +1,6 @@
 import type { CursorState } from "../cursor/cursor-state.ts";
 import { CursorView } from "../cursor/cursor-view.ts";
-import type { ControlFromHost } from "@opendesk/protocol";
+import type { ControlFromHost } from "@dididesk/protocol";
 import type { OpenConnection } from "../connection/connection.ts";
 import type { Size } from "../input/content-box.ts";
 import { InputCapture } from "../input/input-capture.ts";

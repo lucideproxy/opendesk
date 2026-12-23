@@ -5,7 +5,7 @@ import {
   signGrant,
   type SigningKey,
   signKeyProof,
-} from "@opendesk/grants";
+} from "@dididesk/grants";
 import { requireSecureContext } from "../secure-context.ts";
 import { serverEndpoint } from "../server-url.ts";
 import { type DeviceStore, IndexedDeviceStore } from "./device-store.ts";

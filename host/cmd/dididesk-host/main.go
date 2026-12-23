@@ -27,17 +27,17 @@ func start(arguments []string) int {
 		return 0
 	}
 	if errors.Is(err, errVersion) {
-		fmt.Println("opendesk-host", version())
+		fmt.Println("dididesk-host", version())
 		return 0
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "opendesk-host:", err)
+		fmt.Fprintln(os.Stderr, "dididesk-host:", err)
 		return 2
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err := run(ctx, request, platform.New()); err != nil && !errors.Is(err, context.Canceled) {
-		fmt.Fprintln(os.Stderr, "opendesk-host:", err)
+		fmt.Fprintln(os.Stderr, "dididesk-host:", err)
 		return 1
 	}
 	return 0

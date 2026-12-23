@@ -13,12 +13,12 @@ export type Artifacts = {
 };
 
 export function artifacts(): Artifacts {
-  const directory = process.env.OPENDESK_E2E_BUILD;
+  const directory = process.env.DIDIDESK_E2E_BUILD;
   if (!directory)
-    throw new Error("OPENDESK_E2E_BUILD is not set; run the suite with `bun run e2e`");
+    throw new Error("DIDIDESK_E2E_BUILD is not set; run the suite with `bun run e2e`");
   return {
-    turn: join(directory, "opendesk-e2e-turn"),
-    host: join(directory, "opendesk-host"),
+    turn: join(directory, "dididesk-e2e-turn"),
+    host: join(directory, "dididesk-host"),
     hosts: join(directory, "hosts"),
     pageScripts: join(directory, "page"),
     dashboard: join(directory, "dashboard"),

@@ -1,10 +1,10 @@
-# Embedding OpenDesk
+# Embedding Dididesk
 
-Your app keeps its own accounts and its own idea of who has paid. OpenDesk only asks your backend for a short-lived signed grant each time a browser wants to see a computer, so the whole integration is a key pair, a pairing call, one grant endpoint and a `<RemoteDesktop>` element. [`examples/embed`](../examples/embed) is a complete site that does all of it, and every TypeScript sample below is copied from it.
+Your app keeps its own accounts and its own idea of who has paid. Dididesk only asks your backend for a short-lived signed grant each time a browser wants to see a computer, so the whole integration is a key pair, a pairing call, one grant endpoint and a `<RemoteDesktop>` element. [`examples/embed`](../examples/embed) is a complete site that does all of it, and every TypeScript sample below is copied from it.
 
 ## Run the example
 
-You need [Bun](https://bun.sh), an OpenDesk server ([self-hosted](self-hosting.md) or on [Cloudflare](../README.md#hosted-on-cloudflare)) and a computer running the [host app](../README.md#the-host-app).
+You need [Bun](https://bun.sh), a Dididesk server ([self-hosted](self-hosting.md) or on [Cloudflare](../README.md#hosted-on-cloudflare)) and a computer running the [host app](../README.md#the-host-app).
 
 ```sh
 bun install
@@ -12,18 +12,18 @@ cd examples/embed
 cp .env.example .env
 ```
 
-Set `OPENDESK_URL` in `.env` to your server's address, then run `bun run key`. It prints an `OPENDESK_PROJECT_KEY=` line to add to `.env`, followed by the key's fingerprint and a proof to register as described below. After that, run `bun run start` and open `http://localhost:3000`. There are two demo users in [`src/accounts.ts`](../examples/embed/src/accounts.ts): `ada` has a paid plan and `grace` doesn't. The login is deliberately minimal, so don't copy it into a real product.
+Set `DIDIDESK_URL` in `.env` to your server's address, then run `bun run key`. It prints an `DIDIDESK_PROJECT_KEY=` line to add to `.env`, followed by the key's fingerprint and a proof to register as described below. After that, run `bun run start` and open `http://localhost:3000`. There are two demo users in [`src/accounts.ts`](../examples/embed/src/accounts.ts): `ada` has a paid plan and `grace` doesn't. The login is deliberately minimal, so don't copy it into a real product.
 
 ## What stays on your backend
 
 - **The project's private key.** Whoever has it can see and control every computer paired with your project, so it belongs in a secret store and never in the browser bundle.
-- **The plan check.** OpenDesk has no idea what your users pay for, it just trusts what you sign.
+- **The plan check.** Dididesk has no idea what your users pay for, it just trusts what you sign.
 - **Which user owns which computer.** The server and the host check that a grant is signed by your key and names that computer, and nothing more. If your endpoint signs for whatever `machineId` the browser sends, any of your users can reach anyone's computer.
 - **Each computer's host key.** The browser uses it to check that it reached the real computer, and you get it from pairing.
 
 ## Register the project key
 
-The server only lets a key be registered by someone who holds it, so you paste in a short proof signed with the private key instead of the public key. In your OpenDesk dashboard, open Settings and, under Projects, paste the proof from `bun run key` into **Key proof** and register the project. It's valid for five minutes and only on the server named in it. If it expires, run the command again: with `OPENDESK_PROJECT_KEY` already set, it keeps that key and prints a new proof. Don't share a proof, because anyone who has it in time can register your key under their own account.
+The server only lets a key be registered by someone who holds it, so you paste in a short proof signed with the private key instead of the public key. In your Dididesk dashboard, open Settings and, under Projects, paste the proof from `bun run key` into **Key proof** and register the project. It's valid for five minutes and only on the server named in it. If it expires, run the command again: with `DIDIDESK_PROJECT_KEY` already set, it keeps that key and prints a new proof. Don't share a proof, because anyone who has it in time can register your key under their own account.
 
 If your server is brand new, create your account as soon as it's deployed. Sign-up closes by itself once one account exists, and [the quick start](../README.md#quick-start) says what to do if someone beat you to it.
 
@@ -31,15 +31,15 @@ The project belongs to the account that registered it, so use one your team cont
 
 Every computer shows the fingerprint of whoever was given access, something like `ABCD-EFGH-JKMN`. Publish yours where your users can compare it.
 
-In your own code, a proof is one call, `signKeyProof(projectKey, serverOrigin, { ttlSeconds: 300 })` from `@opendesk/client/server`. Without the option it lasts two minutes.
+In your own code, a proof is one call, `signKeyProof(projectKey, serverOrigin, { ttlSeconds: 300 })` from `@dididesk/client/server`. Without the option it lasts two minutes.
 
 ## Pair a computer
 
 The host app shows a single-use code that lasts five minutes. Your user types it into your page, and your backend claims it with a token signed by the project key:
 
 ```ts
-async function authorize({ projectKey, openDeskOrigin }: Config, userId: string): Promise<string> {
-  const token = await signProjectToken(projectKey, { aud: openDeskOrigin, sub: userId });
+async function authorize({ projectKey, didiDeskOrigin }: Config, userId: string): Promise<string> {
+  const token = await signProjectToken(projectKey, { aud: didiDeskOrigin, sub: userId });
   return `Bearer ${token}`;
 }
 
@@ -49,7 +49,7 @@ export async function pairMachine(
   code: string,
 ): Promise<PairedMachine> {
   return claimPairing({
-    serverUrl: config.openDeskOrigin,
+    serverUrl: config.didiDeskOrigin,
     code,
     issuer: { key: config.projectKey.publicKey, kind: "project" },
     authorization: await authorize(config, userId),
@@ -92,7 +92,7 @@ On the page, `getGrant` calls your endpoint:
 ```tsx
 <RemoteDesktop
   ref={desktop}
-  serverUrl={openDeskUrl}
+  serverUrl={didiDeskUrl}
   machineId={machine.machineId}
   hostKey={machine.hostKey}
   getGrant={({ viewerKey }) => fetchGrant(machine.machineId, viewerKey, access)}
@@ -132,13 +132,13 @@ Flip the plan flag first and then call this from your billing webhook. The reque
 
 ```ts
 async function deleteAsProject(config: Config, userId: string, path: string): Promise<void> {
-  const response = await fetch(new URL(path, config.openDeskOrigin), {
+  const response = await fetch(new URL(path, config.didiDeskOrigin), {
     method: "DELETE",
     headers: { authorization: await authorize(config, userId) },
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
   if (!response.ok && response.status !== 404) {
-    throw new Error(`OpenDesk answered DELETE ${path} with status ${response.status}`);
+    throw new Error(`Dididesk answered DELETE ${path} with status ${response.status}`);
   }
 }
 ```
@@ -147,11 +147,11 @@ async function deleteAsProject(config: Config, userId: string, path: string): Pr
 
 **A grant you signed before the lapse stays valid until it expires**: two minutes in the example, five at most, plus a minute of clock tolerance. The viewer doesn't reconnect by itself after being disconnected this way, but someone who has altered the page could reuse an unexpired grant. Call `cutOffUser` a second time once that window has passed to close whatever they reopened.
 
-A computer that has lost its connection to the OpenDesk server can't be told to disconnect, so a direct connection to it could carry on until someone ends it there.
+A computer that has lost its connection to the Dididesk server can't be told to disconnect, so a direct connection to it could carry on until someone ends it there.
 
 To take a computer away for good, delete it with `DELETE /api/machines/:id` and the same kind of token, as the example's Remove button does. That ends sessions, makes earlier grants useless and tells the host to forget your key. A computer that's offline at the time keeps your key until someone removes it in the host's settings, though the server refuses it in the meantime.
 
-If the private key leaks, remove the project in the dashboard, which drops all its computers. Then empty `OPENDESK_PROJECT_KEY`, run `bun run key` for a new one, register it and have people pair again. Anyone whose computer was offline should remove the old access in the host's settings.
+If the private key leaks, remove the project in the dashboard, which drops all its computers. Then empty `DIDIDESK_PROJECT_KEY`, run `bun run key` for a new one, register it and have people pair again. Anyone whose computer was offline should remove the old access in the host's settings.
 
 ## Reconnects
 
@@ -164,8 +164,8 @@ A session that never connected doesn't retry. It tries each network route in tur
 This is the whole policy the example needs:
 
 ```ts
-export function contentSecurityPolicy(openDeskOrigin: string): string {
-  const signalingOrigin = openDeskOrigin.replace(/^http/, "ws");
+export function contentSecurityPolicy(didiDeskOrigin: string): string {
+  const signalingOrigin = didiDeskOrigin.replace(/^http/, "ws");
   return [
     "default-src 'none'",
     "script-src 'self'",
@@ -179,7 +179,7 @@ export function contentSecurityPolicy(openDeskOrigin: string): string {
 }
 ```
 
-- `connect-src` needs your OpenDesk server as `wss:`. Pairing happens on your backend, so the page never calls its HTTP API.
+- `connect-src` needs your Dididesk server as `wss:`. Pairing happens on your backend, so the page never calls its HTTP API.
 - `img-src data:` is for the remote computer's cursor shapes. Without it people see a normal arrow.
 - Video and input travel over WebRTC, which this policy doesn't govern, and the component's inline styles are set from script, so `style-src 'self'` is enough.
 
@@ -195,7 +195,7 @@ When a session ends, `state.status` is `closed` and `state.reason` says why. The
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------ |
 | `grant-failed`                  | Your endpoint refused or failed. The error's `cause` is whatever `getGrant` threw                            | Show your own message, such as "plan has lapsed" |
 | `server-unreachable`            | The server is down, or refused the grant before the socket opened (unknown computer, project removed, clock) | Check the server's address and your clock        |
-| `host-offline`                  | The computer is off, asleep or not running OpenDesk                                                          | Wake it, then connect again                      |
+| `host-offline`                  | The computer is off, asleep or not running Dididesk                                                          | Wake it, then connect again                      |
 | `access-removed`                | You ended the session, the computer was removed, or your project's access was removed on it                  | Connect again, or pair again if it was removed   |
 | `unauthorized`                  | The computer refused the grant: it doesn't trust your key, or the grant was stale                            | Pair again, and check your server's clock        |
 | `busy`                          | A different `sub` is connected                                                                               | Wait                                             |
@@ -268,10 +268,10 @@ The whole file is [`samples/existing-backend.ts`](../examples/embed/samples/exis
 
 ## Without React
 
-`connect` from `@opendesk/client` takes a `<video>` for the picture and an element for input. You have to lay them out yourself and give the user a way to get the keyboard back:
+`connect` from `@dididesk/client` takes a `<video>` for the picture and an element for input. You have to lay them out yourself and give the user a way to get the keyboard back:
 
 ```ts
-export function openDesktop(container: HTMLElement, options: DesktopOptions): Session {
+export function didiDesktop(container: HTMLElement, options: DesktopOptions): Session {
   const video = document.createElement("video");
   const input = document.createElement("div");
   Object.assign(video.style, { width: "100%", height: "100%", objectFit: "contain" });
@@ -295,15 +295,15 @@ export function openDesktop(container: HTMLElement, options: DesktopOptions): Se
 
 ## Getting the packages
 
-Your backend and your page need one package, `@opendesk/client`, and it isn't published to npm yet. Build it and pack it from a clone of this repository:
+Your backend and your page need one package, `@dididesk/client`, and it isn't published to npm yet. Build it and pack it from a clone of this repository:
 
 ```sh
 bun install
-bun run --filter @opendesk/client build
+bun run --filter @dididesk/client build
 cd client/sdk/dist
 bun pm pack
 ```
 
-That writes `opendesk-client-0.1.0.tgz`. Install the file in your app with `bun add /path/to/opendesk-client-0.1.0.tgz`, or `npm install` with the same path. A backend imports `@opendesk/client/server`, which has the signing functions and pairing, and a page without React imports `@opendesk/client`.
+That writes `dididesk-client-0.1.0.tgz`. Install the file in your app with `bun add /path/to/dididesk-client-0.1.0.tgz`, or `npm install` with the same path. A backend imports `@dididesk/client/server`, which has the signing functions and pairing, and a page without React imports `@dididesk/client`.
 
-The React component isn't in that file. `@opendesk/react` is a few source files in [`client/react/src`](../client/react/src) that import only React and `@opendesk/client`, so copy them into your app next to the installed package. They're TypeScript that imports with file extensions, so `tsc` needs `allowImportingTsExtensions`.
+The React component isn't in that file. `@dididesk/react` is a few source files in [`client/react/src`](../client/react/src) that import only React and `@dididesk/client`, so copy them into your app next to the installed package. They're TypeScript that imports with file extensions, so `tsc` needs `allowImportingTsExtensions`.

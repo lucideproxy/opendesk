@@ -13,7 +13,7 @@ export type SignedDescription = {
 function descriptionBytes(description: SignedDescription): Uint8Array<ArrayBuffer> {
   return utf8(
     [
-      "opendesk.sdp.v1",
+      "dididesk.sdp.v1",
       description.kind,
       description.machineId,
       description.sessionId,

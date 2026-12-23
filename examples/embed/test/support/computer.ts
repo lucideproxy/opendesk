@@ -4,7 +4,7 @@ import {
   randomId,
   signHostToken,
   verifyClaimProof,
-} from "@opendesk/grants";
+} from "@dididesk/grants";
 import * as v from "valibot";
 
 const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";

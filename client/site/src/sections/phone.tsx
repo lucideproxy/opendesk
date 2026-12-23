@@ -20,7 +20,7 @@ export function Phone() {
           width={702}
           height={1260}
           loading="lazy"
-          alt="The OpenDesk dashboard on a phone"
+          alt="The Dididesk dashboard on a phone"
         />
       </div>
     </Card>

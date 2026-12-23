@@ -1,4 +1,4 @@
-import { Status, type StatusTone, Switch } from "@opendesk/ui";
+import { Status, type StatusTone, Switch } from "@dididesk/ui";
 import { AppWindow, LockKeyhole, Monitor } from "lucide-react";
 import { useEffect, useReducer } from "react";
 import { Card } from "../components/card.tsx";

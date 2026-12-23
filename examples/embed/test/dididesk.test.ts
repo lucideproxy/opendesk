@@ -1,31 +1,31 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { generateSigningKey, signGrant, verifyGrant } from "@opendesk/grants";
+import { generateSigningKey, signGrant, verifyGrant } from "@dididesk/grants";
 import * as v from "valibot";
 import { cutOffUser } from "../src/machines/cut-off.ts";
 import { GrantResponse, Machine, Machines } from "../src/shared/api.ts";
 import { announceComputer, formatCode } from "./support/computer.ts";
-import { type OpenDesk, startOpenDesk } from "./support/opendesk-server.ts";
+import { type Dididesk, startDididesk } from "./support/dididesk-server.ts";
 import { openSignaling } from "./support/signaling.ts";
 import { createSite, type Visitor } from "./support/site.ts";
 
-let openDesk: OpenDesk;
+let didiDesk: Dididesk;
 
 beforeAll(async () => {
-  openDesk = await startOpenDesk();
+  didiDesk = await startDididesk();
 });
 
 afterAll(async () => {
-  await openDesk.stop();
+  await didiDesk.stop();
 });
 
 async function createRegisteredSite() {
-  const site = await createSite(openDesk.origin);
-  await openDesk.registerProject(site.projectKey);
+  const site = await createSite(didiDesk.origin);
+  await didiDesk.registerProject(site.projectKey);
   return { site, ada: await site.signedIn("ada") };
 }
 
 async function pair(visitor: Visitor) {
-  const computer = await announceComputer(openDesk.origin, "Studio Mac");
+  const computer = await announceComputer(didiDesk.origin, "Studio Mac");
   const response = await visitor.request("POST", "/api/machines", { code: computer.code });
   expect(response.status).toBe(201);
   return { computer, machine: v.parse(Machine, await response.json()) };
@@ -42,7 +42,7 @@ async function requestGrant(visitor: Visitor, machineId: string, access: "view" 
   return { grant, viewerKey };
 }
 
-describe("a paying user with a real OpenDesk server", () => {
+describe("a paying user with a real Dididesk server", () => {
   test("pairs a computer that then trusts the site's project key", async () => {
     const { site, ada } = await createRegisteredSite();
 
@@ -80,10 +80,10 @@ describe("a paying user with a real OpenDesk server", () => {
     const { ada } = await createRegisteredSite();
     const { computer, machine } = await pair(ada);
     const { machineId } = machine;
-    const host = await openSignaling(openDesk.origin, machineId, "host", await computer.token());
+    const host = await openSignaling(didiDesk.origin, machineId, "host", await computer.token());
 
     const { grant, viewerKey } = await requestGrant(ada, machineId, "control");
-    const viewer = await openSignaling(openDesk.origin, machineId, "viewer", grant);
+    const viewer = await openSignaling(didiDesk.origin, machineId, "viewer", grant);
     const forged = await signGrant(await generateSigningKey(), {
       sub: "ada",
       aud: machineId,
@@ -92,7 +92,7 @@ describe("a paying user with a real OpenDesk server", () => {
     });
 
     expect(viewer?.hostOnline).toBe(true);
-    expect(await openSignaling(openDesk.origin, machineId, "viewer", forged)).toBeNull();
+    expect(await openSignaling(didiDesk.origin, machineId, "viewer", forged)).toBeNull();
     viewer?.close();
     host?.close();
   });
@@ -102,15 +102,15 @@ describe("a paying user with a real OpenDesk server", () => {
     const { computer, machine } = await pair(ada);
     const { machineId } = machine;
     const before = await requestGrant(ada, machineId, "control");
-    const viewer = await openSignaling(openDesk.origin, machineId, "viewer", before.grant);
+    const viewer = await openSignaling(didiDesk.origin, machineId, "viewer", before.grant);
     expect(viewer).not.toBeNull();
 
     const removal = await ada.request("DELETE", `/api/machines/${machineId}`);
 
     expect(removal.status).toBe(204);
     expect(await viewer?.closed).toBe(4001);
-    expect(await openSignaling(openDesk.origin, machineId, "viewer", before.grant)).toBeNull();
-    const host = await openSignaling(openDesk.origin, machineId, "host", await computer.token());
+    expect(await openSignaling(didiDesk.origin, machineId, "viewer", before.grant)).toBeNull();
+    const host = await openSignaling(didiDesk.origin, machineId, "host", await computer.token());
     expect(host).toBeNull();
     const listed = await ada.request("GET", "/api/machines");
     expect(await listed.json()).toEqual([]);
@@ -123,9 +123,9 @@ describe("cutting off a user whose subscription lapsed", () => {
     const sessions = [];
     for (const { computer, machine } of [await pair(ada), await pair(ada)]) {
       const { machineId } = machine;
-      const host = await openSignaling(openDesk.origin, machineId, "host", await computer.token());
+      const host = await openSignaling(didiDesk.origin, machineId, "host", await computer.token());
       const { grant } = await requestGrant(ada, machineId, "control");
-      const viewer = await openSignaling(openDesk.origin, machineId, "viewer", grant);
+      const viewer = await openSignaling(didiDesk.origin, machineId, "viewer", grant);
       sessions.push({ machineId, host, viewer });
     }
 
@@ -135,7 +135,7 @@ describe("cutting off a user whose subscription lapsed", () => {
       expect(await viewer?.closed).toBe(4001);
       await host?.toldToDisconnect;
       const { grant } = await requestGrant(ada, machineId, "control");
-      const back = await openSignaling(openDesk.origin, machineId, "viewer", grant);
+      const back = await openSignaling(didiDesk.origin, machineId, "viewer", grant);
       expect(back?.hostOnline).toBe(true);
       back?.close();
       host?.close();
@@ -157,7 +157,7 @@ describe("pairing that must not work", () => {
 
   test("a mistyped code leaves the computer unclaimed", async () => {
     const { site, ada } = await createRegisteredSite();
-    const computer = await announceComputer(openDesk.origin, "Studio Mac");
+    const computer = await announceComputer(didiDesk.origin, "Studio Mac");
 
     const response = await ada.request("POST", "/api/machines", {
       code: formatCode(computer.lookup, "0".repeat(15)),

@@ -1,4 +1,4 @@
-import { runServerContract } from "@opendesk/server/contract";
+import { runServerContract } from "@dididesk/server/contract";
 import { afterAll, beforeAll, describe, test } from "vitest";
 import { startWorkerServer } from "./worker-server.ts";
 

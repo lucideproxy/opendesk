@@ -1,4 +1,4 @@
-import { encodeRecoveryCode, groupCode, type PairingCode } from "@opendesk/protocol";
+import { encodeRecoveryCode, groupCode, type PairingCode } from "@dididesk/protocol";
 import {
   deriveRecoveryKeys,
   fingerprint,

@@ -1,5 +1,5 @@
 import type { Config } from "../config.ts";
-import { endSessions } from "./opendesk.ts";
+import { endSessions } from "./dididesk.ts";
 import type { MachineStore } from "./store.ts";
 
 export async function cutOffUser(

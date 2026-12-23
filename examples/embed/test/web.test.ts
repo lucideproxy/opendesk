@@ -3,7 +3,7 @@ import { buildWebAssets } from "../src/web-assets.ts";
 import { APP_ORIGIN, createSite } from "./support/site.ts";
 
 describe("the page", () => {
-  test("is served with its script, styles and a policy that names OpenDesk", async () => {
+  test("is served with its script, styles and a policy that names Dididesk", async () => {
     const site = await createSite("https://desk.example.com", await buildWebAssets());
     const visitor = site.visitor();
 

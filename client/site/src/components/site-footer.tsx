@@ -1,4 +1,4 @@
-import { Wordmark } from "@opendesk/ui";
+import { Wordmark } from "@dididesk/ui";
 import type { SiteConfig } from "../../site.config.ts";
 
 export function SiteFooter({ site }: { site: SiteConfig }) {

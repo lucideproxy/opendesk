@@ -39,16 +39,16 @@ test("the window pictures match the scene", async () => {
   expect(await Bun.file(inBrand("deskAsleep.png")).bytes()).toEqual(new Uint8Array(asleep));
 });
 
-describe.if(process.platform === "darwin")("OpenDesk.icns", () => {
+describe.if(process.platform === "darwin")("Dididesk.icns", () => {
   let work = "";
   beforeAll(async () => {
-    work = await mkdtemp(join(tmpdir(), "opendesk-icns-"));
+    work = await mkdtemp(join(tmpdir(), "dididesk-icns-"));
   });
   afterAll(() => rm(work, { recursive: true, force: true }));
 
   test("holds every size macOS asks for", async () => {
-    const iconset = join(work, "OpenDesk.iconset");
-    await $`iconutil --convert iconset --output ${iconset} ${inBrand("OpenDesk.icns")}`;
+    const iconset = join(work, "Dididesk.iconset");
+    await $`iconutil --convert iconset --output ${iconset} ${inBrand("Dididesk.icns")}`;
     const names = await readdir(iconset);
     const sizes = await Promise.all(names.map((name) => pngSize(join(iconset, name))));
     const found = Object.fromEntries(names.map((name, index) => [name, sizes[index]?.[0]]));

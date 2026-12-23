@@ -8,5 +8,5 @@ export {
   signKeyProof,
   signProjectToken,
   toBase64Url,
-} from "@opendesk/grants";
+} from "@dididesk/grants";
 export * from "../pairing/index.ts";

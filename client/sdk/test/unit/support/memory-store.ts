@@ -1,4 +1,4 @@
-import type { SigningKey } from "@opendesk/grants";
+import type { SigningKey } from "@dididesk/grants";
 import type { DeviceStore } from "../../../src/device/device-store.ts";
 
 export class MemoryStore implements DeviceStore {

@@ -1,4 +1,4 @@
-import { type Clock, cleanUp, type Database, type Log } from "@opendesk/server";
+import { type Clock, cleanUp, type Database, type Log } from "@dididesk/server";
 import { describeError } from "./errors.ts";
 
 const INTERVAL_MS = 60 * 60_000;

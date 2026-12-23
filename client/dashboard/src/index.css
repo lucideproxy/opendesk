@@ -1,6 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "@opendesk/ui/dither.css" layer(components);
+@import "@dididesk/ui/dither.css" layer(components);
 
 @custom-variant dark (&:is(.dark *));
 @custom-variant data-selected (&[data-selected="true"]);

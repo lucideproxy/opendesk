@@ -1,4 +1,4 @@
-import type { Machine } from "@opendesk/protocol";
+import type { Machine } from "@dididesk/protocol";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";

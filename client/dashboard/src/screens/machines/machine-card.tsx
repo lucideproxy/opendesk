@@ -1,5 +1,5 @@
-import type { Machine } from "@opendesk/protocol";
-import { DitherCanvas } from "@opendesk/ui";
+import type { Machine } from "@dididesk/protocol";
+import { DitherCanvas } from "@dididesk/ui";
 import { cn } from "cn";
 import { Ellipsis, Info, Pencil, Trash2, Unplug } from "lucide-react";
 import { Button } from "@/components/ui/button";

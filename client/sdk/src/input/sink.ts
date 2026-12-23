@@ -1,4 +1,4 @@
-import type { ControlFromViewer } from "@opendesk/protocol";
+import type { ControlFromViewer } from "@dididesk/protocol";
 
 export type InputSink = {
   sendControl: (message: ControlFromViewer) => void;

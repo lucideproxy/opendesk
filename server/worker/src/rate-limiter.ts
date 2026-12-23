@@ -1,4 +1,4 @@
-import type { RateLimiter, RateLimitRule } from "@opendesk/server";
+import type { RateLimiter, RateLimitRule } from "@dididesk/server";
 import type { WorkerEnvironment } from "./environment.ts";
 
 export function createRateLimiter(environment: WorkerEnvironment): RateLimiter {

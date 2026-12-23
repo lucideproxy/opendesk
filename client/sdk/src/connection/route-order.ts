@@ -1,4 +1,4 @@
-import { Route } from "@opendesk/protocol";
+import { Route } from "@dididesk/protocol";
 import { is } from "valibot";
 
 export function orderRoutes(
@@ -13,7 +13,7 @@ export function orderRoutes(
 }
 
 function storageKey(machineId: string): string {
-  return `opendesk.route.${machineId}`;
+  return `dididesk.route.${machineId}`;
 }
 
 export function recallRoute(machineId: string): Route | null {

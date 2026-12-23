@@ -1,5 +1,5 @@
-import type { ControlFromViewer, PointerPacket } from "@opendesk/protocol";
-import { generateSigningKey, randomId, signGrant, type SigningKey } from "@opendesk/grants";
+import type { ControlFromViewer, PointerPacket } from "@dididesk/protocol";
+import { generateSigningKey, randomId, signGrant, type SigningKey } from "@dididesk/grants";
 import { openDevice } from "../../../src/device/index.ts";
 import {
   connect,

@@ -4,7 +4,7 @@ import {
   MachineName,
   MAX_ICE_URLS,
   Route,
-} from "@opendesk/protocol";
+} from "@dididesk/protocol";
 import * as v from "valibot";
 import { SIGNUP_MODES, type SignupMode } from "./auth/signup.ts";
 
@@ -55,7 +55,7 @@ const TurnUrl = v.pipe(v.string(), v.regex(/^turns?:/, "must start with turn: or
 const StunUrl = v.pipe(v.string(), v.regex(/^stuns?:/, "must start with stun: or stuns:"));
 
 const Environment = v.object({
-  SERVER_NAME: v.optional(MachineName, "OpenDesk"),
+  SERVER_NAME: v.optional(MachineName, "Dididesk"),
   PUBLIC_ORIGIN: Origin,
   AUTH_SECRET: v.pipe(v.string(), v.minLength(32)),
   SIGNUP: v.optional(v.picklist(SIGNUP_MODES), "first"),

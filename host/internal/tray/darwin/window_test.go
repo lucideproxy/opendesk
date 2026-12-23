@@ -135,9 +135,9 @@ func TestTheAppHasTheUsualMenus(t *testing.T) {
 	var got string
 	onMain(func() { got = describeMenus() })
 	describes(t, got,
-		"OpenDesk > Settings… [,] openSettings", "OpenDesk > Hide OpenDesk [h] hide:", "OpenDesk > Quit OpenDesk [q] terminate:",
+		"Dididesk > Settings… [,] openSettings", "Dididesk > Hide Dididesk [h] hide:", "Dididesk > Quit Dididesk [q] terminate:",
 		"Edit > Cut [x] cut:", "Edit > Copy [c] copy:", "Edit > Paste [v] paste:", "Edit > Select All [a] selectAll:",
-		"Edit > Undo [z] undo:", "Window > Close [w] performClose:", "Window > OpenDesk [0] openHome")
+		"Edit > Undo [z] undo:", "Window > Close [w] performClose:", "Window > Dididesk [0] openHome")
 }
 
 func TestAnswersReachTheWindow(t *testing.T) {

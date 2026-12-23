@@ -1,7 +1,7 @@
 import { type SigningKey, signingKeyFromSeed } from "./keys.ts";
 import { deriveKey, mac, verifyMac } from "./mac.ts";
 
-const SALT = "opendesk.recovery.v1";
+const SALT = "dididesk.recovery.v1";
 
 export type RecoveryKeys = { signingKey: SigningKey; macKey: Uint8Array<ArrayBuffer> };
 export type EnrollmentProof = { machineId: string; hostKey: string; deviceKey: string };

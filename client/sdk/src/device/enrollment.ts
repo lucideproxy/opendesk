@@ -6,7 +6,7 @@ import {
   type RecoveryKeys,
   signEnrollment,
   verifyEnrolled,
-} from "@opendesk/grants";
+} from "@dididesk/grants";
 import {
   decodeRecoveryCode,
   type FromHost,
@@ -14,8 +14,8 @@ import {
   type ServerErrorCode,
   type ToViewer,
   type VideoRequest,
-} from "@opendesk/protocol";
-import { accessRemoved, OpenDeskError } from "../errors.ts";
+} from "@dididesk/protocol";
+import { accessRemoved, DidideskError } from "../errors.ts";
 import { type Address, isAccessRemoval, isAddressedTo } from "../signaling/addressing.ts";
 import { Signaling } from "../signaling/signaling.ts";
 import type { Device } from "./device.ts";
@@ -42,7 +42,7 @@ export type EnrollOptions = {
 export async function enrollDevice(options: EnrollOptions): Promise<{ hostKey: string }> {
   const { device, serverUrl, machineId } = options;
   const secret = decodeRecoveryCode(options.recoveryCode);
-  if (!secret) throw new OpenDeskError("invalid-code", "The recovery code is not complete");
+  if (!secret) throw new DidideskError("invalid-code", "The recovery code is not complete");
   const recovery = await deriveRecoveryKeys(secret, machineId);
   const { publicKey: viewerKey } = await generateSigningKey();
   const grant = await device.signGrant({ machineId, viewerKey });
@@ -57,7 +57,7 @@ export async function enrollDevice(options: EnrollOptions): Promise<{ hostKey: s
     const { hostKey, proof } = await requestEnrollment(signaling, grant, recovery, options);
     const claim = { machineId, hostKey, deviceKey: device.publicKey };
     if (!(await verifyEnrolled(recovery.macKey, claim, proof))) {
-      throw new OpenDeskError("tampered", "The host did not prove it knows the recovery code");
+      throw new DidideskError("tampered", "The host did not prove it knows the recovery code");
     }
     await device.pinHostKey(machineId, hostKey);
     return { hostKey };
@@ -73,7 +73,7 @@ async function requestEnrollment(
   { device, machineId, label }: EnrollOptions,
 ): Promise<Enrolled> {
   const ready = await signaling.ready();
-  if (!ready.hostOnline) throw new OpenDeskError("host-offline", "The host is offline");
+  if (!ready.hostOnline) throw new DidideskError("host-offline", "The host is offline");
   const enrollment = await signEnrollment(signingKey, {
     aud: machineId,
     dk: device.publicKey,
@@ -100,7 +100,7 @@ async function requestEnrollment(
     signaling.send({ type: "session.end", sessionId, attempt, code: "viewer-left" });
     return result;
   }
-  throw new OpenDeskError("routes-failed", "The server offered no route to the host");
+  throw new DidideskError("routes-failed", "The server offered no route to the host");
 }
 
 function cheapestFirst(routes: readonly Route[]): Route[] {
@@ -114,16 +114,16 @@ function waitForAnswer(signaling: Signaling, address: Address): Promise<Enrolled
       unsubscribe();
       finish();
     };
-    const fail = (error: OpenDeskError) => settle(() => reject(error));
+    const fail = (error: DidideskError) => settle(() => reject(error));
     const timer = setTimeout(
-      () => fail(new OpenDeskError("timeout", "The host did not answer the recovery code")),
+      () => fail(new DidideskError("timeout", "The host did not answer the recovery code")),
       ANSWER_TIMEOUT_MS,
     );
     const unsubscribe = signaling.subscribe({
       closed: fail,
       message: (message) => {
         const result = readAnswer(message, address);
-        if (result instanceof OpenDeskError) fail(result);
+        if (result instanceof DidideskError) fail(result);
         else if (result) settle(() => resolve(result));
       },
     });
@@ -133,18 +133,18 @@ function waitForAnswer(signaling: Signaling, address: Address): Promise<Enrolled
 function readAnswer(
   message: ToViewer,
   address: Address,
-): Enrolled | Refusal | OpenDeskError | null {
+): Enrolled | Refusal | DidideskError | null {
   if (isAccessRemoval(message, address.sessionId)) return accessRemoved();
   if (!isAddressedTo(message, address)) return null;
   switch (message.type) {
     case "session.enrolled":
       return message;
     case "session.reject":
-      return new OpenDeskError(message.code, `The host refused the enrollment: ${message.code}`);
+      return new DidideskError(message.code, `The host refused the enrollment: ${message.code}`);
     case "session.end":
-      return new OpenDeskError("connection-lost", "The host ended the enrollment");
+      return new DidideskError("connection-lost", "The host ended the enrollment");
     case "server.presence":
-      return message.hostOnline ? null : new OpenDeskError("host-offline", "The host is offline");
+      return message.hostOnline ? null : new DidideskError("host-offline", "The host is offline");
     case "server.error":
       return readServerError(message.code, message.message);
     case "server.ready":
@@ -155,16 +155,16 @@ function readAnswer(
   }
 }
 
-function readServerError(code: ServerErrorCode, message: string): Refusal | OpenDeskError {
+function readServerError(code: ServerErrorCode, message: string): Refusal | DidideskError {
   switch (code) {
     case "route-unavailable":
     case "relay-limit":
       return { refusedRoute: code };
     case "host-offline":
     case "rate-limited":
-      return new OpenDeskError(code, message);
+      return new DidideskError(code, message);
     case "bad-message":
     case "internal":
-      return new OpenDeskError("server-error", message);
+      return new DidideskError("server-error", message);
   }
 }

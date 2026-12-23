@@ -6,7 +6,7 @@ import { readSettings } from "./settings.ts";
 const SHUTDOWN_DEADLINE_MS = 8000;
 
 function fail(error: unknown): never {
-  console.error(`opendesk: ${describeError(error)}`);
+  console.error(`dididesk: ${describeError(error)}`);
   process.exit(1);
 }
 
@@ -22,7 +22,7 @@ async function main() {
   const server = await startServer(settings);
   const { routes, publicOrigin } = settings.configuration;
   console.log(
-    `opendesk: listening on port ${server.port} for ${publicOrigin}, routes ${routes.join(", ")}`,
+    `dididesk: listening on port ${server.port} for ${publicOrigin}, routes ${routes.join(", ")}`,
   );
 
   const shutDown = () => {

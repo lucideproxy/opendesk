@@ -1,6 +1,6 @@
-import { randomId, type SigningKey } from "@opendesk/grants";
-import type { EndCode, Route, VideoRequest } from "@opendesk/protocol";
-import { accessRemoved, OpenDeskError, RouteError, type TriedRoute } from "../errors.ts";
+import { randomId, type SigningKey } from "@dididesk/grants";
+import type { EndCode, Route, VideoRequest } from "@dididesk/protocol";
+import { accessRemoved, DidideskError, RouteError, type TriedRoute } from "../errors.ts";
 import { isAccessRemoval } from "../signaling/addressing.ts";
 import { type ReadyMessage, Signaling } from "../signaling/signaling.ts";
 import type { Timing } from "../timing.ts";
@@ -34,7 +34,7 @@ export class Connection {
   async open(onRoute: (route: Route) => void): Promise<OpenConnection> {
     const { machineId, routes, grants } = this.options;
     const { signaling, ready } = await this.reachServer();
-    if (!ready.hostOnline) throw new OpenDeskError("host-offline", "The host is offline");
+    if (!ready.hostOnline) throw new DidideskError("host-offline", "The host is offline");
     const triedRoutes: TriedRoute[] = [];
     for (const route of orderRoutes(ready.routes, routes, recallRoute(machineId))) {
       onRoute(route);
@@ -48,7 +48,7 @@ export class Connection {
       }
       if (reason !== null) triedRoutes.push({ route, reason });
     }
-    throw new OpenDeskError("routes-failed", describeFailure(triedRoutes), { triedRoutes });
+    throw new DidideskError("routes-failed", describeFailure(triedRoutes), { triedRoutes });
   }
 
   end(code: EndCode): void {

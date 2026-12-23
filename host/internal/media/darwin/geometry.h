@@ -1,5 +1,5 @@
-#ifndef OPENDESK_GEOMETRY_H
-#define OPENDESK_GEOMETRY_H
+#ifndef DIDIDESK_GEOMETRY_H
+#define DIDIDESK_GEOMETRY_H
 
 typedef struct {
   double width;

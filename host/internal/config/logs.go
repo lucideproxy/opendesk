@@ -25,7 +25,7 @@ func (f Folder) LogPath() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(home, "Library", "Logs", "OpenDesk", "host.log"), nil
+	return filepath.Join(home, "Library", "Logs", "Dididesk", "host.log"), nil
 }
 
 func OpenLog(path string) (*LogFile, error) {

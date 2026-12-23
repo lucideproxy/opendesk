@@ -7,9 +7,9 @@ import {
   type SigningKey,
   signGrant,
   signHostToken,
-} from "@opendesk/grants";
-import { signalingProtocols } from "@opendesk/protocol";
-import { schema } from "@opendesk/server";
+} from "@dididesk/grants";
+import { signalingProtocols } from "@dididesk/protocol";
+import { schema } from "@dididesk/server";
 import { drizzle } from "drizzle-orm/d1";
 
 export const database = drizzle(env.DB, { schema });

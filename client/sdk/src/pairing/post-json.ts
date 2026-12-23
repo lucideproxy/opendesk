@@ -1,6 +1,6 @@
-import { ApiError, type ApiErrorCode } from "@opendesk/protocol";
+import { ApiError, type ApiErrorCode } from "@dididesk/protocol";
 import { type GenericSchema, type InferOutput, safeParse } from "valibot";
-import { type ErrorCode, OpenDeskError } from "../errors.ts";
+import { type ErrorCode, DidideskError } from "../errors.ts";
 import { serverEndpoint } from "../server-url.ts";
 
 export type Server = { serverUrl: string | URL; authorization: string | undefined };
@@ -29,7 +29,7 @@ export async function postJson<const Schema extends GenericSchema>(
   if (!response.ok) throw describeRefusal(response.status, payload);
   const result = safeParse(schema, payload);
   if (!result.success) {
-    throw new OpenDeskError("server-error", "The server sent an unexpected answer");
+    throw new DidideskError("server-error", "The server sent an unexpected answer");
   }
   return result.output;
 }
@@ -41,7 +41,7 @@ async function send(url: URL, body: object, authorization: string | undefined): 
   try {
     return await fetch(url, { ...access, method: "POST", body: JSON.stringify(body) });
   } catch (cause) {
-    throw new OpenDeskError("server-unreachable", "The server could not be reached", { cause });
+    throw new DidideskError("server-unreachable", "The server could not be reached", { cause });
   }
 }
 
@@ -49,17 +49,17 @@ async function readJson(response: Response): Promise<unknown> {
   try {
     return await response.json();
   } catch (cause) {
-    throw new OpenDeskError("server-error", `The server answered with ${response.status}`, {
+    throw new DidideskError("server-error", `The server answered with ${response.status}`, {
       cause,
     });
   }
 }
 
-function describeRefusal(status: number, payload: unknown): OpenDeskError {
+function describeRefusal(status: number, payload: unknown): DidideskError {
   const refusal = safeParse(ApiError, payload);
   if (!refusal.success) {
-    return new OpenDeskError("server-error", `The server answered with ${status}`);
+    return new DidideskError("server-error", `The server answered with ${status}`);
   }
   const { code, message } = refusal.output.error;
-  return new OpenDeskError(ERROR_CODES[code], code === "conflict" ? ALREADY_CLAIMED : message);
+  return new DidideskError(ERROR_CODES[code], code === "conflict" ? ALREADY_CLAIMED : message);
 }

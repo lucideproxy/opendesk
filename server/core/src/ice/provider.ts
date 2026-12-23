@@ -1,4 +1,4 @@
-import type { IceServer, Route } from "@opendesk/protocol";
+import type { IceServer, Route } from "@dididesk/protocol";
 
 export type IceCredentials = { iceServers: IceServer[]; revocation: string | null };
 export type IceProvider = {

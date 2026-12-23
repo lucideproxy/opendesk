@@ -1,27 +1,27 @@
 import {
-  type OpenDeskError,
+  type DidideskError,
   RemoteDesktop,
   type RemoteDesktopHandle,
   type SessionState,
-} from "@opendesk/react";
+} from "@dididesk/react";
 import { useRef, useState } from "react";
 import type { Access, Machine } from "../shared/api.ts";
 import { fetchGrant } from "./api.ts";
 import { describeState } from "./status.ts";
 
 type DesktopProps = {
-  openDeskUrl: string;
+  didiDeskUrl: string;
   machine: Machine;
   access: Access;
   onClose: () => void;
 };
 
-export function Desktop({ openDeskUrl, machine, access, onClose }: DesktopProps) {
+export function Desktop({ didiDeskUrl, machine, access, onClose }: DesktopProps) {
   const desktop = useRef<RemoteDesktopHandle>(null);
   const [state, setState] = useState<SessionState>({ status: "connecting", route: null });
   const [refusal, setRefusal] = useState<string | null>(null);
 
-  function explain(error: OpenDeskError) {
+  function explain(error: DidideskError) {
     if (error.code === "grant-failed" && error.cause instanceof Error) {
       setRefusal(error.cause.message);
     }
@@ -53,7 +53,7 @@ export function Desktop({ openDeskUrl, machine, access, onClose }: DesktopProps)
       <div className="screen">
         <RemoteDesktop
           ref={desktop}
-          serverUrl={openDeskUrl}
+          serverUrl={didiDeskUrl}
           machineId={machine.machineId}
           hostKey={machine.hostKey}
           getGrant={({ viewerKey }) => fetchGrant(machine.machineId, viewerKey, access)}

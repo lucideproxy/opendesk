@@ -36,11 +36,11 @@ const (
 )
 
 var (
-	ErrNoServer    = errors.New("no server is set, run opendesk-host pair --server https://your-server once")
+	ErrNoServer    = errors.New("no server is set, run dididesk-host pair --server https://your-server once")
 	ErrServerInUse = errors.New("remove everyone's access before changing the server")
-	ErrStarting    = errors.New("OpenDesk can't read its saved pairing yet, try again in a moment")
+	ErrStarting    = errors.New("Dididesk can't read its saved pairing yet, try again in a moment")
 	ErrBusy        = errors.New("the host is busy, try again")
-	ErrOtherServer = errors.New("this computer is paired with another server, run opendesk-host reset first")
+	ErrOtherServer = errors.New("this computer is paired with another server, run dididesk-host reset first")
 	ErrName        = errors.New("the name must have 1 to 64 characters and no control characters")
 )
 
@@ -63,13 +63,13 @@ func DefaultFolder() (string, error) {
 		if err != nil {
 			return "", fmt.Errorf("find the config folder: %w", err)
 		}
-		return filepath.Join(base, "OpenDesk"), nil
+		return filepath.Join(base, "Dididesk"), nil
 	}
 	home, err := config.AccountHome()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(home, "Library", "Application Support", "OpenDesk"), nil
+	return filepath.Join(home, "Library", "Application Support", "Dididesk"), nil
 }
 
 func CheckName(name string) error {

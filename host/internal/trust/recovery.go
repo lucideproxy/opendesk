@@ -6,7 +6,7 @@ import (
 	"github.com/lucideproxy/opendesk/host/internal/protocol"
 )
 
-const recoverySalt = "opendesk.recovery.v1"
+const recoverySalt = "dididesk.recovery.v1"
 
 type RecoverySecret [protocol.RecoveryBytes]byte
 

@@ -1,4 +1,4 @@
-export const SIGNALING_PROTOCOL = "opendesk.v1";
+export const SIGNALING_PROTOCOL = "dididesk.v1";
 const AUTH_PREFIX = "auth.";
 
 export function signalingProtocols(token: string): string[] {

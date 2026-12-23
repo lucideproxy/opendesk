@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { randomId } from "@opendesk/grants";
-import { Machine, type SignalingMessage } from "@opendesk/protocol";
+import { randomId } from "@dididesk/grants";
+import { Machine, type SignalingMessage } from "@dididesk/protocol";
 import * as v from "valibot";
 import { expectBody } from "../support/client.ts";
 import { sessionAnswer, sessionOffer, sessionRequest } from "../support/messages.ts";

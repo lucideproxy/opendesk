@@ -1,4 +1,4 @@
-import { buttonClass } from "@opendesk/ui";
+import { buttonClass } from "@dididesk/ui";
 import type { LucideIcon } from "lucide-react";
 
 type Guide = { href: string; label: string; icon: LucideIcon };

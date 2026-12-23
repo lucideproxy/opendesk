@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { generateSigningKey, randomId, signHostToken } from "@opendesk/grants";
+import { generateSigningKey, randomId, signHostToken } from "@dididesk/grants";
 import {
   addDevice,
   addProject,
@@ -20,7 +20,7 @@ export const admissionSection: Section = ({ describe, test }, server) => {
       const owner = await createDeviceUser(server());
       const { machineId, token } = await pairHost(server(), owner);
       const second = await addDevice(owner.client);
-      const accepted = { status: 101, protocol: "opendesk.v1" };
+      const accepted = { status: 101, protocol: "dididesk.v1" };
       const hosted = await upgradeStatus(server(), machineId, "host", await token());
       assert.deepEqual(hosted, accepted);
       for (const { key } of [owner, second]) {

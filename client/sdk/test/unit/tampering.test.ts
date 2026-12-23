@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { generateSigningKey } from "@opendesk/grants";
+import { generateSigningKey } from "@dididesk/grants";
 import type { FakeHost, Request } from "./support/fake-host.ts";
 import { FakePeerConnection } from "./support/fake-peer.ts";
 import { setStage } from "./support/viewer.ts";

@@ -1,5 +1,5 @@
-import { randomId } from "@opendesk/grants";
-import { type IceServer, isRelayRoute, type Route, type ServerErrorCode } from "@opendesk/protocol";
+import { randomId } from "@dididesk/grants";
+import { type IceServer, isRelayRoute, type Route, type ServerErrorCode } from "@dididesk/protocol";
 import type { IceProvider, IceProviders } from "../ice/provider.ts";
 import type { RelayUsage } from "../ice/usage.ts";
 import type { RelayLease, RelayLeaseStore } from "../store/relay-leases.ts";

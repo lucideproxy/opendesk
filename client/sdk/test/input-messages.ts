@@ -1,4 +1,4 @@
-import type { ControlFromViewer } from "@opendesk/protocol";
+import type { ControlFromViewer } from "@dididesk/protocol";
 
 const NOT_INPUT: ReadonlySet<ControlFromViewer["type"]> = new Set(["ping", "settings", "viewport"]);
 

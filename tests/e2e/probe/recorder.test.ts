@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { encodeTimingBits, type TimingCode } from "@opendesk/protocol";
+import { encodeTimingBits, type TimingCode } from "@dididesk/protocol";
 import { latencyMs } from "./clock.ts";
 import { Recorder } from "./recorder.ts";
 import { spread } from "./report.ts";

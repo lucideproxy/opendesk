@@ -28,7 +28,7 @@ async function readWithEmbeddedFonts(path: string): Promise<string> {
 }
 
 export async function renderBitmaps(bitmaps: Bitmap[]): Promise<void> {
-  const profile = await mkdtemp(join(tmpdir(), "opendesk-brand-"));
+  const profile = await mkdtemp(join(tmpdir(), "dididesk-brand-"));
   const finished = Promise.withResolvers<true>();
   const sources = new Set(bitmaps.map((bitmap) => bitmap.source));
   const server = Bun.serve({

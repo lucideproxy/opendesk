@@ -1,5 +1,5 @@
-import { cleanUp, createApp } from "@opendesk/server";
-import { scryptPasswords } from "@opendesk/server/passwords";
+import { cleanUp, createApp } from "@dididesk/server";
+import { scryptPasswords } from "@dididesk/server/passwords";
 import { createDurableHub } from "./durable-hub.ts";
 import type { WorkerEnvironment } from "./environment.ts";
 import { createMailer } from "./mailer.ts";

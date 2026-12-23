@@ -50,7 +50,7 @@ static int64_t nanoseconds_since(NSNumber *display_time) {
   _receiver = receiver;
   _stopped = dispatch_semaphore_create(0);
   _queue = dispatch_queue_create(
-      "opendesk.capture", dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL,
+      "dididesk.capture", dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL,
                                                                   QOS_CLASS_USER_INTERACTIVE, 0));
   _stream = [[SCStream alloc] initWithFilter:(__bridge SCContentFilter *)display.filter
                                configuration:od_configuration_make(settings)
@@ -91,7 +91,7 @@ static int64_t nanoseconds_since(NSNumber *display_time) {
 
 - (void)awaitStop {
   if (dispatch_semaphore_wait(_stopped, dispatch_time(DISPATCH_TIME_NOW, stop_timeout)))
-    NSLog(@"OpenDesk: screen capture did not confirm that it stopped");
+    NSLog(@"Dididesk: screen capture did not confirm that it stopped");
 }
 
 - (od_failure)reconfigure:(od_capture_settings)settings {

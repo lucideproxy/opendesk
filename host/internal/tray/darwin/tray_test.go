@@ -57,7 +57,7 @@ func TestASlowServerCheckLeavesTheMenuResponsive(t *testing.T) {
 	if address := receive(t, asked); address != "desk.example.com" {
 		t.Errorf("asked for %q", address)
 	}
-	if menu := receive(t, rendered); !slices.Contains(menu, "OpenDesk: Offline") {
+	if menu := receive(t, rendered); !slices.Contains(menu, "Dididesk: Offline") {
 		t.Errorf("menu %q", menu)
 	}
 
@@ -81,11 +81,11 @@ func TestRunRendersUpdatesUntilCancelled(t *testing.T) {
 		returned := make(chan error, 1)
 		mainThreadWork <- func() { returned <- target.Run(ctx, tray.Actions{}) }
 
-		if first := receive(t, rendered); !slices.Contains(first, "OpenDesk: Offline") {
+		if first := receive(t, rendered); !slices.Contains(first, "Dididesk: Offline") {
 			t.Errorf("first render %q", first)
 		}
 		target.Update(tray.State{Status: tray.StatusReady})
-		if second := receive(t, rendered); !slices.Contains(second, "OpenDesk: Ready") {
+		if second := receive(t, rendered); !slices.Contains(second, "Dididesk: Ready") {
 			t.Errorf("second render %q", second)
 		}
 		target.Update(tray.State{Status: tray.StatusConnected})

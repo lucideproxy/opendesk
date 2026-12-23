@@ -1,4 +1,4 @@
-import type { SignalingHub } from "@opendesk/server";
+import type { SignalingHub } from "@dididesk/server";
 import type { WorkerEnvironment } from "./environment.ts";
 import { withPeer } from "./peer-header.ts";
 

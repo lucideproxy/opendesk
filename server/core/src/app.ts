@@ -1,4 +1,4 @@
-import type { ServerConfig } from "@opendesk/protocol";
+import type { ServerConfig } from "@dididesk/protocol";
 import { Hono } from "hono";
 import { AUTH_PATH, createAuth } from "./auth/auth.ts";
 import { isSignupOpen } from "./auth/signup.ts";

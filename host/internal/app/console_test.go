@@ -30,14 +30,14 @@ func TestHeadlessHostPrintsItsCodes(t *testing.T) {
 	rig := newRig(t)
 	rig.options.Headless = true
 	stop := rig.start(t)
-	code := rig.awaitLine(t, `OPENDESK_PAIRING_CODE=((?:[0-9A-Z]{5}-){3}[0-9A-Z]{5})`)
+	code := rig.awaitLine(t, `DIDIDESK_PAIRING_CODE=((?:[0-9A-Z]{5}-){3}[0-9A-Z]{5})`)
 	rig.server.claimWith(t, code, rig.trusted(protocol.IssuerDevice))
-	recovery := rig.awaitLine(t, `OPENDESK_RECOVERY_CODE=([0-9A-Z-]+)`)
+	recovery := rig.awaitLine(t, `DIDIDESK_RECOVERY_CODE=([0-9A-Z-]+)`)
 	if _, err := protocol.DecodeRecoveryCode(recovery); err != nil {
 		t.Fatal(err)
 	}
-	rig.awaitLine(t, `OPENDESK_NOTICE=.+`)
-	rig.awaitLine(t, `OPENDESK_STATUS=ready`)
+	rig.awaitLine(t, `DIDIDESK_NOTICE=.+`)
+	rig.awaitLine(t, `DIDIDESK_STATUS=ready`)
 	must(t, stop())
 	if strings.Count(rig.output.String(), recovery) != 1 {
 		t.Fatal("the recovery code was printed twice")
@@ -46,16 +46,16 @@ func TestHeadlessHostPrintsItsCodes(t *testing.T) {
 	must(t, Status(rig.options, rig.system))
 	machine, err := rig.vault().Load()
 	must(t, err)
-	if id := rig.awaitLine(t, `OPENDESK_MACHINE_ID=(.+)`); id != machine.ID {
+	if id := rig.awaitLine(t, `DIDIDESK_MACHINE_ID=(.+)`); id != machine.ID {
 		t.Fatalf("printed machine %s", id)
 	}
 	fingerprint, err := trust.Fingerprint(rig.issuer.PublicKey())
 	must(t, err)
-	rig.awaitLine(t, `OPENDESK_ACCESS=`+fingerprint+` .+`)
-	rig.awaitLine(t, `OPENDESK_RUNNING=no`)
+	rig.awaitLine(t, `DIDIDESK_ACCESS=`+fingerprint+` .+`)
+	rig.awaitLine(t, `DIDIDESK_RUNNING=no`)
 
 	must(t, Reset(rig.options, rig.system))
-	rig.awaitLine(t, `OPENDESK_PAIRED=no`)
+	rig.awaitLine(t, `DIDIDESK_PAIRED=no`)
 	if len(rig.system.secrets.snapshot()) != 0 {
 		t.Fatal("reset left secrets behind")
 	}
@@ -66,10 +66,10 @@ func TestPairCommandReplacesThePairing(t *testing.T) {
 	old := rig.pairBefore(t, protocol.IssuerDevice)
 	done := make(chan error, 1)
 	go func() { done <- Pair(t.Context(), rig.options, rig.system) }()
-	code := rig.awaitLine(t, `OPENDESK_PAIRING_CODE=(.+)`)
+	code := rig.awaitLine(t, `DIDIDESK_PAIRING_CODE=(.+)`)
 	rig.server.claimWith(t, code, rig.trusted(protocol.IssuerProject))
 	must(t, <-done)
-	if id := rig.awaitLine(t, `OPENDESK_MACHINE_ID=(.+)`); id == old.ID {
+	if id := rig.awaitLine(t, `DIDIDESK_MACHINE_ID=(.+)`); id == old.ID {
 		t.Fatal("kept the old identity")
 	}
 	if strings.Contains(rig.output.String(), "RECOVERY_CODE") {

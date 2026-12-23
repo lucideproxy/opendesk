@@ -25,7 +25,7 @@ async function openSwitcher(): Promise<HTMLInputElement> {
   await render(
     <MachinesProvider userId="user-1">
       <AppShell
-        name="OpenDesk"
+        name="Dididesk"
         email="a@example.com"
         pathname="/machines"
         onSignOut={() => undefined}

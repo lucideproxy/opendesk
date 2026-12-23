@@ -9,10 +9,10 @@ async function createAccount(signupStillOpen: boolean) {
   serve({
     "POST /api/auth/sign-up/email": () => json({ message: "User already exists" }, 422),
     "GET /api/config": () =>
-      json({ name: "OpenDesk", routes: [], signup: signupStillOpen, email: false }),
+      json({ name: "Dididesk", routes: [], signup: signupStillOpen, email: false }),
   });
   await render(
-    <SignIn name="OpenDesk" signupAllowed sendsEmail={false} onSignupChanged={changed} />,
+    <SignIn name="Dididesk" signupAllowed sendsEmail={false} onSignupChanged={changed} />,
   );
   await click(button("Create an account"));
   await type(field("Name"), "Robin");
@@ -43,7 +43,7 @@ describe("signing up", () => {
   test("is not offered when the server has it off", async () => {
     await render(
       <SignIn
-        name="OpenDesk"
+        name="Dididesk"
         signupAllowed={false}
         sendsEmail={false}
         onSignupChanged={() => Promise.resolve()}
@@ -64,7 +64,7 @@ function sentTo(calls: Call[], path: string): unknown[] {
 
 async function renderWithEmail(signupAllowed: boolean): Promise<void> {
   const props = { signupAllowed, sendsEmail: true, onSignupChanged: () => Promise.resolve() };
-  await render(<SignIn name="OpenDesk" {...props} />);
+  await render(<SignIn name="Dididesk" {...props} />);
 }
 
 describe("a server that sends email", () => {

@@ -8,7 +8,7 @@ export function NoMachines() {
     <CenteredCard
       scene="desk"
       title="No machines yet"
-      description="Install OpenDesk on your Mac and set its server to this address."
+      description="Install Dididesk on your Mac and set its server to this address."
     >
       <CopyField label="Server address" value={window.location.origin} />
       <Link href="/pair" className={buttonVariants()}>

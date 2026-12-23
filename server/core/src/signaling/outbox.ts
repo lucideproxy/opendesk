@@ -1,4 +1,4 @@
-import type { ServerErrorCode, SignalingMessage } from "@opendesk/protocol";
+import type { ServerErrorCode, SignalingMessage } from "@dididesk/protocol";
 import type { RoomConnection } from "./peers.ts";
 
 const ERROR_MESSAGES: Record<ServerErrorCode, string> = {

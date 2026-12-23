@@ -12,11 +12,11 @@ import (
 	"testing"
 )
 
-const probeVariable = "OPENDESK_AUTOSTART_PROBE"
+const probeVariable = "DIDIDESK_AUTOSTART_PROBE"
 
 const probeInfoPlist = `<?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
-<key>CFBundleIdentifier</key><string>dev.opendesk.test.autostart</string>
+<key>CFBundleIdentifier</key><string>dev.dididesk.test.autostart</string>
 <key>CFBundleExecutable</key><string>probe</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 </dict></plist>`

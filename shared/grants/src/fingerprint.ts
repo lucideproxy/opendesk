@@ -1,4 +1,4 @@
-import { BASE32_ALPHABET } from "@opendesk/protocol";
+import { BASE32_ALPHABET } from "@dididesk/protocol";
 import { fromBase64Url } from "./encoding.ts";
 
 const FINGERPRINT_LENGTH = 12;

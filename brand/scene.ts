@@ -3,7 +3,7 @@ import { createDither } from "../client/ui/src/dither/engine.ts";
 
 const COLS = 140;
 const ROWS = 48;
-const SEED = "opendesk-window";
+const SEED = "dididesk-window";
 const SECONDS = 5;
 const ASLEEP_BRIGHTNESS = 0.4;
 const SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];

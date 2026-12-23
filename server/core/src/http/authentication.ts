@@ -1,5 +1,5 @@
-import { readIssuer, verifyHostToken, verifyKeyProof, verifyProjectToken } from "@opendesk/grants";
-import { Token } from "@opendesk/protocol";
+import { readIssuer, verifyHostToken, verifyKeyProof, verifyProjectToken } from "@dididesk/grants";
+import { Token } from "@dididesk/protocol";
 import type { Context, MiddlewareHandler } from "hono";
 import * as v from "valibot";
 import type { Auth } from "../auth/auth.ts";

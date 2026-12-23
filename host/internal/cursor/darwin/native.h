@@ -1,5 +1,5 @@
-#ifndef OPENDESK_CURSOR_H
-#define OPENDESK_CURSOR_H
+#ifndef DIDIDESK_CURSOR_H
+#define DIDIDESK_CURSOR_H
 
 #include <CoreGraphics/CoreGraphics.h>
 #include <stdbool.h>

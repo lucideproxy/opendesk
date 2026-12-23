@@ -10,13 +10,13 @@ import (
 func TestTheFirstRequestClearsWhatAnotherBuildWasAllowed(t *testing.T) {
 	var events []string
 	asked := &permission{
-		service: screenRecordingService, bundle: "dev.opendesk.test",
+		service: screenRecordingService, bundle: "dev.dididesk.test",
 		reset: func(service, bundle string) { events = append(events, "reset "+service+" "+bundle) },
 		ask:   func() { events = append(events, "ask") },
 	}
 	asked.request()
 	asked.request()
-	if want := []string{"reset ScreenCapture dev.opendesk.test", "ask", "ask"}; !slices.Equal(events, want) {
+	if want := []string{"reset ScreenCapture dev.dididesk.test", "ask", "ask"}; !slices.Equal(events, want) {
 		t.Errorf("events %q, want %q", events, want)
 	}
 }

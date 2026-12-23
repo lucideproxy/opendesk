@@ -1,4 +1,4 @@
-import type { Route, RouteFailure } from "@opendesk/react";
+import type { Route, RouteFailure } from "@dididesk/react";
 
 export const ROUTE_NAMES: Record<Route, string> = {
   cloudflare: "Cloudflare relay",

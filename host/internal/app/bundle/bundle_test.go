@@ -11,13 +11,13 @@ func TestTheAppIsRecognisedByPlaceOrSignature(t *testing.T) {
 		executable, signedAs string
 		want                 bool
 	}{
-		{"/Applications/OpenDesk.app/Contents/MacOS/opendesk-host", identifier, true},
-		{"/Applications/OpenDesk.app/Contents/MacOS/opendesk-host", "a.out", true},
+		{"/Applications/Dididesk.app/Contents/MacOS/dididesk-host", identifier, true},
+		{"/Applications/Dididesk.app/Contents/MacOS/dididesk-host", "a.out", true},
 		{"/Applications/Renamed.APP/Contents/MacOS/x", "", true},
 		{"/tmp/copy", identifier, true},
-		{"/tmp/opendesk-host", "a.out", false},
-		{"/tmp/opendesk-host", "", false},
-		{"/tmp/my.app-tools/opendesk-host", "a.out", false},
+		{"/tmp/dididesk-host", "a.out", false},
+		{"/tmp/dididesk-host", "", false},
+		{"/tmp/my.app-tools/dididesk-host", "a.out", false},
 	} {
 		if got := isApp(item.executable, item.signedAs); got != item.want {
 			t.Errorf("%s signed as %q: %v", item.executable, item.signedAs, got)

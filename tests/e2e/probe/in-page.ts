@@ -1,4 +1,4 @@
-import { TIMING_CELLS, timingCellSize } from "@opendesk/protocol";
+import { TIMING_CELLS, timingCellSize } from "@dididesk/protocol";
 import { type LastFrame, Recorder } from "./recorder.ts";
 import type { ProbeReport } from "./report.ts";
 
@@ -10,7 +10,7 @@ export type Probe = {
 
 declare global {
   interface Window {
-    opendeskProbe: Probe;
+    didideskProbe: Probe;
   }
 }
 
@@ -66,4 +66,4 @@ function install(): Probe {
   };
 }
 
-window.opendeskProbe = install();
+window.didideskProbe = install();

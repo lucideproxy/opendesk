@@ -1,5 +1,5 @@
 {
-  "name": "@opendesk/e2e",
+  "name": "@dididesk/e2e",
   "version": "0.1.0",
   "private": true,
   "license": "Apache-2.0",
@@ -13,8 +13,8 @@
     "@playwright/test": "1.66.1"
   },
   "dependencies": {
-    "@opendesk/client": "workspace:*",
-    "@opendesk/grants": "workspace:*",
-    "@opendesk/protocol": "workspace:*"
+    "@dididesk/client": "workspace:*",
+    "@dididesk/grants": "workspace:*",
+    "@dididesk/protocol": "workspace:*"
   }
 }

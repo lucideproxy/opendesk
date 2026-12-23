@@ -12,7 +12,7 @@ const (
 	MaxMessageBytes  = 131_072
 	maxTokenLength   = 4096
 	maxNameLength    = 64
-	SignalingVersion = "opendesk.v1"
+	SignalingVersion = "dididesk.v1"
 	AuthPrefix       = "auth."
 )
 

@@ -1,4 +1,4 @@
-import type { Platform } from "@opendesk/protocol";
+import type { Platform } from "@dididesk/protocol";
 
 export const PLATFORM_NAMES: Record<Platform, string> = {
   macos: "macOS",

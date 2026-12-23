@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import type { ApiErrorCode } from "@opendesk/protocol";
+import type { ApiErrorCode } from "@dididesk/protocol";
 import { claimPairing } from "../../src/pairing/index.ts";
 import { pairing } from "./support/fixtures.ts";
 
@@ -108,7 +108,7 @@ const refusals = [
 for (const [code, status, expected] of refusals) {
   test(`reports ${code} as ${expected}`, async () => {
     answers["/desk/api/pairings/lookup"] = refuse(code, status);
-    await expect(claim()).rejects.toMatchObject({ name: "OpenDeskError", code: expected });
+    await expect(claim()).rejects.toMatchObject({ name: "DidideskError", code: expected });
   });
 }
 
@@ -119,7 +119,7 @@ test("says that someone else used the code when the claim comes too late", async
   await expect(failure).rejects.toThrow(/someone else.*remove their access.*pair again/i);
 });
 
-test("reports answers that are not from an OpenDesk server", async () => {
+test("reports answers that are not from an Dididesk server", async () => {
   answers["/desk/api/pairings/lookup"] = () => new Response("<html>", { status: 502 });
   await expect(claim()).rejects.toMatchObject({ code: "server-error" });
   answers["/desk/api/pairings/lookup"] = () => Response.json({ hello: true });

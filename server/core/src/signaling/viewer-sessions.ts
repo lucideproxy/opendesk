@@ -1,4 +1,4 @@
-import type { FromHost, FromViewer } from "@opendesk/protocol";
+import type { FromHost, FromViewer } from "@dididesk/protocol";
 import type { ViewerPeer, ViewerSession } from "./peers.ts";
 
 const MAX_SESSIONS_PER_VIEWER = 2;

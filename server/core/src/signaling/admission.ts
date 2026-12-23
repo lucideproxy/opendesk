@@ -1,5 +1,5 @@
-import { randomId, readIssuer, verifyGrant, verifyHostToken } from "@opendesk/grants";
-import { Id } from "@opendesk/protocol";
+import { randomId, readIssuer, verifyGrant, verifyHostToken } from "@dididesk/grants";
+import { Id } from "@dididesk/protocol";
 import * as v from "valibot";
 import type { Database } from "../database/database.ts";
 import { ApiFailure } from "../http/failure.ts";

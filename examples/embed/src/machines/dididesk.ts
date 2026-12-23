@@ -1,10 +1,10 @@
-import { claimPairing, type PairedMachine, signProjectToken } from "@opendesk/client/server";
+import { claimPairing, type PairedMachine, signProjectToken } from "@dididesk/client/server";
 import type { Config } from "../config.ts";
 
 const REQUEST_TIMEOUT_MS = 10_000;
 
-async function authorize({ projectKey, openDeskOrigin }: Config, userId: string): Promise<string> {
-  const token = await signProjectToken(projectKey, { aud: openDeskOrigin, sub: userId });
+async function authorize({ projectKey, didiDeskOrigin }: Config, userId: string): Promise<string> {
+  const token = await signProjectToken(projectKey, { aud: didiDeskOrigin, sub: userId });
   return `Bearer ${token}`;
 }
 
@@ -14,7 +14,7 @@ export async function pairMachine(
   code: string,
 ): Promise<PairedMachine> {
   return claimPairing({
-    serverUrl: config.openDeskOrigin,
+    serverUrl: config.didiDeskOrigin,
     code,
     issuer: { key: config.projectKey.publicKey, kind: "project" },
     authorization: await authorize(config, userId),
@@ -22,13 +22,13 @@ export async function pairMachine(
 }
 
 async function deleteAsProject(config: Config, userId: string, path: string): Promise<void> {
-  const response = await fetch(new URL(path, config.openDeskOrigin), {
+  const response = await fetch(new URL(path, config.didiDeskOrigin), {
     method: "DELETE",
     headers: { authorization: await authorize(config, userId) },
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
   if (!response.ok && response.status !== 404) {
-    throw new Error(`OpenDesk answered DELETE ${path} with status ${response.status}`);
+    throw new Error(`Dididesk answered DELETE ${path} with status ${response.status}`);
   }
 }
 

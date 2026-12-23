@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "opendesk",
+      "name": "dididesk",
       "devDependencies": {
         "@types/bun": "1.5.0",
         "oxc-parser": "0.164.0",
@@ -14,15 +14,15 @@
       },
     },
     "client/dashboard": {
-      "name": "@opendesk/dashboard",
+      "name": "@dididesk/dashboard",
       "version": "0.1.0",
       "dependencies": {
         "@base-ui/react": "1.10.0",
-        "@opendesk/client": "workspace:*",
-        "@opendesk/grants": "workspace:*",
-        "@opendesk/protocol": "workspace:*",
-        "@opendesk/react": "workspace:*",
-        "@opendesk/ui": "workspace:*",
+        "@dididesk/client": "workspace:*",
+        "@dididesk/grants": "workspace:*",
+        "@dididesk/protocol": "workspace:*",
+        "@dididesk/react": "workspace:*",
+        "@dididesk/ui": "workspace:*",
         "better-auth": "1.7.31",
         "class-variance-authority": "0.7.1",
         "cmdk": "1.1.1",
@@ -44,10 +44,10 @@
       },
     },
     "client/react": {
-      "name": "@opendesk/react",
+      "name": "@dididesk/react",
       "version": "0.1.0",
       "dependencies": {
-        "@opendesk/client": "workspace:*",
+        "@dididesk/client": "workspace:*",
       },
       "devDependencies": {
         "@types/react": "^19.0.0",
@@ -61,11 +61,11 @@
       },
     },
     "client/sdk": {
-      "name": "@opendesk/client",
+      "name": "@dididesk/client",
       "version": "0.1.0",
       "dependencies": {
-        "@opendesk/grants": "workspace:*",
-        "@opendesk/protocol": "workspace:*",
+        "@dididesk/grants": "workspace:*",
+        "@dididesk/protocol": "workspace:*",
         "valibot": "1.6.0",
       },
       "devDependencies": {
@@ -75,10 +75,10 @@
       },
     },
     "client/site": {
-      "name": "@opendesk/site",
+      "name": "@dididesk/site",
       "version": "0.1.0",
       "dependencies": {
-        "@opendesk/ui": "workspace:*",
+        "@dididesk/ui": "workspace:*",
         "lucide-react": "1.95.0",
         "react": "19.3.1",
         "react-dom": "19.3.1",
@@ -92,7 +92,7 @@
       },
     },
     "client/ui": {
-      "name": "@opendesk/ui",
+      "name": "@dididesk/ui",
       "version": "0.1.0",
       "dependencies": {
         "lucide-react": "1.95.0",
@@ -112,28 +112,28 @@
       },
     },
     "examples/embed": {
-      "name": "@opendesk/example-embed",
+      "name": "@dididesk/example-embed",
       "version": "0.1.0",
       "dependencies": {
-        "@opendesk/client": "workspace:*",
-        "@opendesk/react": "workspace:*",
+        "@dididesk/client": "workspace:*",
+        "@dididesk/react": "workspace:*",
         "hono": "5.0.5",
         "react": "19.3.1",
         "react-dom": "19.3.1",
         "valibot": "1.6.0",
       },
       "devDependencies": {
-        "@opendesk/grants": "workspace:*",
+        "@dididesk/grants": "workspace:*",
         "@types/react": "^19.0.0",
         "@types/react-dom": "^19.0.0",
       },
     },
     "server/core": {
-      "name": "@opendesk/server",
+      "name": "@dididesk/server",
       "version": "0.1.0",
       "dependencies": {
-        "@opendesk/grants": "workspace:*",
-        "@opendesk/protocol": "workspace:*",
+        "@dididesk/grants": "workspace:*",
+        "@dididesk/protocol": "workspace:*",
         "better-auth": "1.7.31",
         "drizzle-orm": "0.45.4",
         "hono": "5.0.5",
@@ -144,32 +144,32 @@
       },
     },
     "server/selfhost": {
-      "name": "@opendesk/selfhost",
+      "name": "@dididesk/selfhost",
       "version": "0.1.0",
       "dependencies": {
-        "@opendesk/protocol": "workspace:*",
-        "@opendesk/server": "workspace:*",
+        "@dididesk/protocol": "workspace:*",
+        "@dididesk/server": "workspace:*",
         "drizzle-orm": "0.45.4",
         "hono": "5.0.5",
       },
       "devDependencies": {
-        "@opendesk/grants": "workspace:*",
+        "@dididesk/grants": "workspace:*",
         "valibot": "1.6.0",
       },
     },
     "server/worker": {
-      "name": "@opendesk/worker",
+      "name": "@dididesk/worker",
       "version": "0.1.0",
       "dependencies": {
-        "@opendesk/protocol": "workspace:*",
-        "@opendesk/server": "workspace:*",
+        "@dididesk/protocol": "workspace:*",
+        "@dididesk/server": "workspace:*",
         "drizzle-orm": "0.45.4",
         "hono": "5.0.5",
       },
       "devDependencies": {
         "@cloudflare/vitest-plugin": "1.13.2",
         "@cloudflare/workers-types": "5.20261217.1",
-        "@opendesk/grants": "workspace:*",
+        "@dididesk/grants": "workspace:*",
         "@types/node": "26.6.12",
         "valibot": "1.6.0",
         "vitest": "^4.1.0",
@@ -177,28 +177,28 @@
       },
     },
     "shared/grants": {
-      "name": "@opendesk/grants",
+      "name": "@dididesk/grants",
       "version": "0.1.0",
       "dependencies": {
-        "@opendesk/protocol": "workspace:*",
+        "@dididesk/protocol": "workspace:*",
         "jose": "6.3.1",
         "valibot": "1.6.0",
       },
     },
     "shared/protocol": {
-      "name": "@opendesk/protocol",
+      "name": "@dididesk/protocol",
       "version": "0.1.0",
       "dependencies": {
         "valibot": "1.6.0",
       },
     },
     "tests/e2e": {
-      "name": "@opendesk/e2e",
+      "name": "@dididesk/e2e",
       "version": "0.1.0",
       "dependencies": {
-        "@opendesk/client": "workspace:*",
-        "@opendesk/grants": "workspace:*",
-        "@opendesk/protocol": "workspace:*",
+        "@dididesk/client": "workspace:*",
+        "@dididesk/grants": "workspace:*",
+        "@dididesk/protocol": "workspace:*",
       },
       "devDependencies": {
         "@playwright/test": "1.66.1",
@@ -388,29 +388,29 @@
 
     "@noble/hashes": ["@noble/hashes@2.5.1", "", {}, "sha512-mhnBGOEFngMqupzVZ3fN0kiDrb5SMM9mXnG3FE4FlUSR+wRlaUr1P5GGvTc7aaiZfW5ZtDwPMILuy7IyNpIE4g=="],
 
-    "@opendesk/client": ["@opendesk/client@workspace:client/sdk"],
+    "@dididesk/client": ["@dididesk/client@workspace:client/sdk"],
 
-    "@opendesk/dashboard": ["@opendesk/dashboard@workspace:client/dashboard"],
+    "@dididesk/dashboard": ["@dididesk/dashboard@workspace:client/dashboard"],
 
-    "@opendesk/e2e": ["@opendesk/e2e@workspace:tests/e2e"],
+    "@dididesk/e2e": ["@dididesk/e2e@workspace:tests/e2e"],
 
-    "@opendesk/example-embed": ["@opendesk/example-embed@workspace:examples/embed"],
+    "@dididesk/example-embed": ["@dididesk/example-embed@workspace:examples/embed"],
 
-    "@opendesk/grants": ["@opendesk/grants@workspace:shared/grants"],
+    "@dididesk/grants": ["@dididesk/grants@workspace:shared/grants"],
 
-    "@opendesk/protocol": ["@opendesk/protocol@workspace:shared/protocol"],
+    "@dididesk/protocol": ["@dididesk/protocol@workspace:shared/protocol"],
 
-    "@opendesk/react": ["@opendesk/react@workspace:client/react"],
+    "@dididesk/react": ["@dididesk/react@workspace:client/react"],
 
-    "@opendesk/selfhost": ["@opendesk/selfhost@workspace:server/selfhost"],
+    "@dididesk/selfhost": ["@dididesk/selfhost@workspace:server/selfhost"],
 
-    "@opendesk/server": ["@opendesk/server@workspace:server/core"],
+    "@dididesk/server": ["@dididesk/server@workspace:server/core"],
 
-    "@opendesk/site": ["@opendesk/site@workspace:client/site"],
+    "@dididesk/site": ["@dididesk/site@workspace:client/site"],
 
-    "@opendesk/ui": ["@opendesk/ui@workspace:client/ui"],
+    "@dididesk/ui": ["@dididesk/ui@workspace:client/ui"],
 
-    "@opendesk/worker": ["@opendesk/worker@workspace:server/worker"],
+    "@dididesk/worker": ["@dididesk/worker@workspace:server/worker"],
 
     "@oxc-parser/binding-android-arm-eabi": ["@oxc-parser/binding-android-arm-eabi@0.164.0", "", { "os": "android", "cpu": "arm" }, "sha512-HNSNG7aBy7NDzHKxMHY+Ir+rHfA+4Bst7d8CyUTNCjfCnXIZshFpPgEIv5F7CT7SW5BSx2bFQhSuL9szcFTofw=="],
 

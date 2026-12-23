@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import type { PairedMachine } from "@opendesk/client/pairing";
+import type { PairedMachine } from "@dididesk/client/pairing";
 import type { Host } from "../lib/host.ts";
 import type { RunningServer } from "../lib/server.ts";
 import { expectMovingPicture, expectStatus } from "../lib/viewer.ts";
@@ -9,7 +9,7 @@ export type Permissions = ("view" | "control")[];
 
 export async function pair(viewer: ViewerHandle, host: Host): Promise<PairedMachine> {
   const machine = await viewer.page.evaluate(
-    (code) => window.opendeskViewer.claim(code),
+    (code) => window.didideskViewer.claim(code),
     host.pairingCode,
   );
   await host.ready();
@@ -22,7 +22,7 @@ export async function connect(
   permissions?: Permissions,
 ): Promise<void> {
   const { machineId, hostKey } = machine;
-  await viewer.page.evaluate((options) => window.opendeskViewer.connect(options), {
+  await viewer.page.evaluate((options) => window.didideskViewer.connect(options), {
     machineId,
     hostKey,
     ...(permissions && { permissions }),

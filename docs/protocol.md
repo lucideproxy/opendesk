@@ -1,4 +1,4 @@
-# OpenDesk protocol v1
+# Dididesk protocol v1
 
 This is the contract between the viewer SDK, the server and the host app. The schemas in `shared/protocol`, the signing code in `shared/grants` and the Go packages in `host/internal` all implement it. `shared/fixtures` holds vectors that both languages test against.
 
@@ -17,15 +17,15 @@ This is the contract between the viewer SDK, the server and the host app. The sc
 
 | `typ`                  | Signed by                 | Claims                                                                                                                               |
 | ---------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `opendesk-grant+jwt`   | An issuer the host trusts | `v: 1`, `iss`, `sub` (user id), `aud` (machineId), `vk` (viewer session public key), `perm` (`view`, `control`), `iat`, `exp`, `jti` |
-| `opendesk-enroll+jwt`  | The recovery key          | `v: 1`, `iss`, `aud` (machineId), `dk` (device public key), `label`, `iat`, `exp`, `jti`                                             |
-| `opendesk-host+jwt`    | The host key              | `v: 1`, `iss`, `aud` (server origin), `mid` (machineId), `iat`, `exp`, `jti`                                                         |
-| `opendesk-project+jwt` | A project key             | `v: 1`, `iss`, `aud` (server origin), `sub` (the project's own user id), `iat`, `exp`, `jti`                                         |
-| `opendesk-key+jwt`     | A device or project key   | `v: 1`, `iss`, `aud` (server origin), `iat`, `exp`, `jti`                                                                            |
+| `dididesk-grant+jwt`   | An issuer the host trusts | `v: 1`, `iss`, `sub` (user id), `aud` (machineId), `vk` (viewer session public key), `perm` (`view`, `control`), `iat`, `exp`, `jti` |
+| `dididesk-enroll+jwt`  | The recovery key          | `v: 1`, `iss`, `aud` (machineId), `dk` (device public key), `label`, `iat`, `exp`, `jti`                                             |
+| `dididesk-host+jwt`    | The host key              | `v: 1`, `iss`, `aud` (server origin), `mid` (machineId), `iat`, `exp`, `jti`                                                         |
+| `dididesk-project+jwt` | A project key             | `v: 1`, `iss`, `aud` (server origin), `sub` (the project's own user id), `iat`, `exp`, `jti`                                         |
+| `dididesk-key+jwt`     | A device or project key   | `v: 1`, `iss`, `aud` (server origin), `iat`, `exp`, `jti`                                                                            |
 
 A token may live for at most 300 seconds. Verifiers reject a longer `exp - iat`.
 
-An issuer is either a `device` (a browser key owned by a dashboard user) or a `project` (a backend that embeds OpenDesk). The host keeps its own list of trusted issuers. The server also checks grants, but only to turn away unwanted traffic. The host's decision is the one that counts.
+An issuer is either a `device` (a browser key owned by a dashboard user) or a `project` (a backend that embeds Dididesk). The host keeps its own list of trusted issuers. The server also checks grants, but only to turn away unwanted traffic. The host's decision is the one that counts.
 
 People compare keys by their fingerprint: the first 60 bits of the SHA-256 of the raw public key, written as 12 Crockford characters in groups of 4, like `ABCD-EFGH-JKMN`.
 
@@ -36,7 +36,7 @@ The host shows a 20 character code in Crockford base32, printed as `XXXXX-XXXXX-
 Input is normalized by uppercasing, removing spaces and dashes, and mapping `O` to `0` and `I` or `L` to `1`.
 
 ```
-pairKey    = HKDF-SHA256(ikm = secret as UTF-8, salt = "opendesk.pair.v1", info = lookup, 32 bytes)
+pairKey    = HKDF-SHA256(ikm = secret as UTF-8, salt = "dididesk.pair.v1", info = lookup, 32 bytes)
 hostProof  = HMAC-SHA256(pairKey, "host\n" + machineId + "\n" + hostKey + "\n" + name + "\n" + platform)
 claimProof = HMAC-SHA256(pairKey, "claim\n" + machineId + "\n" + hostKey + "\n" + issuerKey + "\n" + issuerKind)
 ```
@@ -50,15 +50,15 @@ A pairing lasts 5 minutes and can be claimed once. If someone else claims a code
 
 ## Registering keys
 
-`POST /api/devices` takes `proof` and `label`, and `POST /api/projects` takes `proof` and `name`. The proof is an `opendesk-key+jwt` signed by the key itself, and the server reads the key from it. A bad or expired proof answers 400. Without that, anyone could register someone else's project key first and lock its owner out. A backend prints its proof with a script, and its owner pastes it into the dashboard within 5 minutes.
+`POST /api/devices` takes `proof` and `label`, and `POST /api/projects` takes `proof` and `name`. The proof is an `dididesk-key+jwt` signed by the key itself, and the server reads the key from it. A bad or expired proof answers 400. Without that, anyone could register someone else's project key first and lock its owner out. A backend prints its proof with a script, and its owner pastes it into the dashboard within 5 minutes.
 
 ## Recovery
 
 After pairing with a `device`, the host creates 16 random bytes and shows them once as 26 Crockford characters. The code never goes to the server. A machine paired by a `project` has no recovery code, because its backend signs every grant.
 
 ```
-seed   = HKDF-SHA256(ikm = 16 bytes, salt = "opendesk.recovery.v1", info = "sign\n" + machineId, 32 bytes)
-macKey = HKDF-SHA256(ikm = 16 bytes, salt = "opendesk.recovery.v1", info = "mac\n" + machineId, 32 bytes)
+seed   = HKDF-SHA256(ikm = 16 bytes, salt = "dididesk.recovery.v1", info = "sign\n" + machineId, 32 bytes)
+macKey = HKDF-SHA256(ikm = 16 bytes, salt = "dididesk.recovery.v1", info = "mac\n" + machineId, 32 bytes)
 ```
 
 `seed` is an Ed25519 private seed. The host stores only its public key and `macKey`.
@@ -91,7 +91,7 @@ Close code 4001 on the host's socket means the machine itself was removed. The h
 
 ## Signaling socket
 
-`GET /api/signal/:machineId?role=host|viewer`, upgraded to a WebSocket with the subprotocols `opendesk.v1` and `auth.<token>`. The server answers with `opendesk.v1` only. Hosts send a host token and viewers send a grant. A failed check is a plain HTTP 401, 403 or 404 before the upgrade.
+`GET /api/signal/:machineId?role=host|viewer`, upgraded to a WebSocket with the subprotocols `dididesk.v1` and `auth.<token>`. The server answers with `dididesk.v1` only. Hosts send a host token and viewers send a grant. A failed check is a plain HTTP 401, 403 or 404 before the upgrade.
 
 Either side may send the text `ping`, and the server answers `pong`. Hosts ping every 30 seconds.
 
@@ -120,7 +120,7 @@ Receivers ignore messages for an unknown `sessionId` or an old `attempt`. The se
 ### Signed descriptions
 
 ```
-"opendesk.sdp.v1\n" + kind + "\n" + machineId + "\n" + sessionId + "\n" + attempt + "\n" + challenge + "\n" + sdp
+"dididesk.sdp.v1\n" + kind + "\n" + machineId + "\n" + sessionId + "\n" + attempt + "\n" + challenge + "\n" + sdp
 ```
 
 `kind` is `offer` or `answer`. The host signs offers with its host key over the viewer's challenge. The viewer signs answers with the `vk` key over the host's challenge. Each side verifies before it applies the description. The server must pass `sdp` through unchanged.

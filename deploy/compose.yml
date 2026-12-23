@@ -1,4 +1,4 @@
-name: opendesk
+name: dididesk
 
 x-logging: &logging
   driver: json-file
@@ -18,7 +18,7 @@ services:
     env_file: .env
     environment:
       PUBLIC_ORIGIN: https://${DOMAIN:?set DOMAIN in .env}
-      OPENDESK_TRUSTED_PROXIES: ${OPENDESK_TRUSTED_PROXIES:-${OPENDESK_NETWORK_PREFIX:-172.30.57}.2}
+      DIDIDESK_TRUSTED_PROXIES: ${DIDIDESK_TRUSTED_PROXIES:-${DIDIDESK_NETWORK_PREFIX:-172.30.57}.2}
       COTURN_URLS: ${TURN_DOMAIN:+turn:${TURN_DOMAIN}:${TURN_PORT:-3478}?transport=udp,turn:${TURN_DOMAIN}:${TURN_PORT:-3478}?transport=tcp,turns:${TURN_DOMAIN}:${TURN_TLS_PORT:-5349}?transport=tcp}
       COTURN_SECRET: ${TURN_DOMAIN:+${COTURN_SECRET}}
     volumes:
@@ -56,7 +56,7 @@ services:
       - no-new-privileges:true
     networks:
       web:
-        ipv4_address: ${OPENDESK_NETWORK_PREFIX:-172.30.57}.2
+        ipv4_address: ${DIDIDESK_NETWORK_PREFIX:-172.30.57}.2
 
   coturn:
     profiles: [coturn]
@@ -65,7 +65,7 @@ services:
     logging: *logging
     network_mode: host
     user: "0:0"
-    entrypoint: [/bin/sh, /etc/opendesk/entrypoint.sh]
+    entrypoint: [/bin/sh, /etc/dididesk/entrypoint.sh]
     command: []
     environment:
       TURN_DOMAIN: ${TURN_DOMAIN:-}
@@ -78,7 +78,7 @@ services:
       TURN_MAX_PORT: ${TURN_MAX_PORT:-49400}
       TURN_ALLOW_SELF_RELAY: ${TURN_ALLOW_SELF_RELAY:-false}
     volumes:
-      - ./coturn:/etc/opendesk:ro
+      - ./coturn:/etc/dididesk:ro
       - caddy-data:/caddy-data:ro
     read_only: true
     tmpfs:
@@ -92,9 +92,9 @@ networks:
   web:
     ipam:
       config:
-        - subnet: ${OPENDESK_NETWORK_PREFIX:-172.30.57}.0/24
-          ip_range: ${OPENDESK_NETWORK_PREFIX:-172.30.57}.128/25
-          gateway: ${OPENDESK_NETWORK_PREFIX:-172.30.57}.1
+        - subnet: ${DIDIDESK_NETWORK_PREFIX:-172.30.57}.0/24
+          ip_range: ${DIDIDESK_NETWORK_PREFIX:-172.30.57}.128/25
+          gateway: ${DIDIDESK_NETWORK_PREFIX:-172.30.57}.1
 
 volumes:
   data:

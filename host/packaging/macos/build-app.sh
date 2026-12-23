@@ -4,8 +4,8 @@ set -euo pipefail
 usage="usage: build-app.sh <output-directory> [universal|arm64|amd64]"
 output=${1:?$usage}
 architecture=${2:-universal}
-version=${OPENDESK_VERSION:-0.1.0}
-identity=${OPENDESK_SIGNING_IDENTITY:--}
+version=${DIDIDESK_VERSION:-0.1.0}
+identity=${DIDIDESK_SIGNING_IDENTITY:--}
 minimum_macos=13.0
 
 case $architecture in
@@ -18,7 +18,7 @@ case $architecture in
 esac
 
 if [[ ! $version =~ ^[0-9]+(\.[0-9]+){0,2}$ ]]; then
-  echo "OPENDESK_VERSION must be numbers separated by dots, got '$version'" >&2
+  echo "DIDIDESK_VERSION must be numbers separated by dots, got '$version'" >&2
   exit 2
 fi
 
@@ -38,17 +38,17 @@ for arch in "${architectures[@]}"; do
   (
     cd "$host"
     CGO_ENABLED=1 GOOS=darwin GOARCH=$arch CC=clang CGO_CFLAGS="$flags" CGO_LDFLAGS="$flags" \
-      go build -trimpath -ldflags "-s -w" -o "$work/opendesk-host-$arch" ./cmd/opendesk-host
+      go build -trimpath -ldflags "-s -w" -o "$work/dididesk-host-$arch" ./cmd/dididesk-host
   )
-  binaries+=("$work/opendesk-host-$arch")
+  binaries+=("$work/dididesk-host-$arch")
 done
 
 mkdir -p "$output"
-app=$(cd "$output" && pwd)/OpenDesk.app
+app=$(cd "$output" && pwd)/Dididesk.app
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-lipo -create "${binaries[@]}" -output "$app/Contents/MacOS/opendesk-host"
-cp "$brand/OpenDesk.icns" "$brand"/tray{,Connected}Template{,@2x}.png "$brand"/desk{,Asleep}.png \
+lipo -create "${binaries[@]}" -output "$app/Contents/MacOS/dididesk-host"
+cp "$brand/Dididesk.icns" "$brand"/tray{,Connected}Template{,@2x}.png "$brand"/desk{,Asleep}.png \
   "$app/Contents/Resources/"
 sed "s/@VERSION@/$version/g" "$packaging/Info.plist" >"$app/Contents/Info.plist"
 plutil -lint -s "$app/Contents/Info.plist"

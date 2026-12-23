@@ -1,4 +1,4 @@
-import type { Project } from "@opendesk/protocol";
+import type { Project } from "@dididesk/protocol";
 import { request } from "./http.ts";
 
 export const listProjects = () => request<Project[]>("GET", "/api/projects");

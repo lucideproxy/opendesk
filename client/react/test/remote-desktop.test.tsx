@@ -4,7 +4,7 @@ import { Activity, act, createRef, type ReactNode, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { connectFailure, onlySession, openSessions, sessions } from "./support/fake-sdk.ts";
 
-const { RemoteDesktop, OpenDeskError } = await import("../src/index.ts");
+const { RemoteDesktop, DidideskError } = await import("../src/index.ts");
 type Props = Parameters<typeof RemoteDesktop>[0];
 
 let root: Root;
@@ -191,7 +191,7 @@ describe("forwarding", () => {
       });
       session.emit("stats", { fps: 60 });
       session.emit("notice", { code: "input-permission-missing" });
-      session.emit("error", new OpenDeskError("playback-blocked", "blocked"));
+      session.emit("error", new DidideskError("playback-blocked", "blocked"));
     });
     expect(received).toEqual(["connected", 60, "input-permission-missing", "playback-blocked"]);
     expect(host.querySelector('[role="status"]')?.textContent).toBe("Connected");
@@ -199,7 +199,7 @@ describe("forwarding", () => {
 
   test("a connect that throws is reported as an error instead of crashing", async () => {
     const codes: string[] = [];
-    connectFailure.error = new OpenDeskError("invalid-options", "bad machine id");
+    connectFailure.error = new DidideskError("invalid-options", "bad machine id");
     await render(<RemoteDesktop {...props} onError={(error) => codes.push(error.code)} />);
     expect(codes).toContain("invalid-options");
     expect(host.querySelector('[role="status"]')?.textContent).toBe("Disconnected");

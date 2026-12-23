@@ -24,16 +24,16 @@ func titles(items []item) []string {
 func TestTheMenuIsShort(t *testing.T) {
 	always := []item{
 		{separator: true},
-		{title: "Open OpenDesk", command: commandShowHome},
+		{title: "Open Dididesk", command: commandShowHome},
 		{title: "Settings…", command: commandShowSettings},
 		{separator: true},
-		{title: "Quit OpenDesk", command: commandQuit},
+		{title: "Quit Dididesk", command: commandQuit},
 	}
 	for _, test := range []struct {
 		state tray.State
 		want  []item
 	}{
-		{tray.State{Status: tray.StatusReady, MachineName: "Studio Mac"}, []item{{title: "OpenDesk: Ready"}}},
+		{tray.State{Status: tray.StatusReady, MachineName: "Studio Mac"}, []item{{title: "Dididesk: Ready"}}},
 		{tray.State{Status: tray.StatusConnected, ViewerName: "Chrome"}, []item{
 			{title: "Chrome is connected"}, {title: "Disconnect", command: commandDisconnect},
 		}},

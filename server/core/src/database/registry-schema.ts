@@ -1,4 +1,4 @@
-import type { IssuerKind, Platform, Route } from "@opendesk/protocol";
+import type { IssuerKind, Platform, Route } from "@dididesk/protocol";
 import { sql } from "drizzle-orm";
 import { check, index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { user } from "./auth-schema.ts";

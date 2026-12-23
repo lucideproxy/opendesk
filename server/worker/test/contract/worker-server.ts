@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import type { StartServer } from "@opendesk/server/contract";
+import type { StartServer } from "@dididesk/server/contract";
 import { createTestHarness } from "wrangler";
 import { readWorkerConfig, workerRoot } from "./worker-config.ts";
 

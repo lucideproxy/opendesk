@@ -1,6 +1,6 @@
-import type { Peer } from "@opendesk/server";
+import type { Peer } from "@dididesk/server";
 
-const PEER_HEADER = "x-opendesk-peer";
+const PEER_HEADER = "x-dididesk-peer";
 
 export function withPeer(request: Request, peer: Peer): Request {
   const headers = new Headers({ upgrade: "websocket", [PEER_HEADER]: JSON.stringify(peer) });

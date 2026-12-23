@@ -3,7 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./app.tsx";
 import { HOME, navigate } from "./lib/router.ts";
-import "@opendesk/ui/fonts.css";
+import "@dididesk/ui/fonts.css";
 import "./index.css";
 
 const root = document.getElementById("root");

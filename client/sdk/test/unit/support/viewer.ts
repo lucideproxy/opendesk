@@ -1,4 +1,4 @@
-import type { OpenDeskError } from "../../../src/errors.ts";
+import type { DidideskError } from "../../../src/errors.ts";
 import type { ConnectOptions } from "../../../src/session/options.ts";
 import type { SessionState } from "../../../src/session/state.ts";
 import { ViewerSession } from "../../../src/session/viewer-session.ts";
@@ -42,7 +42,7 @@ export type ViewOptions = Partial<ConnectOptions> & { timing?: Partial<Timing> }
 
 export class Viewer {
   readonly states: SessionState[] = [];
-  readonly errors: OpenDeskError[] = [];
+  readonly errors: DidideskError[] = [];
   readonly stats: SessionStats[] = [];
 
   constructor(readonly session: ViewerSession) {

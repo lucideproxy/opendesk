@@ -1,6 +1,6 @@
-import type { Route } from "@opendesk/protocol";
+import type { Route } from "@dididesk/protocol";
 import {
-  type OpenDeskError,
+  type DidideskError,
   SESSION_ERROR_CODES,
   type SessionErrorCode,
   type TriedRoute,
@@ -18,7 +18,7 @@ export type SessionState =
   | { status: "reconnecting"; route: Route | null; retry: number }
   | ClosedState;
 
-export function closedBy(error: OpenDeskError): ClosedState {
+export function closedBy(error: DidideskError): ClosedState {
   const reason = SESSION_ERROR_CODES.find((code) => code === error.code) ?? "internal";
   if (reason !== "routes-failed") return { status: "closed", reason };
   return { status: "closed", reason, triedRoutes: error.triedRoutes };

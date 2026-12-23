@@ -1,4 +1,4 @@
-import type { Route } from "@opendesk/react";
+import type { Route } from "@dididesk/react";
 import { useCallback } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { listMachines } from "../../api/machines.ts";

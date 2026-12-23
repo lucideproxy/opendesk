@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { signHostToken, verifyClaimProof, verifyHostProof } from "@opendesk/grants";
+import { signHostToken, verifyClaimProof, verifyHostProof } from "@dididesk/grants";
 import {
   ClaimPairingResponse,
   LookupPairingResponse,
   Machine,
   PairingStatus,
-} from "@opendesk/protocol";
+} from "@dididesk/protocol";
 import * as v from "valibot";
 import { ApiClient, expectBody, expectError, type Reply } from "../support/client.ts";
 import {

@@ -1,5 +1,5 @@
 import type { ComponentProps, ComponentType } from "react";
-import { CopyButton } from "@opendesk/ui";
+import { CopyButton } from "@dididesk/ui";
 import { RouteDemo } from "./routes/route-demo.tsx";
 
 const ISLANDS = {

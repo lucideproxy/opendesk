@@ -1,4 +1,4 @@
-import type { OpenDeskError } from "../errors.ts";
+import type { DidideskError } from "../errors.ts";
 import { contentBox, type Size } from "./content-box.ts";
 import { KeyboardLock } from "./keyboard-lock.ts";
 import { KeyboardTracker } from "./keyboard.ts";
@@ -20,7 +20,7 @@ export type InputCaptureOptions = {
   hostWidth: () => number | null;
   zoom: PictureZoom;
   keyboardChanged: (state: KeyboardState) => void;
-  report: (error: OpenDeskError) => void;
+  report: (error: DidideskError) => void;
 };
 
 export class InputCapture {

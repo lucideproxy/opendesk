@@ -2,7 +2,7 @@ package trust
 
 import "github.com/lucideproxy/opendesk/host/internal/protocol"
 
-const pairingSalt = "opendesk.pair.v1"
+const pairingSalt = "dididesk.pair.v1"
 
 type HostIdentity struct {
 	MachineID string

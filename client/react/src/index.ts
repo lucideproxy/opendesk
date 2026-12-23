@@ -12,7 +12,7 @@ export {
   type KeyboardState,
   type ModifierKey,
   type NoticeCode,
-  OpenDeskError,
+  DidideskError,
   type Route,
   type RouteFailure,
   type SessionState,

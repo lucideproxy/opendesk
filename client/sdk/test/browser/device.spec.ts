@@ -20,7 +20,7 @@ test("keeps one unexportable device key per user across reloads", async ({ desk 
   const reopened = await page.evaluate(async () => {
     const { publicKey } = await window.harness.openDevice("ada");
     const database = await new Promise<IDBDatabase>((resolve) => {
-      const request = indexedDB.open("opendesk");
+      const request = indexedDB.open("dididesk");
       request.addEventListener("success", () => resolve(request.result));
     });
     const stored = await new Promise<{ privateKey: CryptoKey }>((resolve) => {

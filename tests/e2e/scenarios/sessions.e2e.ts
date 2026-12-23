@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { encodePointer } from "@opendesk/protocol";
+import { encodePointer } from "@dididesk/protocol";
 import { expectMovingPicture, expectStatus } from "../lib/viewer.ts";
 import { test } from "./lab.ts";
 import { connectAndWatch, pairedSession } from "./session.ts";
@@ -25,13 +25,13 @@ async function sendRawInput(page: Page): Promise<void> {
   ];
   for (const message of messages) {
     const sent = await page.evaluate(
-      (text) => window.opendeskRtc.send("control", text),
+      (text) => window.didideskRtc.send("control", text),
       JSON.stringify(message),
     );
     expect(sent).toBe(true);
   }
   expect(
-    await page.evaluate((bytes) => window.opendeskRtc.send("pointer", bytes), [...packet]),
+    await page.evaluate((bytes) => window.didideskRtc.send("pointer", bytes), [...packet]),
   ).toBe(true);
 }
 
@@ -53,7 +53,7 @@ test("view only access cannot send input", async ({ lab }) => {
   await viewer.page.waitForTimeout(500);
   expect(await host.events()).toEqual([]);
 
-  await viewer.page.evaluate(() => window.opendeskViewer.close());
+  await viewer.page.evaluate(() => window.didideskViewer.close());
   const controller = await lab.anotherTab(viewer, server);
   await connectAndWatch(controller, machine);
   await useMouseAndKeyboard(controller.page);

@@ -1,5 +1,5 @@
 import { mock } from "bun:test";
-import * as sdk from "@opendesk/client";
+import * as sdk from "@dididesk/client";
 
 type Listener = (value: never) => void;
 
@@ -69,7 +69,7 @@ export class FakeSession implements sdk.Session {
 export const sessions: FakeSession[] = [];
 export const connectFailure: { error: Error | null } = { error: null };
 
-void mock.module("@opendesk/client", () => ({
+void mock.module("@dididesk/client", () => ({
   ...sdk,
   connect: (options: sdk.ConnectOptions) => {
     if (connectFailure.error) throw connectFailure.error;

@@ -18,7 +18,7 @@ import (
 	"github.com/lucideproxy/opendesk/host/internal/keystore"
 )
 
-const Service = "dev.opendesk.host"
+const Service = "dev.dididesk.host"
 
 type Store struct{ service string }
 

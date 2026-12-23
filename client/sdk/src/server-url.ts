@@ -1,4 +1,4 @@
-import { OpenDeskError } from "./errors.ts";
+import { DidideskError } from "./errors.ts";
 
 const LOOPBACK = /^(localhost|.+\.localhost|127(\.\d+){3}|\[::1\])$/;
 
@@ -12,13 +12,13 @@ export function serverEndpoint(serverUrl: string | URL, path: string): URL {
   try {
     base = new URL(serverUrl);
   } catch (cause) {
-    throw new OpenDeskError("invalid-options", "serverUrl is not an absolute URL", { cause });
+    throw new DidideskError("invalid-options", "serverUrl is not an absolute URL", { cause });
   }
   if (base.protocol !== "https:" && base.protocol !== "http:") {
-    throw new OpenDeskError("invalid-options", "serverUrl must use http or https");
+    throw new DidideskError("invalid-options", "serverUrl must use http or https");
   }
   if (isBlockedAsMixedContent(base)) {
-    throw new OpenDeskError(
+    throw new DidideskError(
       "invalid-options",
       "This page uses HTTPS, so serverUrl must start with https:// too",
     );

@@ -1,4 +1,4 @@
-import type { NoticeCode, OpenDeskError } from "@opendesk/react";
+import type { NoticeCode, DidideskError } from "@dididesk/react";
 import { TriangleAlert, X } from "lucide-react";
 import { Alert, AlertAction, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 type BannerProps = {
   machineName: string;
   notice: NoticeCode | null;
-  problem: OpenDeskError | null;
+  problem: DidideskError | null;
   onDismiss: () => void;
 };
 

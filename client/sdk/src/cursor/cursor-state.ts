@@ -3,7 +3,7 @@ import {
   isNewer,
   MAX_CURSOR_SHAPES,
   type PointerPacket,
-} from "@opendesk/protocol";
+} from "@dididesk/protocol";
 import type { Point } from "../input/content-box.ts";
 import { type CursorShape, toCursorShape } from "./shape.ts";
 

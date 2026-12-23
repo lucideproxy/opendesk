@@ -17,8 +17,8 @@ beforeAll(async () => {
   settings = {
     PUBLIC_ORIGIN,
     AUTH_SECRET: "process-test-secret-0123456789abcdef",
-    OPENDESK_DATABASE: join(data, "opendesk.sqlite"),
-    OPENDESK_DASHBOARD_DIR: DASHBOARD_FIXTURE,
+    DIDIDESK_DATABASE: join(data, "dididesk.sqlite"),
+    DIDIDESK_DASHBOARD_DIR: DASHBOARD_FIXTURE,
   };
   server = await launch(settings);
 });
@@ -54,7 +54,7 @@ describe("reset-password", () => {
   test("says when there is nobody to reset", async () => {
     const { code, errors } = await runCommand(settings, ["reset-password"]);
     expect(code).toBe(1);
-    expect(errors).toContain("opendesk: there is no account yet");
+    expect(errors).toContain("dididesk: there is no account yet");
   });
 
   test("lets the owner choose a new password once and signs out every browser", async () => {
@@ -78,9 +78,9 @@ describe("reset-password", () => {
 
   test("refuses an address without an account and unknown commands", async () => {
     const stranger = await runCommand(settings, ["reset-password", "eve@example.com"]);
-    expect(stranger.errors).toContain("opendesk: no account uses eve@example.com");
+    expect(stranger.errors).toContain("dididesk: no account uses eve@example.com");
     const unknown = await runCommand(settings, ["reset"]);
-    expect(unknown.errors).toContain('opendesk: "reset" is not a command');
+    expect(unknown.errors).toContain('dididesk: "reset" is not a command');
     expect([stranger.code, unknown.code]).toEqual([1, 1]);
   });
 });

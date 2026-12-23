@@ -14,7 +14,7 @@ test("refuses a new browser until it presents the recovery code", async ({ lab }
   expect(await expectStatus(newBrowser.page, "closed")).toMatchObject({ reason: "unauthorized" });
 
   await newBrowser.page.evaluate(
-    ([machineId, code]) => window.opendeskViewer.enroll(machineId, code),
+    ([machineId, code]) => window.didideskViewer.enroll(machineId, code),
     [machine.machineId, recoveryCode] as const,
   );
   await connectAndWatch(newBrowser, machine);

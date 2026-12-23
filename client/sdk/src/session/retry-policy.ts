@@ -1,4 +1,4 @@
-import type { EndCode } from "@opendesk/protocol";
+import type { EndCode } from "@dididesk/protocol";
 import type { ErrorCode } from "../errors.ts";
 
 const FINAL: ReadonlySet<ErrorCode> = new Set([

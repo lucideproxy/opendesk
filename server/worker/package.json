@@ -1,5 +1,5 @@
 {
-  "name": "@opendesk/worker",
+  "name": "@dididesk/worker",
   "version": "0.1.0",
   "private": true,
   "license": "Apache-2.0",
@@ -13,15 +13,15 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@opendesk/protocol": "workspace:*",
-    "@opendesk/server": "workspace:*",
+    "@dididesk/protocol": "workspace:*",
+    "@dididesk/server": "workspace:*",
     "drizzle-orm": "0.45.4",
     "hono": "5.0.5"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.13.2",
     "@cloudflare/workers-types": "5.20261217.1",
-    "@opendesk/grants": "workspace:*",
+    "@dididesk/grants": "workspace:*",
     "@types/node": "26.6.12",
     "valibot": "1.6.0",
     "vitest": "^4.1.0",

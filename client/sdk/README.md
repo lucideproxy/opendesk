@@ -1,13 +1,13 @@
-# @opendesk/client
+# @dididesk/client
 
-The OpenDesk viewer for browsers. It has no framework and ships four entry points:
+The Dididesk viewer for browsers. It has no framework and ships four entry points:
 
 | Import                     | Runs in                 | Use it to                                                        |
 | -------------------------- | ----------------------- | ---------------------------------------------------------------- |
-| `@opendesk/client`         | Browsers                | Show a computer in a `<video>` and control it                    |
-| `@opendesk/client/device`  | Browsers                | Keep a device key, sign grants, use recovery                     |
-| `@opendesk/client/pairing` | Browsers, Bun, Workers… | Claim a computer with the code its host displays                 |
-| `@opendesk/client/server`  | Bun, Node, Workers…     | Sign grants, project tokens and key proofs, and claim a computer |
+| `@dididesk/client`         | Browsers                | Show a computer in a `<video>` and control it                    |
+| `@dididesk/client/device`  | Browsers                | Keep a device key, sign grants, use recovery                     |
+| `@dididesk/client/pairing` | Browsers, Bun, Workers… | Claim a computer with the code its host displays                 |
+| `@dididesk/client/server`  | Bun, Node, Workers…     | Sign grants, project tokens and key proofs, and claim a computer |
 
 It needs Ed25519 in WebCrypto and H.264 over WebRTC, which current Chrome, Edge, Safari and Firefox have.
 
@@ -18,7 +18,7 @@ It needs Ed25519 in WebCrypto and H.264 over WebRTC, which current Chrome, Edge,
 ```
 
 ```ts
-import { connect } from "@opendesk/client";
+import { connect } from "@dididesk/client";
 
 const session = connect({
   serverUrl: "https://desk.example.com",
@@ -48,7 +48,7 @@ session.on("error", (error) => console.log(error.code, error.message));
 session.close();
 ```
 
-`machineId` and `hostKey` come from pairing. Store the host key yourself and never take it from a request that the OpenDesk server could change: it is what proves you reached the right computer. If the check fails, the session closes as `tampered` and does not retry.
+`machineId` and `hostKey` come from pairing. Store the host key yourself and never take it from a request that the Dididesk server could change: it is what proves you reached the right computer. If the check fails, the session closes as `tampered` and does not retry.
 
 `getGrant` gets a public key that is new for each session. It is called for every new connection and again when a grant is about to expire, so sign a fresh one every time. If it takes longer than 30 seconds, that attempt fails with `grant-failed`.
 
@@ -65,7 +65,7 @@ session.close();
 | `stats`    | Once a second: round trip, frame rate, bitrate, loss, buffering, decode time, size |
 | `display`  | The size of the picture the host sends                                             |
 | `notice`   | A problem on the host, such as `input-permission-missing`                          |
-| `error`    | An `OpenDeskError` with a `code`                                                   |
+| `error`    | An `DidideskError` with a `code`                                                   |
 | `keyboard` | `open`, and the `modifiers` waiting for the next key                               |
 
 `on` returns a function that removes the listener.
@@ -112,8 +112,8 @@ A modifier applies to the next key and then lets go. `pressKey` takes the same n
 ## Keys for one browser
 
 ```ts
-import { connect } from "@opendesk/client";
-import { enrollDevice, openDevice } from "@opendesk/client/device";
+import { connect } from "@dididesk/client";
+import { enrollDevice, openDevice } from "@dididesk/client/device";
 
 const device = await openDevice(userId);
 
@@ -139,7 +139,7 @@ const session = connect({
 });
 ```
 
-`openDevice` keeps one key per user in IndexedDB. The browser can sign with it but nobody can export it. Register the key with your OpenDesk server before you enroll, because the server turns away grants from keys it doesn't know. `POST /api/devices` takes `{ proof, label }`, where `proof` is `await device.proveKey("https://desk.example.com")`. A proof is valid for that server only and expires after two minutes. Show `device.fingerprint` to people, so they can compare it with the one the host lists for this browser.
+`openDevice` keeps one key per user in IndexedDB. The browser can sign with it but nobody can export it. Register the key with your Dididesk server before you enroll, because the server turns away grants from keys it doesn't know. `POST /api/devices` takes `{ proof, label }`, where `proof` is `await device.proveKey("https://desk.example.com")`. A proof is valid for that server only and expires after two minutes. Show `device.fingerprint` to people, so they can compare it with the one the host lists for this browser.
 
 `enrollDevice` pins the host key only after the host proves that it knows the recovery code. The code itself never leaves the browser.
 
@@ -148,8 +148,8 @@ const session = connect({
 In a browser with a signed-in session, after registering the device key with the server:
 
 ```ts
-import { openDevice } from "@opendesk/client/device";
-import { claimPairing } from "@opendesk/client/pairing";
+import { openDevice } from "@dididesk/client/device";
+import { claimPairing } from "@dididesk/client/pairing";
 
 const device = await openDevice(userId);
 const { machineId, hostKey } = await claimPairing({
@@ -168,7 +168,7 @@ import {
   fromBase64Url,
   signingKeyFromSeed,
   signProjectToken,
-} from "@opendesk/client/server";
+} from "@dididesk/client/server";
 
 const projectKey = await signingKeyFromSeed(fromBase64Url(process.env.PROJECT_SEED));
 const token = await signProjectToken(projectKey, {
@@ -187,7 +187,7 @@ await saveMachine(userId, machine);
 The seed is 32 random bytes that only your backend knows. Register its key once: print `await signKeyProof(projectKey, "https://desk.example.com", { ttlSeconds: 300 })` in a script and paste it into the dashboard within 5 minutes. After that, sign a grant for each session:
 
 ```ts
-import { signGrant } from "@opendesk/client/server";
+import { signGrant } from "@dididesk/client/server";
 
 const grant = await signGrant(projectKey, {
   sub: userId,

@@ -1,7 +1,7 @@
 import { resetSdk, DEVICE_FINGERPRINT, DEVICE_KEY, pinned } from "./support/fake-sdk.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { proveHost, verifyClaimProof } from "@opendesk/grants";
-import { parsePairingCode } from "@opendesk/protocol";
+import { proveHost, verifyClaimProof } from "@dididesk/grants";
+import { parsePairingCode } from "@dididesk/protocol";
 import { json, refusal, serve } from "./support/fake-server.ts";
 import { button, cleanup, click, field, render, see, text, type } from "./support/ui.tsx";
 
@@ -102,7 +102,7 @@ describe("pairing", () => {
     [
       409,
       "conflict",
-      "Open the OpenDesk settings on the Mac, remove that access, then pair again.",
+      "Open the Dididesk settings on the Mac, remove that access, then pair again.",
     ],
     [410, "expired", "This code has expired"],
   ])("reports a claim refused with %i", async (status, code, message) => {

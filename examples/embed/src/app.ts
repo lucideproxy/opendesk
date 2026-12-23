@@ -15,7 +15,7 @@ export function createApp(dependencies: AppDependencies) {
   const { config, sessions, assets } = dependencies;
   const app = new Hono<AppEnvironment>();
 
-  app.use(securityHeaders(config.openDeskOrigin));
+  app.use(securityHeaders(config.didiDeskOrigin));
   app.use("/api/*", requireSameOrigin(config.appOrigin), bodyLimit({ maxSize: MAX_BODY_BYTES }));
   app.route("/api", sessionRoutes(config, sessions));
   app.route("/api/machines", machineRoutes(dependencies));

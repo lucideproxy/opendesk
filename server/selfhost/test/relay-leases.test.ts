@@ -1,8 +1,8 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
-import { schema } from "@opendesk/server";
-import { migrationsFolder } from "@opendesk/server/migrations";
+import { schema } from "@dididesk/server";
+import { migrationsFolder } from "@dididesk/server/migrations";
 import { openDatabase } from "../src/database.ts";
 import { startServer } from "../src/server.ts";
 import { readSettings } from "../src/settings.ts";
@@ -14,7 +14,7 @@ afterAll(() => Promise.all(folders.map((folder) => rm(folder, { recursive: true 
 async function databaseWithLease(dueInMs: number): Promise<string> {
   const folder = await temporaryFolder();
   folders.push(folder);
-  const path = join(folder, "opendesk.sqlite");
+  const path = join(folder, "dididesk.sqlite");
   const { database, close } = openDatabase(path, migrationsFolder);
   await database.insert(schema.relayLeases).values({
     id: "lease-left-behind",
@@ -37,8 +37,8 @@ async function leasesAfter(path: string, waitMs: number): Promise<number> {
       COTURN_SECRET: "shared",
       HOST: "127.0.0.1",
       PORT: "0",
-      OPENDESK_DATABASE: path,
-      OPENDESK_DASHBOARD_DIR: DASHBOARD_FIXTURE,
+      DIDIDESK_DATABASE: path,
+      DIDIDESK_DASHBOARD_DIR: DASHBOARD_FIXTURE,
     }),
   );
   await Bun.sleep(waitMs);

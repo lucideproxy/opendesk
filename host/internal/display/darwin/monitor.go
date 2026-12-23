@@ -20,7 +20,7 @@ import (
 )
 
 const (
-	monitorName       = "OpenDesk"
+	monitorName       = "Dididesk"
 	monitorVendor     = 0x4f44
 	monitorProduct    = 1
 	monitorSerial     = 1

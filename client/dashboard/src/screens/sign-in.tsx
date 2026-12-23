@@ -1,4 +1,4 @@
-import { Logo } from "@opendesk/ui";
+import { Logo } from "@dididesk/ui";
 import { type SyntheticEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { auth, expectAuth, requireSuccess } from "../api/auth.ts";

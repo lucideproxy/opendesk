@@ -1,6 +1,6 @@
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import { randomChallenge, randomId } from "@opendesk/grants";
+import { randomChallenge, randomId } from "@dididesk/grants";
 import { beforeAll, expect, test } from "vitest";
 import { connectHost, connectViewer, migrateDatabase, registerMachine } from "./registry.ts";
 

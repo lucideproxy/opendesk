@@ -3,8 +3,8 @@
   "compilerOptions": {
     "rootDir": "../..",
     "paths": {
-      "@opendesk/grants": ["../../shared/grants/src/index.ts"],
-      "@opendesk/protocol": ["../../shared/protocol/src/index.ts"]
+      "@dididesk/grants": ["../../shared/grants/src/index.ts"],
+      "@dididesk/protocol": ["../../shared/protocol/src/index.ts"]
     }
   },
   "include": ["src"]

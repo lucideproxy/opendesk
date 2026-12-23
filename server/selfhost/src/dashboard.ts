@@ -27,7 +27,7 @@ export async function loadDashboard(folder: string) {
   const index = files.get(INDEX);
   if (!index) {
     throw new Error(
-      `no index.html in ${folder}: build the dashboard or set OPENDESK_DASHBOARD_DIR`,
+      `no index.html in ${folder}: build the dashboard or set DIDIDESK_DASHBOARD_DIR`,
     );
   }
   return (request: Request): Promise<Response> => {

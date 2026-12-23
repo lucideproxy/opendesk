@@ -32,7 +32,7 @@ async function buildRenderer(): Promise<Renderer> {
 
 function prerender({ renderPage }: Renderer, site: SiteConfig): Plugin {
   return {
-    name: "opendesk-prerender",
+    name: "dididesk-prerender",
     transformIndexHtml: {
       order: "post",
       handler(html, { filename }) {

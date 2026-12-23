@@ -6,7 +6,7 @@ import {
   SIGNALING_PROTOCOL,
   type ToHost,
   type ToViewer,
-} from "@opendesk/protocol";
+} from "@dididesk/protocol";
 
 type Role = "host" | "viewer";
 type Peer = { role: Role; machineId: string; isTampering: boolean };

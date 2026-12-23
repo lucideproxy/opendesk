@@ -1,6 +1,6 @@
 # Architecture
 
-OpenDesk is a host app on the computer being controlled, a viewer in the browser, and a small server that introduces the two. Video and input travel over WebRTC and never pass through that server. The server is assumed to be something that could be broken into, so the decision about who gets in is made on the host. The exact formats are in [the protocol](protocol.md).
+Dididesk is a host app on the computer being controlled, a viewer in the browser, and a small server that introduces the two. Video and input travel over WebRTC and never pass through that server. The server is assumed to be something that could be broken into, so the decision about who gets in is made on the host. The exact formats are in [the protocol](protocol.md).
 
 ```
 Browser (viewer SDK) ── WebSocket ──▶ Server ◀── WebSocket ── Host app
@@ -15,7 +15,7 @@ Browser (viewer SDK) ── WebSocket ──▶ Server ◀── WebSocket ─�
 | ---------------------------- | ------------------------------------------------------------------------------------------ |
 | `host/`                      | Go app for the controlled computer: captures the screen, encodes H.264, injects input      |
 | `client/sdk`, `client/react` | The viewer as plain TypeScript, and a thin React wrapper                                   |
-| `client/dashboard`           | The web app for people who use OpenDesk directly                                           |
+| `client/dashboard`           | The web app for people who use Dididesk directly                                           |
 | `server/core`                | The API, accounts and signaling, with storage, sockets and relays behind swappable pieces  |
 | `server/worker`              | `server/core` on Cloudflare Workers, with D1 and one Durable Object per computer           |
 | `server/selfhost`            | `server/core` on Bun, with SQLite and rooms in memory                                      |
@@ -38,7 +38,7 @@ The video plays in an ordinary `<video>` element with the jitter buffer turned a
 
 ## Who is trusted with what
 
-The host keeps a list of **issuers**, the public keys allowed to sign grants for it. An issuer is either a browser belonging to a dashboard user, or a **project** key held by a backend that embeds OpenDesk. Nothing else can start a session.
+The host keeps a list of **issuers**, the public keys allowed to sign grants for it. An issuer is either a browser belonging to a dashboard user, or a **project** key held by a backend that embeds Dididesk. Nothing else can start a session.
 
 - **Pairing puts the first issuer there.** The host shows a 20 character code. The first 5 characters let the server find the pairing and the other 15 never reach it. Both the person claiming the code and the host prove they know the secret part, so the server can't substitute its own key for either of theirs.
 - **The viewer pins the host.** A dashboard browser stores the host key it proved during pairing or recovery, and an embedding site gets it from its own pairing call. An offer that isn't signed by that key is refused as tampered.
@@ -64,5 +64,5 @@ Access can stay while sessions end. A site whose user stops paying refuses to si
 - **coturn credentials can't be revoked.** They expire ten minutes after they're issued, and until then they can open relay connections even if the session is over. Cloudflare's are revoked when the viewer disconnects. Either kind gives relay bandwidth and no access to any computer.
 - **Relay use is charged to the owner.** It counts against the account that owns the computer or project, not the grant's `sub`, so one user of an embedding site can use up the allowance for all of them.
 - **Whoever claims a pairing code first gets access.** Anyone who sees the code within its five minutes could be that person. The claim then fails for you, and the host shows who got in so you can remove them.
-- **The computer itself is trusted.** Someone who already controls it, or the account the host runs under, is outside what OpenDesk defends against.
+- **The computer itself is trusted.** Someone who already controls it, or the account the host runs under, is outside what Dididesk defends against.
 - **None of this has been independently audited.**

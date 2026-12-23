@@ -13,7 +13,7 @@ const secret = "secret"
 
 func startTestRelay(t *testing.T) (*relay, string) {
 	t.Helper()
-	relay, err := startRelay(net.ParseIP("127.0.0.1"), "opendesk.test", secret)
+	relay, err := startRelay(net.ParseIP("127.0.0.1"), "dididesk.test", secret)
 	if err != nil {
 		t.Fatal(err)
 	}

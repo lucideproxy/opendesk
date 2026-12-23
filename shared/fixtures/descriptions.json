@@ -10,7 +10,7 @@
       "challenge": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlo",
       "sdp": "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\na=fingerprint:sha-256 AA:BB:CC\r\n"
     },
-    "signature": "DnbXCshnbT25wsiTlTQDivNFfZcqRoQyUe6jmC_Jzap2ApFO8fpec_w5PuKnjJwMhYFanG88EeWTgDYXB2O1DA",
+    "signature": "Z0t4Q94r-MDszNk3dBJgaQtcdABXJlV2jw_L2RiR-wPd2Drp0PBXD0ZNHYLzQCHmprlIShrXWGkkgjpYZhWtAQ",
     "valid": true
   },
   {
@@ -24,7 +24,7 @@
       "challenge": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlo",
       "sdp": "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\na=fingerprint:sha-256 AA:BB:CC\r\n"
     },
-    "signature": "DnbXCshnbT25wsiTlTQDivNFfZcqRoQyUe6jmC_Jzap2ApFO8fpec_w5PuKnjJwMhYFanG88EeWTgDYXB2O1DA",
+    "signature": "Z0t4Q94r-MDszNk3dBJgaQtcdABXJlV2jw_L2RiR-wPd2Drp0PBXD0ZNHYLzQCHmprlIShrXWGkkgjpYZhWtAQ",
     "valid": false
   },
   {
@@ -38,7 +38,7 @@
       "challenge": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlo",
       "sdp": "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\na=fingerprint:sha-256 AA:BC:CC\r\n"
     },
-    "signature": "DnbXCshnbT25wsiTlTQDivNFfZcqRoQyUe6jmC_Jzap2ApFO8fpec_w5PuKnjJwMhYFanG88EeWTgDYXB2O1DA",
+    "signature": "Z0t4Q94r-MDszNk3dBJgaQtcdABXJlV2jw_L2RiR-wPd2Drp0PBXD0ZNHYLzQCHmprlIShrXWGkkgjpYZhWtAQ",
     "valid": false
   },
   {
@@ -52,7 +52,7 @@
       "challenge": "paWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaU",
       "sdp": "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\na=fingerprint:sha-256 AA:BB:CC\r\n"
     },
-    "signature": "DnbXCshnbT25wsiTlTQDivNFfZcqRoQyUe6jmC_Jzap2ApFO8fpec_w5PuKnjJwMhYFanG88EeWTgDYXB2O1DA",
+    "signature": "Z0t4Q94r-MDszNk3dBJgaQtcdABXJlV2jw_L2RiR-wPd2Drp0PBXD0ZNHYLzQCHmprlIShrXWGkkgjpYZhWtAQ",
     "valid": false
   },
   {
@@ -66,7 +66,7 @@
       "challenge": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlo",
       "sdp": "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\na=fingerprint:sha-256 AA:BB:CC\r\n"
     },
-    "signature": "DnbXCshnbT25wsiTlTQDivNFfZcqRoQyUe6jmC_Jzap2ApFO8fpec_w5PuKnjJwMhYFanG88EeWTgDYXB2O1DA",
+    "signature": "Z0t4Q94r-MDszNk3dBJgaQtcdABXJlV2jw_L2RiR-wPd2Drp0PBXD0ZNHYLzQCHmprlIShrXWGkkgjpYZhWtAQ",
     "valid": false
   },
   {
@@ -80,7 +80,7 @@
       "challenge": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlo",
       "sdp": "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\na=fingerprint:sha-256 AA:BB:CC\r\n"
     },
-    "signature": "DnbXCshnbT25wsiTlTQDivNFfZcqRoQyUe6jmC_Jzap2ApFO8fpec_w5PuKnjJwMhYFanG88EeWTgDYXB2O1DA",
+    "signature": "Z0t4Q94r-MDszNk3dBJgaQtcdABXJlV2jw_L2RiR-wPd2Drp0PBXD0ZNHYLzQCHmprlIShrXWGkkgjpYZhWtAQ",
     "valid": false
   },
   {
@@ -94,7 +94,7 @@
       "challenge": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlo",
       "sdp": "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\na=fingerprint:sha-256 AA:BB:CC\r\n"
     },
-    "signature": "DnbXCshnbT25wsiTlTQDivNFfZcqRoQyUe6jmC_Jzap2ApFO8fpec_w5PuKnjJwMhYFanG88EeWTgDYXB2O1DA",
+    "signature": "Z0t4Q94r-MDszNk3dBJgaQtcdABXJlV2jw_L2RiR-wPd2Drp0PBXD0ZNHYLzQCHmprlIShrXWGkkgjpYZhWtAQ",
     "valid": false
   }
 ]

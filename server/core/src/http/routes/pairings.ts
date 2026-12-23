@@ -1,4 +1,4 @@
-import { randomId } from "@opendesk/grants";
+import { randomId } from "@dididesk/grants";
 import {
   type ClaimPairingRequest,
   ClaimPairingRequest as ClaimPairingSchema,
@@ -7,7 +7,7 @@ import {
   LookupPairingRequest,
   type LookupPairingResponse,
   type PairingStatus,
-} from "@opendesk/protocol";
+} from "@dididesk/protocol";
 import { Hono } from "hono";
 import type { Auth } from "../../auth/auth.ts";
 import type { Database } from "../../database/database.ts";

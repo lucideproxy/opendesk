@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-const identifier = "dev.opendesk.host"
+const identifier = "dev.dididesk.host"
 
 func isApp(executable, signedAs string) bool {
 	return signedAs == identifier || isInsideApp(executable)

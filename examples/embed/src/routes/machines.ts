@@ -1,10 +1,10 @@
-import { type ErrorCode, OpenDeskError } from "@opendesk/client/server";
+import { type ErrorCode, DidideskError } from "@dididesk/client/server";
 import { Hono } from "hono";
 import type { Config } from "../config.ts";
 import { signViewerGrant } from "../grant.ts";
 import type { AppEnvironment } from "../http/environment.ts";
 import { readBody, requirePaidPlan, requireUser } from "../http/guards.ts";
-import { pairMachine, unpairMachine } from "../machines/opendesk.ts";
+import { pairMachine, unpairMachine } from "../machines/dididesk.ts";
 import type { MachineStore } from "../machines/store.ts";
 import type { Sessions } from "../sessions.ts";
 import { GrantRequestBody, PairRequest } from "../shared/api.ts";
@@ -39,8 +39,8 @@ export function machineRoutes({ config, machines, sessions }: MachineRouteDepend
       machines.save(userId, machine);
       return context.json(machine, 201);
     } catch (error) {
-      const status = error instanceof OpenDeskError ? PAIRING_FAILURES[error.code] : undefined;
-      if (!(error instanceof OpenDeskError) || status === undefined) {
+      const status = error instanceof DidideskError ? PAIRING_FAILURES[error.code] : undefined;
+      if (!(error instanceof DidideskError) || status === undefined) {
         console.error("pairing failed", error);
         return context.json({ error: "Pairing is not working right now" }, 502);
       }

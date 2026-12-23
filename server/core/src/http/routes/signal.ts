@@ -1,4 +1,4 @@
-import { readSignalingToken } from "@opendesk/protocol";
+import { readSignalingToken } from "@dididesk/protocol";
 import { Hono } from "hono";
 import { admit } from "../../signaling/admission.ts";
 import type { AppDependencies } from "../dependencies.ts";

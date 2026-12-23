@@ -1,6 +1,6 @@
 {
   "$schema": "../../server/worker/node_modules/wrangler/config-schema.json",
-  "name": "opendesk-site",
+  "name": "dididesk-site",
   "compatibility_date": "2026-12-17",
   "assets": {
     "directory": "./dist",

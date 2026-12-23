@@ -10,7 +10,7 @@ import {
   signKeyProof,
   signProjectToken,
   type TokenTiming,
-} from "@opendesk/grants";
+} from "@dididesk/grants";
 import {
   ClaimPairingResponse,
   CreatePairingResponse,
@@ -18,7 +18,7 @@ import {
   type IssuerKind,
   Project,
   randomPairingCode,
-} from "@opendesk/protocol";
+} from "@dididesk/protocol";
 import { ApiClient, expectBody, type Reply } from "./client.ts";
 import { type ContractServer, PUBLIC_ORIGIN } from "./server.ts";
 

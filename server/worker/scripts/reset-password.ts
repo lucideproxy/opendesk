@@ -4,7 +4,7 @@ import {
   chooseAccount,
   describePasswordReset,
   preparePasswordReset,
-} from "@opendesk/server/password-reset";
+} from "@dididesk/server/password-reset";
 import * as v from "valibot";
 import { unstable_readConfig } from "wrangler";
 
@@ -68,6 +68,6 @@ async function resetPassword(email: string | undefined): Promise<string> {
 try {
   console.log(await resetPassword(positionals[0]));
 } catch (error) {
-  console.error(`opendesk: ${error instanceof Error ? error.message : "unknown error"}`);
+  console.error(`dididesk: ${error instanceof Error ? error.message : "unknown error"}`);
   process.exitCode = 1;
 }

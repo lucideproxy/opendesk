@@ -11,7 +11,7 @@ const PROJECTS = ["scenarios", "latency"];
 const { values, positionals } = parseArgs({
   args: process.argv.slice(2),
   options: {
-    server: { type: "string", default: process.env.OPENDESK_E2E_SERVER ?? "worker" },
+    server: { type: "string", default: process.env.DIDIDESK_E2E_SERVER ?? "worker" },
     grep: { type: "string", short: "g" },
     project: { type: "string" },
     output: { type: "string" },
@@ -22,7 +22,7 @@ if (!SERVERS.includes(values.server)) {
   throw new Error(`--server must be one of ${SERVERS.join(", ")}`);
 }
 
-const build = await mkdtemp(join(tmpdir(), "opendesk-e2e-build-"));
+const build = await mkdtemp(join(tmpdir(), "dididesk-e2e-build-"));
 process.on("SIGINT", () => {});
 
 async function compile(output: string, cwd: string, target: string): Promise<void> {
@@ -81,8 +81,8 @@ async function playwright(project: string): Promise<number> {
       stdio: ["inherit", "inherit", "inherit"],
       env: {
         ...process.env,
-        OPENDESK_E2E_BUILD: build,
-        OPENDESK_E2E_SERVER: values.server,
+        DIDIDESK_E2E_BUILD: build,
+        DIDIDESK_E2E_SERVER: values.server,
       },
     },
   );
@@ -92,8 +92,8 @@ async function playwright(project: string): Promise<number> {
 let failed = false;
 try {
   await Promise.all([
-    compile("opendesk-e2e-turn", join(suite, "turn"), "."),
-    compile("opendesk-host", join(repository, "host"), "./cmd/opendesk-host"),
+    compile("dididesk-e2e-turn", join(suite, "turn"), "."),
+    compile("dididesk-host", join(repository, "host"), "./cmd/dididesk-host"),
     bundlePageScripts(),
     buildDashboard(),
   ]);
@@ -103,7 +103,7 @@ try {
     if (code === 130) break;
   }
 } finally {
-  process.env.OPENDESK_E2E_BUILD = build;
+  process.env.DIDIDESK_E2E_BUILD = build;
   await forgetLeftoverPairings();
   await rm(build, { recursive: true, force: true });
 }

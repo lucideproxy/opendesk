@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import type { Route } from "@opendesk/protocol";
+import type { Route } from "@dididesk/protocol";
 import {
   expectMovingPicture,
   expectReconnecting,
@@ -23,7 +23,7 @@ async function relayedLab(lab: Lab) {
 }
 
 function selectedPair(page: Page) {
-  return page.evaluate(() => window.opendeskRtc.selectedPair());
+  return page.evaluate(() => window.didideskRtc.selectedPair());
 }
 
 async function triedRoutes(page: Page): Promise<(Route | null)[]> {

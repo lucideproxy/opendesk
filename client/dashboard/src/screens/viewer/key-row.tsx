@@ -1,4 +1,4 @@
-import type { KeyboardState, ModifierKey } from "@opendesk/react";
+import type { KeyboardState, ModifierKey } from "@dididesk/react";
 import {
   ArrowBigUp,
   ArrowDown,

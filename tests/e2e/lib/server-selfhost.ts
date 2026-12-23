@@ -22,8 +22,8 @@ export async function startSelfhost(launch: ServerLaunch): Promise<RunningServer
       ...environment,
       HOST: "127.0.0.1",
       PORT: String(port),
-      OPENDESK_DATABASE: join(directory, "opendesk.sqlite"),
-      OPENDESK_DASHBOARD_DIR: dashboard,
+      DIDIDESK_DATABASE: join(directory, "dididesk.sqlite"),
+      DIDIDESK_DASHBOARD_DIR: dashboard,
     },
   });
   await server.started(/listening on port \d+/, 15_000);

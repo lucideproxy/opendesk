@@ -1,4 +1,4 @@
-import type { CreatePairingRequest } from "@opendesk/protocol";
+import type { CreatePairingRequest } from "@dididesk/protocol";
 import { and, eq, gt, isNull, lte } from "drizzle-orm";
 import type { Database } from "../database/database.ts";
 import { machines, pairings } from "../database/schema.ts";

@@ -1,4 +1,4 @@
-import { PAIRING_CODE_LENGTH } from "@opendesk/protocol";
+import { PAIRING_CODE_LENGTH } from "@dididesk/protocol";
 import { type SyntheticEvent, useEffect, useEffectEvent, useRef, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { CodeField } from "../components/code-field.tsx";
@@ -114,7 +114,7 @@ export function Pair({ userId, onPaired }: { userId: string; onPaired: () => voi
       <CenteredCard
         scene="pointer"
         title="Pair a machine"
-        description="Enter the code OpenDesk shows on your Mac."
+        description="Enter the code Dididesk shows on your Mac."
       >
         <form className="grid gap-4" onSubmit={submit} noValidate>
           <CodeField

@@ -14,7 +14,7 @@ test("keeps asking for the confirmation while the session is checked again", asy
   const calls = serve({
     "GET /api/auth/get-session": () => json(null),
     "GET /api/config": () =>
-      json({ name: "OpenDesk", routes: ["direct"], signup: accounts === 0, email: true }),
+      json({ name: "Dididesk", routes: ["direct"], signup: accounts === 0, email: true }),
     "POST /api/auth/sign-up/email": () => {
       accounts += 1;
       return json({ token: null, user: { email: "robin@example.com" } });
@@ -23,7 +23,7 @@ test("keeps asking for the confirmation while the session is checked again", asy
   const sessionChecks = () => calls.filter(({ path }) => path.endsWith("/get-session")).length;
 
   await render(<App />);
-  await see("Sign in to OpenDesk");
+  await see("Sign in to Dididesk");
   await click(button("Create an account"));
   await type(field("Name"), "Robin");
   await type(field("Email"), "robin@example.com");

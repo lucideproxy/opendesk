@@ -1,4 +1,4 @@
-# OpenDesk brand
+# Dididesk brand
 
 The mark is a screen with a pointer cut out of it. The pointer's tail runs through the bottom edge, so it is also an open doorway into the computer. It is drawn on a 16 by 16 pixel grid.
 
@@ -11,7 +11,7 @@ The mark is a screen with a pointer cut out of it. The pointer's tail runs throu
 | `favicon.svg`                          | Browser tab. One violet that reads on light and dark tabs.                                |
 | `app-icon.svg`                         | The app icon at 32 px and up, on Apple's 1024 px canvas.                                  |
 | `app-icon-16.svg`                      | The app icon at 16 px, redrawn on whole pixels.                                           |
-| `OpenDesk.icns`                        | The macOS app icon, 16 to 512 pt in 1x and 2x.                                            |
+| `Dididesk.icns`                        | The macOS app icon, 16 to 512 pt in 1x and 2x.                                            |
 | `apple-touch-icon.png`                 | Home screen icon, 180 px and square, because iOS rounds it.                               |
 | `tray.svg`                             | Source for `trayTemplate.png` and `trayTemplate@2x.png`: the host is running.             |
 | `tray-connected.svg`                   | Source for `trayConnectedTemplate.png` and its `@2x`: a person stands next to the screen. |

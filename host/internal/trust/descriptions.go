@@ -29,7 +29,7 @@ func (d Description) Verify(publicKey, signature string) bool {
 
 func (d Description) bytes() []byte {
 	return []byte(strings.Join([]string{
-		"opendesk.sdp.v1",
+		"dididesk.sdp.v1",
 		string(d.Kind),
 		d.MachineID,
 		d.SessionID,

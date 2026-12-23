@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { randomId } from "@opendesk/grants";
-import type { Route } from "@opendesk/protocol";
+import { randomId } from "@dididesk/grants";
+import type { Route } from "@dididesk/protocol";
 import type { IceProvider } from "../src/ice/provider.ts";
 import { sessionAnswer, sessionOffer, sessionRequest } from "./contract/support/messages.ts";
 import {

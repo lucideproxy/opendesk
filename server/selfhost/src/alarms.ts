@@ -1,4 +1,4 @@
-import type { Clock, WakeAt } from "@opendesk/server";
+import type { Clock, WakeAt } from "@dididesk/server";
 
 export function createAlarms(clock: Clock, ring: (machineId: string) => void) {
   const timers = new Map<string, Timer>();

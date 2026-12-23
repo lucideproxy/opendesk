@@ -85,7 +85,7 @@ void *od_monitor_create(od_monitor_identity identity) {
       id display = [(id<ODVirtualDisplay>)[display_class() alloc] initWithDescriptor:descriptor];
       return (void *)CFBridgingRetain(display);
     } @catch (NSException *exception) {
-      NSLog(@"OpenDesk: macOS refused a virtual monitor: %@", exception);
+      NSLog(@"Dididesk: macOS refused a virtual monitor: %@", exception);
       return NULL;
     }
   }
@@ -105,7 +105,7 @@ bool od_monitor_apply(void *monitor, int width, int height) {
                                                                      refreshRate:refresh_rate] ];
       return [(__bridge id<ODVirtualDisplay>)monitor applySettings:settings];
     } @catch (NSException *exception) {
-      NSLog(@"OpenDesk: macOS refused a size for the virtual monitor: %@", exception);
+      NSLog(@"Dididesk: macOS refused a size for the virtual monitor: %@", exception);
       return false;
     }
   }

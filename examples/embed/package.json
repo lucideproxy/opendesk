@@ -1,5 +1,5 @@
 {
-  "name": "@opendesk/example-embed",
+  "name": "@dididesk/example-embed",
   "version": "0.1.0",
   "private": true,
   "license": "Apache-2.0",
@@ -12,15 +12,15 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@opendesk/client": "workspace:*",
-    "@opendesk/react": "workspace:*",
+    "@dididesk/client": "workspace:*",
+    "@dididesk/react": "workspace:*",
     "hono": "5.0.5",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "valibot": "1.6.0"
   },
   "devDependencies": {
-    "@opendesk/grants": "workspace:*",
+    "@dididesk/grants": "workspace:*",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0"
   }

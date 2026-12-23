@@ -1,5 +1,5 @@
-#ifndef OPENDESK_ENCODER_H
-#define OPENDESK_ENCODER_H
+#ifndef DIDIDESK_ENCODER_H
+#define DIDIDESK_ENCODER_H
 
 #include <CoreVideo/CoreVideo.h>
 #include <stdbool.h>

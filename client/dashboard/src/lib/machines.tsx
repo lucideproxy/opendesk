@@ -1,4 +1,4 @@
-import type { Machine } from "@opendesk/protocol";
+import type { Machine } from "@dididesk/protocol";
 import { createContext, type ReactNode, use, useCallback } from "react";
 import { listMachines } from "../api/machines.ts";
 import { loadAuthorizedMachines } from "../sdk.ts";

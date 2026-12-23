@@ -1,5 +1,5 @@
-#ifndef OPENDESK_MONITOR_H
-#define OPENDESK_MONITOR_H
+#ifndef DIDIDESK_MONITOR_H
+#define DIDIDESK_MONITOR_H
 
 #include <CoreGraphics/CoreGraphics.h>
 #include <stdbool.h>

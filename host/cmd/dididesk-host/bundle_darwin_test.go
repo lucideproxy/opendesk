@@ -14,7 +14,7 @@ import (
 	"github.com/lucideproxy/opendesk/host/internal/app"
 )
 
-const probeVariable = "OPENDESK_BUNDLE_PROBE"
+const probeVariable = "DIDIDESK_BUNDLE_PROBE"
 
 func TestMain(m *testing.M) {
 	if os.Getenv(probeVariable) == "" {
@@ -25,7 +25,7 @@ func TestMain(m *testing.M) {
 
 func probe(t *testing.T, folder string, arguments ...string) (stdout, stderr string) {
 	t.Helper()
-	command := exec.CommandContext(t.Context(), "./opendesk-host")
+	command := exec.CommandContext(t.Context(), "./dididesk-host")
 	command.Dir, command.Args = folder, append(command.Args, arguments...)
 	command.Env = append(os.Environ(), probeVariable+"=1")
 	var output, problems bytes.Buffer
@@ -53,7 +53,7 @@ func copyProgram(t *testing.T, folder string) {
 		t.Fatal(err)
 	}
 	command := exec.CommandContext(t.Context(), "cp")
-	command.Args = append(command.Args, self, filepath.Join(folder, "opendesk-host"))
+	command.Args = append(command.Args, self, filepath.Join(folder, "dididesk-host"))
 	if output, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, output)
 	}
@@ -62,7 +62,7 @@ func copyProgram(t *testing.T, folder string) {
 func signAsApp(t *testing.T, folder string) {
 	t.Helper()
 	command := exec.CommandContext(t.Context(),
-		"codesign", "--force", "--sign", "-", "--identifier", "dev.opendesk.host", "./opendesk-host")
+		"codesign", "--force", "--sign", "-", "--identifier", "dev.dididesk.host", "./dididesk-host")
 	command.Dir = folder
 	if output, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, output)
@@ -73,14 +73,14 @@ func TestOnlyABinaryOutsideTheAppTakesOptions(t *testing.T) {
 	root := t.TempDir()
 	plain, linked := emptyFolder(t, root, "plain"), emptyFolder(t, root, "linked")
 	copied, hardLinked := emptyFolder(t, root, "copied"), emptyFolder(t, root, "hard-linked")
-	bundled := emptyFolder(t, root, "OpenDesk.app", "Contents", "MacOS")
+	bundled := emptyFolder(t, root, "Dididesk.app", "Contents", "MacOS")
 	for _, folder := range []string{plain, bundled, copied} {
 		copyProgram(t, folder)
 	}
 	signAsApp(t, copied)
 	if err := errors.Join(
-		os.Symlink(filepath.Join(bundled, "opendesk-host"), filepath.Join(linked, "opendesk-host")),
-		os.Link(filepath.Join(copied, "opendesk-host"), filepath.Join(hardLinked, "opendesk-host")),
+		os.Symlink(filepath.Join(bundled, "dididesk-host"), filepath.Join(linked, "dididesk-host")),
+		os.Link(filepath.Join(copied, "dididesk-host"), filepath.Join(hardLinked, "dididesk-host")),
 	); err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func TestOnlyABinaryOutsideTheAppTakesOptions(t *testing.T) {
 			}
 		}
 	}
-	if stdout, _ := probe(t, bundled, "--version"); !strings.HasPrefix(stdout, "opendesk-host ") {
+	if stdout, _ := probe(t, bundled, "--version"); !strings.HasPrefix(stdout, "dididesk-host ") {
 		t.Errorf("the version is %q", stdout)
 	}
 }

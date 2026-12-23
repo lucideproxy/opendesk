@@ -1,5 +1,5 @@
 import type { CDPSession, Page } from "@playwright/test";
-import type { ControlFromViewer } from "@opendesk/protocol";
+import type { ControlFromViewer } from "@dididesk/protocol";
 import type { ModifierKey } from "../../src/index.ts";
 import { inputOnly } from "../input-messages.ts";
 import { Fingers, type Spot } from "./fingers.ts";

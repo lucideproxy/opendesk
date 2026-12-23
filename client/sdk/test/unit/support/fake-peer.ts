@@ -1,4 +1,4 @@
-import { ControlFromViewer, type ControlFromHost, parseMessage } from "@opendesk/protocol";
+import { ControlFromViewer, type ControlFromHost, parseMessage } from "@dididesk/protocol";
 
 export class FakeChannel extends EventTarget {
   readyState: RTCDataChannelState = "open";

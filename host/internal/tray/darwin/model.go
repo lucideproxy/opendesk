@@ -36,7 +36,7 @@ type item struct {
 }
 
 func menu(state tray.State, granted access) []item {
-	items := []item{{title: "OpenDesk: " + statusText(state.Status)}}
+	items := []item{{title: "Dididesk: " + statusText(state.Status)}}
 	if state.Status == tray.StatusConnected {
 		items = []item{
 			{title: viewerName(state) + " is connected"},
@@ -48,10 +48,10 @@ func menu(state tray.State, granted access) []item {
 	}
 	return append(items,
 		item{separator: true},
-		item{title: "Open OpenDesk", command: commandShowHome},
+		item{title: "Open Dididesk", command: commandShowHome},
 		item{title: "Settings…", command: commandShowSettings},
 		item{separator: true},
-		item{title: "Quit OpenDesk", command: commandQuit},
+		item{title: "Quit Dididesk", command: commandQuit},
 	)
 }
 

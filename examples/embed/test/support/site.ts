@@ -1,4 +1,4 @@
-import { toBase64Url } from "@opendesk/grants";
+import { toBase64Url } from "@dididesk/grants";
 import { createApp } from "../../src/app.ts";
 import { loadProjectKey } from "../../src/config.ts";
 import { openMachineStore } from "../../src/machines/store.ts";
@@ -50,13 +50,13 @@ export function machine(name: string): Machine {
 }
 
 export async function createSite(
-  openDeskOrigin = "http://opendesk.invalid",
+  didiDeskOrigin = "http://opendesk.invalid",
   assets: WebAssets = NO_ASSETS,
 ) {
   const projectKey = await loadProjectKey(toBase64Url(crypto.getRandomValues(new Uint8Array(32))));
   const machines = openMachineStore(":memory:");
   const config = {
-    openDeskOrigin,
+    didiDeskOrigin,
     appOrigin: APP_ORIGIN,
     projectKey,
     port: 0,

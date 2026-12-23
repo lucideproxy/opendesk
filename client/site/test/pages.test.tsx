@@ -3,7 +3,7 @@ import { Window } from "happy-dom";
 import { readSiteConfig } from "../site.config.ts";
 import { type PageName, renderPage } from "../src/render.tsx";
 
-const site = readSiteConfig({ OPENDESK_SITE_DOMAIN: "desk.dev" }, true);
+const site = readSiteConfig({ DIDIDESK_SITE_DOMAIN: "desk.dev" }, true);
 let window: Window;
 
 beforeEach(() => {

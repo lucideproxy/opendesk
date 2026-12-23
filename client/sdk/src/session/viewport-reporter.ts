@@ -1,4 +1,4 @@
-import { type ControlFromViewer, MAX_VIEWPORT_SIDE } from "@opendesk/protocol";
+import { type ControlFromViewer, MAX_VIEWPORT_SIDE } from "@dididesk/protocol";
 import type { Size } from "../input/content-box.ts";
 
 const SETTLE_MS = 500;

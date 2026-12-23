@@ -14,12 +14,12 @@
     "name": "Büro Mac",
     "platform": "macos"
   },
-  "hostProof": "0QNvkKPsbTIGSscPNBuZBon88dEpYiYH9uoamGXMMjc",
+  "hostProof": "vJx_QiV5VMVpMFbVAtzWtRAdz7eJ5_2MAe44ZyfD5VE",
   "claim": {
     "machineId": "machine_0123456789AB",
     "hostKey": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
     "issuerKey": "gTl3Dqh9F19Wo1Rmw0x-zMuNipG07jeiXfYPW4_Js5Q",
     "issuerKind": "device"
   },
-  "claimProof": "8BEW3je_8bhZl7BZVS2zJiz8rAX230bi5tmN4645fEw"
+  "claimProof": "LaSd3LZVxUWChr4TsAVPWasD8feQ4A4cQYhI-uheUh0"
 }

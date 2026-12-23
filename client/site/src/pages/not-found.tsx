@@ -1,4 +1,4 @@
-import { buttonClass } from "@opendesk/ui";
+import { buttonClass } from "@dididesk/ui";
 import type { SiteConfig } from "../../site.config.ts";
 import closedDoor from "../art/closed-door.png";
 import { SiteHeader } from "../components/site-header.tsx";

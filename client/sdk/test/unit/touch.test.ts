@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, jest, test } from "bun:test";
-import type { ControlFromViewer } from "@opendesk/protocol";
+import type { ControlFromViewer } from "@dididesk/protocol";
 import { InputStage } from "./support/input-stage.ts";
 
 let stage: InputStage;

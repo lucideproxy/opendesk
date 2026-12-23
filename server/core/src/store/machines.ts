@@ -1,4 +1,4 @@
-import type { ClaimPairingRequest, Machine } from "@opendesk/protocol";
+import type { ClaimPairingRequest, Machine } from "@dididesk/protocol";
 import { and, asc, eq, gt, type SQL, sql } from "drizzle-orm";
 import type { Database } from "../database/database.ts";
 import { machines, pairings } from "../database/schema.ts";

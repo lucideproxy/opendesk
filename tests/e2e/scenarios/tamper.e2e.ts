@@ -42,7 +42,7 @@ test("the viewer refuses an offer whose fingerprint was changed", async ({ lab }
   expect(traffic.changed).toBeGreaterThan(0);
   await expect.poll(() => traffic.fromViewer).toContainEqual(expect.objectContaining(tampered));
   expect(traffic.fromViewer.map((message) => message.type)).not.toContain("session.answer");
-  expect(await viewer.page.evaluate(() => window.opendeskProbe.last())).toBeNull();
+  expect(await viewer.page.evaluate(() => window.didideskProbe.last())).toBeNull();
 });
 
 test("the host refuses an answer whose fingerprint was changed", async ({ lab }) => {
@@ -55,5 +55,5 @@ test("the host refuses an answer whose fingerprint was changed", async ({ lab })
   expect(await expectStatus(viewer.page, "closed")).toMatchObject({ reason: "tampered" });
   expect(traffic.changed).toBeGreaterThan(0);
   expect(traffic.toViewer).toContainEqual(expect.objectContaining(tampered));
-  expect(await viewer.page.evaluate(() => window.opendeskProbe.last())).toBeNull();
+  expect(await viewer.page.evaluate(() => window.didideskProbe.last())).toBeNull();
 });

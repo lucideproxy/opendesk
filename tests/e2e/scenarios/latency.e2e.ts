@@ -13,9 +13,9 @@ const CURSOR_MOVES = 40;
 async function cursorEcho(page: Page) {
   const times: number[] = [];
   for (let move = 1; move <= CURSOR_MOVES; move += 1) {
-    await page.evaluate(() => window.opendeskRtc.armEcho("#video"));
+    await page.evaluate(() => window.didideskRtc.armEcho("#video"));
     await page.mouse.move(100 + move * 15, 100 + move * 7);
-    times.push(await page.evaluate(() => window.opendeskRtc.echo()));
+    times.push(await page.evaluate(() => window.didideskRtc.echo()));
   }
   return spread(times);
 }
@@ -30,13 +30,13 @@ test("capture to display latency at 1080p60 stays under 50 ms at p95", async ({
 
   await viewer.page.waitForTimeout(WARM_UP_MS);
   const before = await viewer.page.evaluate(() => {
-    window.opendeskProbe.restart();
-    return window.opendeskRtc.reception();
+    window.didideskProbe.restart();
+    return window.didideskRtc.reception();
   });
   await viewer.page.waitForTimeout(MEASURE_MS);
   const [report, after] = await viewer.page.evaluate(async () => {
-    const measured = window.opendeskProbe.report();
-    return [measured, await window.opendeskRtc.reception()] as const;
+    const measured = window.didideskProbe.report();
+    return [measured, await window.didideskRtc.reception()] as const;
   });
   const losses = attributeLosses(report, before, after);
 

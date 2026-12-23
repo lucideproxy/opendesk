@@ -3,7 +3,7 @@ import {
   signDescription,
   type SigningKey,
   verifyDescription,
-} from "@opendesk/grants";
+} from "@dididesk/grants";
 import {
   type Candidate,
   type ControlFromHost,
@@ -16,8 +16,8 @@ import {
   type ServerErrorCode,
   type ToViewer,
   type VideoRequest,
-} from "@opendesk/protocol";
-import { OpenDeskError, RouteError } from "../errors.ts";
+} from "@dididesk/protocol";
+import { DidideskError, RouteError } from "../errors.ts";
 import { isAddressedTo } from "../signaling/addressing.ts";
 import type { Signaling } from "../signaling/signaling.ts";
 import { Channels } from "./channels.ts";
@@ -135,7 +135,7 @@ export class Peer {
   }
 
   dispose(): void {
-    this.fail(new OpenDeskError("connection-lost", "The connection was closed"));
+    this.fail(new DidideskError("connection-lost", "The connection was closed"));
   }
 
   private isOver(): boolean {
@@ -155,7 +155,7 @@ export class Peer {
   private lose(): void {
     this.fail(
       this.isConnected
-        ? new OpenDeskError("connection-lost", "The connection to the host dropped")
+        ? new DidideskError("connection-lost", "The connection to the host dropped")
         : new RouteError("connection-failed"),
     );
   }
@@ -179,7 +179,7 @@ export class Peer {
         this.addCandidate(message.candidate);
         break;
       case "session.reject":
-        this.fail(new OpenDeskError(message.code, `The host refused the session: ${message.code}`));
+        this.fail(new DidideskError(message.code, `The host refused the session: ${message.code}`));
         break;
       case "session.end":
         this.handleEnd(message.code);
@@ -196,33 +196,33 @@ export class Peer {
     }
   }
 
-  private loseSignaling(error: OpenDeskError): void {
+  private loseSignaling(error: DidideskError): void {
     const isDrop = this.isConnected && error.code === "server-unreachable";
-    this.fail(isDrop ? new OpenDeskError("connection-lost", error.message) : error);
+    this.fail(isDrop ? new DidideskError("connection-lost", error.message) : error);
   }
 
   private loseHost(): void {
     if (this.isConnected) return;
-    this.fail(new OpenDeskError("host-offline", "The host is offline"));
+    this.fail(new DidideskError("host-offline", "The host is offline"));
   }
 
   private handleEnd(code: EndCode): void {
     switch (code) {
       case "replaced":
-        this.fail(new OpenDeskError("replaced", "Another viewer took over this session"));
+        this.fail(new DidideskError("replaced", "Another viewer took over this session"));
         break;
       case "host-stopped":
-        this.fail(new OpenDeskError("host-stopped", "The host ended the session"));
+        this.fail(new DidideskError("host-stopped", "The host ended the session"));
         break;
       case "tampered":
-        this.fail(new OpenDeskError("tampered", "The host could not verify this viewer"));
+        this.fail(new DidideskError("tampered", "The host could not verify this viewer"));
         break;
       case "host-disconnected":
         this.loseHost();
         break;
       case "internal":
       case "viewer-left":
-        this.fail(new OpenDeskError("connection-lost", "The host dropped the session"));
+        this.fail(new DidideskError("connection-lost", "The host dropped the session"));
         break;
       case "route-failed":
         this.lose();
@@ -243,11 +243,11 @@ export class Peer {
         this.loseHost();
         break;
       case "rate-limited":
-        this.fail(new OpenDeskError("rate-limited", message));
+        this.fail(new DidideskError("rate-limited", message));
         break;
       case "bad-message":
       case "internal":
-        this.fail(new OpenDeskError("server-error", message));
+        this.fail(new DidideskError("server-error", message));
         break;
     }
   }
@@ -315,7 +315,7 @@ export class Peer {
       offer.signature,
     );
     if (!isGenuine) {
-      this.fail(new OpenDeskError("tampered", "The offer was not signed by the pinned host key"));
+      this.fail(new DidideskError("tampered", "The offer was not signed by the pinned host key"));
       return;
     }
     const connection = await this.created.promise;

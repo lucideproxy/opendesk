@@ -1,4 +1,4 @@
-import type { Device } from "@opendesk/protocol";
+import type { Device } from "@dididesk/protocol";
 import { request } from "./http.ts";
 
 export const listDevices = () => request<Device[]>("GET", "/api/devices");

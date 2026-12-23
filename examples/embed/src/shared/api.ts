@@ -13,7 +13,7 @@ export const GrantRequestBody = v.object({
 export const Account = v.object({
   name: v.string(),
   plan: v.picklist(["paid", "free"]),
-  openDeskUrl: v.string(),
+  didiDeskUrl: v.string(),
 });
 export const Machine = v.object({
   machineId: MachineId,

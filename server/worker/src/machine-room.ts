@@ -4,8 +4,8 @@ import {
   type Peer,
   type RoomConnection,
   SignalingRoom,
-} from "@opendesk/server";
-import { SIGNALING_PROTOCOL } from "@opendesk/protocol";
+} from "@dididesk/server";
+import { SIGNALING_PROTOCOL } from "@dididesk/protocol";
 import type { WorkerEnvironment } from "./environment.ts";
 import { readPeer } from "./peer-header.ts";
 import { createServices } from "./services.ts";

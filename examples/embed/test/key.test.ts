@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { verifyKeyProof } from "@opendesk/grants";
+import { verifyKeyProof } from "@dididesk/grants";
 import { loadProjectKey } from "../src/config.ts";
 
 const SCRIPT = fileURLToPath(new URL("../scripts/generate-project-key.ts", import.meta.url));
@@ -12,7 +12,7 @@ const SERVER = "https://desk.example.com";
 let folderWithoutDotenv: string;
 
 beforeAll(async () => {
-  folderWithoutDotenv = await mkdtemp(join(tmpdir(), "opendesk-key-"));
+  folderWithoutDotenv = await mkdtemp(join(tmpdir(), "dididesk-key-"));
 });
 
 afterAll(async () => {
@@ -36,9 +36,9 @@ async function runScript(environment: Record<string, string>) {
 
 describe("the key script", () => {
   test("creates a key and proves it to the configured server", async () => {
-    const { stdout, proof } = await runScript({ OPENDESK_URL: `${SERVER}/` });
+    const { stdout, proof } = await runScript({ DIDIDESK_URL: `${SERVER}/` });
 
-    const seed = stdout.trim().replace("OPENDESK_PROJECT_KEY=", "");
+    const seed = stdout.trim().replace("DIDIDESK_PROJECT_KEY=", "");
     const { publicKey } = await loadProjectKey(seed);
     expect(await verifyKeyProof(proof, SERVER)).toBe(publicKey);
   });
@@ -47,8 +47,8 @@ describe("the key script", () => {
     const seed = "A".repeat(43);
 
     const { stdout, proof } = await runScript({
-      OPENDESK_URL: SERVER,
-      OPENDESK_PROJECT_KEY: seed,
+      DIDIDESK_URL: SERVER,
+      DIDIDESK_PROJECT_KEY: seed,
     });
 
     expect(stdout).toBe("");
@@ -56,7 +56,7 @@ describe("the key script", () => {
   });
 
   test("gives the owner 5 minutes to paste the proof", async () => {
-    const { proof } = await runScript({ OPENDESK_URL: SERVER });
+    const { proof } = await runScript({ DIDIDESK_URL: SERVER });
 
     const fourMinutesLater = new Date(Date.now() + 4 * 60_000);
     const sevenMinutesLater = new Date(Date.now() + 7 * 60_000);

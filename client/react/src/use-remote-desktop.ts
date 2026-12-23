@@ -15,7 +15,7 @@ import {
   type KeyboardState,
   type ModifierKey,
   type NoticeCode,
-  OpenDeskError,
+  DidideskError,
   type Route,
   type Session,
   type SessionState,
@@ -35,7 +35,7 @@ export type UseRemoteDesktopOptions = {
   onStateChange?: ((state: SessionState) => void) | undefined;
   onStats?: ((stats: SessionStats) => void) | undefined;
   onNotice?: ((code: NoticeCode) => void) | undefined;
-  onError?: ((error: OpenDeskError) => void) | undefined;
+  onError?: ((error: DidideskError) => void) | undefined;
   onKeyboardChange?: ((keyboard: KeyboardState) => void) | undefined;
   onKeyboardRelease?: (() => void) | undefined;
 };
@@ -55,7 +55,7 @@ type Snapshot = {
   keyboard: KeyboardState;
   stats: SessionStats | null;
   notice: NoticeCode | null;
-  error: OpenDeskError | null;
+  error: DidideskError | null;
 };
 
 export type RemoteDesktopSession = Snapshot & {
@@ -74,9 +74,9 @@ const IDLE: Snapshot = {
   error: null,
 };
 
-function asOpenDeskError(cause: unknown): OpenDeskError {
-  if (cause instanceof OpenDeskError) return cause;
-  return new OpenDeskError("internal", "The session could not be started", { cause });
+function asDidideskError(cause: unknown): DidideskError {
+  if (cause instanceof DidideskError) return cause;
+  return new DidideskError("internal", "The session could not be started", { cause });
 }
 
 export function useRemoteDesktop(options: UseRemoteDesktopOptions): RemoteDesktopSession {
@@ -106,7 +106,7 @@ export function useRemoteDesktop(options: UseRemoteDesktopOptions): RemoteDeskto
 
   const fail = useCallback(
     (cause: unknown) => {
-      const error = asOpenDeskError(cause);
+      const error = asDidideskError(cause);
       change({ error });
       latest.current.onError?.(error);
     },
@@ -202,7 +202,7 @@ export function useRemoteDesktop(options: UseRemoteDesktopOptions): RemoteDeskto
         if (!input || latest.current.viewOnly) return;
         input.focus({ preventScroll: true });
         Promise.resolve(input.requestPointerLock()).catch((cause: unknown) => {
-          fail(new OpenDeskError("internal", "The browser did not lock the pointer", { cause }));
+          fail(new DidideskError("internal", "The browser did not lock the pointer", { cause }));
         });
       },
       reconnect: () => setGeneration((value) => value + 1),

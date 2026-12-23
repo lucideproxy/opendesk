@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { generateSigningKey, type SigningKey, verifyGrant } from "@opendesk/grants";
+import { generateSigningKey, type SigningKey, verifyGrant } from "@dididesk/grants";
 import * as v from "valibot";
 import { serve } from "../samples/existing-backend.ts";
 import { GrantResponse } from "../src/shared/api.ts";

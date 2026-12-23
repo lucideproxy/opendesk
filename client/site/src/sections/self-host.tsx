@@ -22,7 +22,7 @@ export function SelfHost({ site }: { site: SiteConfig }) {
       <div className="card-code">
         <CommandBlock
           id="setup"
-          commands={`git clone ${site.githubUrl}\ncd opendesk/deploy\nsh setup.sh`}
+          commands={`git clone ${site.githubUrl}\ncd dididesk/deploy\nsh setup.sh`}
           copyLabel="Copy the setup commands"
         />
         <p>Set your domain in .env, then start it</p>

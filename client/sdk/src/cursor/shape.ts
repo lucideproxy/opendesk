@@ -1,4 +1,4 @@
-import type { ControlFromHost } from "@opendesk/protocol";
+import type { ControlFromHost } from "@dididesk/protocol";
 
 type ShapeMessage = Extract<ControlFromHost, { type: "cursor-shape" }>;
 

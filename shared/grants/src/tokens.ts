@@ -1,4 +1,4 @@
-import { Id, MachineName, PublicKey } from "@opendesk/protocol";
+import { Id, MachineName, PublicKey } from "@dididesk/protocol";
 import { decodeJwt, decodeProtectedHeader, jwtVerify, SignJWT } from "jose";
 import * as v from "valibot";
 import { randomId } from "./encoding.ts";
@@ -38,7 +38,7 @@ export type TokenTiming = { now?: Date; ttlSeconds?: number; id?: string };
 export type VerifyTiming = { now?: Date };
 
 function tokenType(kind: TokenKind): string {
-  return `opendesk-${kind}+jwt`;
+  return `dididesk-${kind}+jwt`;
 }
 
 function sign(

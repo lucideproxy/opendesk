@@ -1,4 +1,4 @@
-import type { CloseReason, SessionState } from "@opendesk/react";
+import type { CloseReason, SessionState } from "@dididesk/react";
 import { ROUTE_PHRASES } from "../../lib/routes.ts";
 
 export type NextStep = "retry" | "authorize" | "reload" | "none";
@@ -27,7 +27,7 @@ const ENDINGS: Record<CloseReason, (name: string) => Ending> = {
   }),
   "host-offline": (name) => ({
     title: `${name} is offline`,
-    detail: "Check that it's powered on, awake and running OpenDesk, then try again.",
+    detail: "Check that it's powered on, awake and running Dididesk, then try again.",
     next: "retry",
   }),
   "routes-failed": (name) => ({
@@ -64,13 +64,13 @@ const ENDINGS: Record<CloseReason, (name: string) => Ending> = {
   }),
   "host-stopped": (name) => ({
     title: `${name} ended the session`,
-    detail: "Someone disconnected you on the Mac, or OpenDesk was closed there.",
+    detail: "Someone disconnected you on the Mac, or Dididesk was closed there.",
     next: "retry",
     retryLabel: "Reconnect",
   }),
   "capture-unavailable": (name) => ({
     title: `${name} can't share its screen`,
-    detail: "Allow screen recording for OpenDesk on that Mac, then try again.",
+    detail: "Allow screen recording for Dididesk on that Mac, then try again.",
     next: "retry",
   }),
   "unsupported-codec": () => ({

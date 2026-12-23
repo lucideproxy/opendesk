@@ -1,6 +1,6 @@
-import { type ControlFromViewer, SettingsMessage, VideoRequest } from "@opendesk/protocol";
+import { type ControlFromViewer, SettingsMessage, VideoRequest } from "@dididesk/protocol";
 import { safeParse } from "valibot";
-import { OpenDeskError } from "../errors.ts";
+import { DidideskError } from "../errors.ts";
 
 export type StreamSettings = {
   maxWidth?: number | undefined;
@@ -31,7 +31,7 @@ export function resolveSettings(
   const isValid =
     safeParse(VideoRequest, toVideoRequest(resolved, ["h264-baseline"])).success &&
     safeParse(SettingsMessage, toSettingsMessage(resolved)).success;
-  if (!isValid) throw new OpenDeskError("invalid-options", "The stream settings are out of range");
+  if (!isValid) throw new DidideskError("invalid-options", "The stream settings are out of range");
   return resolved;
 }
 

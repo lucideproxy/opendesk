@@ -21,7 +21,7 @@ function routesFor(environment: Record<string, string>) {
 describe("configuration", () => {
   test("only needs an origin and a secret", () => {
     expect(readConfiguration(required)).toEqual({
-      name: "OpenDesk",
+      name: "Dididesk",
       publicOrigin: "https://desk.example",
       authSecret: required.AUTH_SECRET,
       signup: "first",

@@ -1,17 +1,17 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import type { StartServer } from "@opendesk/server/contract";
+import type { StartServer } from "@dididesk/server/contract";
 import { startServer } from "../../src/server.ts";
 import { readSettings } from "../../src/settings.ts";
 
 export const DASHBOARD_FIXTURE = join(
-  dirname(Bun.resolveSync("@opendesk/server/contract", import.meta.dir)),
+  dirname(Bun.resolveSync("@dididesk/server/contract", import.meta.dir)),
   "dashboard",
 );
 
 export function temporaryFolder(): Promise<string> {
-  return mkdtemp(join(tmpdir(), "opendesk-selfhost-"));
+  return mkdtemp(join(tmpdir(), "dididesk-selfhost-"));
 }
 
 export const startSelfhostServer: StartServer = async (environment) => {
@@ -21,9 +21,9 @@ export const startSelfhostServer: StartServer = async (environment) => {
       ...environment,
       HOST: "127.0.0.1",
       PORT: "0",
-      OPENDESK_DATABASE: join(data, "opendesk.sqlite"),
-      OPENDESK_DASHBOARD_DIR: DASHBOARD_FIXTURE,
-      OPENDESK_TRUSTED_PROXIES: "127.0.0.1",
+      DIDIDESK_DATABASE: join(data, "dididesk.sqlite"),
+      DIDIDESK_DASHBOARD_DIR: DASHBOARD_FIXTURE,
+      DIDIDESK_TRUSTED_PROXIES: "127.0.0.1",
     }),
   );
   return {

@@ -63,7 +63,7 @@ func TestHelpDocumentsTheOutput(t *testing.T) {
 	if _, err := parse([]string{"--help"}, &output); !errors.Is(err, flag.ErrHelp) {
 		t.Fatal(err)
 	}
-	for _, text := range []string{"OPENDESK_PAIRING_CODE", "OPENDESK_RECOVERY_CODE", "made up", "input.jsonl", "-headless"} {
+	for _, text := range []string{"DIDIDESK_PAIRING_CODE", "DIDIDESK_RECOVERY_CODE", "made up", "input.jsonl", "-headless"} {
 		if !strings.Contains(output.String(), text) {
 			t.Errorf("help lacks %s", text)
 		}

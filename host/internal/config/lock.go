@@ -6,7 +6,7 @@ import (
 	"os"
 )
 
-var ErrRunning = errors.New("OpenDesk is already running with these settings")
+var ErrRunning = errors.New("Dididesk is already running with these settings")
 
 func (f Folder) Lock() (release func() error, err error) {
 	if err := os.MkdirAll(string(f), privateFolder); err != nil {

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { decodeRecoveryCode, parsePairingCode } from "@opendesk/protocol";
+import { decodeRecoveryCode, parsePairingCode } from "@dididesk/protocol";
 import type {
   buildDescriptionFixtures,
   buildPairingFixtures,

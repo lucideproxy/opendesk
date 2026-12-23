@@ -1,15 +1,15 @@
-import { type Device, enrollDevice, openDevice } from "@opendesk/client/device";
-import { claimPairing, type PairedMachine } from "@opendesk/client/pairing";
-import { verifyHostProof } from "@opendesk/grants";
-import { type LookupPairingResponse, type Machine, parsePairingCode } from "@opendesk/protocol";
-import type { GetGrant } from "@opendesk/react";
+import { type Device, enrollDevice, openDevice } from "@dididesk/client/device";
+import { claimPairing, type PairedMachine } from "@dididesk/client/pairing";
+import { verifyHostProof } from "@dididesk/grants";
+import { type LookupPairingResponse, type Machine, parsePairingCode } from "@dididesk/protocol";
+import type { GetGrant } from "@dididesk/react";
 import { listDevices, registerDevice } from "./api/devices.ts";
 import { request, RequestError } from "./api/http.ts";
 import { browserLabel } from "./lib/browser-label.ts";
 import { UserFacingError } from "./lib/errors.ts";
 import { type ErrorMessages, withReadableErrors } from "./sdk-errors.ts";
 
-export { fingerprint as keyFingerprint } from "@opendesk/grants";
+export { fingerprint as keyFingerprint } from "@dididesk/grants";
 export type { PairedMachine };
 
 export type Pairing = { machine: PairedMachine; fingerprint: string };
@@ -19,7 +19,7 @@ export type ViewerCredentials = { hostKey: string; getGrant: GetGrant };
 const WRONG_CODE =
   "That code is wrong. Compare it with the one on the Mac, character by character.";
 const NO_SUCH_CODE =
-  "No Mac is waiting with this code. Check for typos. Codes work once and expire after 5 minutes, so you may need a new one. If the Mac shows that someone has access and it wasn't you, remove it in the OpenDesk settings there first.";
+  "No Mac is waiting with this code. Check for typos. Codes work once and expire after 5 minutes, so you may need a new one. If the Mac shows that someone has access and it wasn't you, remove it in the Dididesk settings there first.";
 
 const PAIRING_MESSAGES: ErrorMessages = {
   "invalid-code": "The pairing code is 20 characters.",
@@ -27,7 +27,7 @@ const PAIRING_MESSAGES: ErrorMessages = {
   "pairing-not-found": NO_SUCH_CODE,
   "pairing-expired": "This code has expired. Get a new one on the Mac and enter that.",
   "pairing-claimed":
-    "Someone else already used this code, so they may have access to that Mac. Open the OpenDesk settings on the Mac, remove that access, then pair again.",
+    "Someone else already used this code, so they may have access to that Mac. Open the Dididesk settings on the Mac, remove that access, then pair again.",
   unauthorized: "Your session ended. Sign in again, then enter the code.",
 };
 

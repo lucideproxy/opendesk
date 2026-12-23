@@ -4,7 +4,7 @@ import {
   isNewer,
   type PointerPacket,
   type TimingCode,
-} from "@opendesk/protocol";
+} from "@dididesk/protocol";
 
 export function buildPointerFixtures() {
   const packets: PointerPacket[] = [

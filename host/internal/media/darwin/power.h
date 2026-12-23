@@ -1,5 +1,5 @@
-#ifndef OPENDESK_POWER_H
-#define OPENDESK_POWER_H
+#ifndef DIDIDESK_POWER_H
+#define DIDIDESK_POWER_H
 
 #include <IOKit/pwr_mgt/IOPMLib.h>
 #include <stdbool.h>

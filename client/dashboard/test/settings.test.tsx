@@ -1,6 +1,6 @@
 import { DEVICE_KEY, resetSdk } from "./support/fake-sdk.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { fingerprint, generateSigningKey, signKeyProof } from "@opendesk/grants";
+import { fingerprint, generateSigningKey, signKeyProof } from "@dididesk/grants";
 import { json, refusal, serve } from "./support/fake-server.ts";
 import { button, cleanup, click, field, render, see, text, type, until } from "./support/ui.tsx";
 

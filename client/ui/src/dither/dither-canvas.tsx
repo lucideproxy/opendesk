@@ -18,7 +18,7 @@ export type DitherCanvasProps = Omit<ComponentProps<"div">, "children"> & {
 
 export function DitherCanvas({
   scene,
-  seed = "opendesk",
+  seed = "dididesk",
   cell = 3,
   focus = 0.5,
   still = false,

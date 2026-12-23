@@ -1,4 +1,4 @@
-import { fingerprint } from "@opendesk/client/server";
+import { fingerprint } from "@dididesk/client/server";
 import { createApp } from "./app.ts";
 import { readConfig } from "./config.ts";
 import { openMachineStore } from "./machines/store.ts";
@@ -15,6 +15,6 @@ const app = createApp({
 
 Bun.serve({ hostname: "localhost", port: config.port, fetch: app.fetch });
 
-console.log(`Embed example on ${config.appOrigin}, using ${config.openDeskOrigin}`);
+console.log(`Embed example on ${config.appOrigin}, using ${config.didiDeskOrigin}`);
 const { publicKey } = config.projectKey;
 console.log(`Project fingerprint ${await fingerprint(publicKey)}`);

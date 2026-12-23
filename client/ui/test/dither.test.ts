@@ -32,7 +32,7 @@ describe("scenes", () => {
 
   test("pictures stay the same between releases", () => {
     expect(
-      Object.fromEntries(NAMES.map((name) => [name, frame(name, "opendesk")])),
+      Object.fromEntries(NAMES.map((name) => [name, frame(name, "dididesk")])),
     ).toMatchSnapshot();
   });
 

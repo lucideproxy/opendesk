@@ -1,9 +1,9 @@
-import type { SigningKey } from "@opendesk/grants";
-import { PublicKey } from "@opendesk/protocol";
+import type { SigningKey } from "@dididesk/grants";
+import { PublicKey } from "@dididesk/protocol";
 import { is } from "valibot";
-import { OpenDeskError } from "../errors.ts";
+import { DidideskError } from "../errors.ts";
 
-const DATABASE = "opendesk";
+const DATABASE = "dididesk";
 const VERSION = 1;
 const DEVICES = "devices";
 const HOSTS = "hosts";
@@ -15,8 +15,8 @@ export interface DeviceStore {
   unpinHostKey(userId: string, machineId: string): Promise<void>;
 }
 
-function storageError(cause: unknown): OpenDeskError {
-  return new OpenDeskError("storage-unavailable", "This browser cannot store device keys", {
+function storageError(cause: unknown): DidideskError {
+  return new DidideskError("storage-unavailable", "This browser cannot store device keys", {
     cause,
   });
 }
@@ -57,7 +57,7 @@ async function transact<Result>(
   try {
     database = await openDatabase();
   } catch (error) {
-    throw error instanceof OpenDeskError ? error : storageError(error);
+    throw error instanceof DidideskError ? error : storageError(error);
   }
   try {
     return await new Promise<Result>((resolve, reject) => {

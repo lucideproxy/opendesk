@@ -6,7 +6,7 @@ function addressSeen(proxies: string, peer: string | null, forwarded?: string): 
   const { trustedProxies } = readSettings({
     PUBLIC_ORIGIN: "https://desk.example",
     AUTH_SECRET: "address-test-secret-0123456789abcdef",
-    OPENDESK_TRUSTED_PROXIES: proxies,
+    DIDIDESK_TRUSTED_PROXIES: proxies,
   });
   const headers: Record<string, string> = forwarded ? { "x-forwarded-for": forwarded } : {};
   const request = new Request("http://server.test/", { headers });

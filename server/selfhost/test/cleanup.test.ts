@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
-import { jsonLog, schema } from "@opendesk/server";
-import { migrationsFolder } from "@opendesk/server/migrations";
+import { jsonLog, schema } from "@dididesk/server";
+import { migrationsFolder } from "@dididesk/server/migrations";
 import { scheduleCleanup } from "../src/cleanup-schedule.ts";
 import { openDatabase } from "../src/database.ts";
 import { temporaryFolder } from "./support/selfhost-server.ts";

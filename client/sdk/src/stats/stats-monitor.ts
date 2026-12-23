@@ -1,4 +1,4 @@
-import type { ControlFromHost, Route } from "@opendesk/protocol";
+import type { ControlFromHost, Route } from "@dididesk/protocol";
 import type { Peer } from "../connection/peer.ts";
 import { isRelayed, readTotals, type StreamTotals } from "./report.ts";
 import { RoundTrip } from "./round-trip.ts";

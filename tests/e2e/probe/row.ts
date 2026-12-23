@@ -1,4 +1,4 @@
-import { decodeTimingBits, TIMING_CELLS, type TimingCode } from "@opendesk/protocol";
+import { decodeTimingBits, TIMING_CELLS, type TimingCode } from "@dididesk/protocol";
 
 const CHANNELS = 4;
 const WHITE_THRESHOLD = 128;

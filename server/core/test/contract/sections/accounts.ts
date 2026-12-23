@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { generateSigningKey } from "@opendesk/grants";
-import { Machine } from "@opendesk/protocol";
+import { generateSigningKey } from "@dididesk/grants";
+import { Machine } from "@dididesk/protocol";
 import * as v from "valibot";
 import { ApiClient, expectBody, expectError } from "../support/client.ts";
 import { PASSWORD, proofOf, randomEmail, signUp } from "../support/people.ts";

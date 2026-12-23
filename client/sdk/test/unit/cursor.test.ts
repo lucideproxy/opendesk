@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { type ControlFromHost, encodePointer, MAX_CURSOR_SHAPES } from "@opendesk/protocol";
+import { type ControlFromHost, encodePointer, MAX_CURSOR_SHAPES } from "@dididesk/protocol";
 import control from "../../../../shared/fixtures/control.json";
 import { CursorState } from "../../src/cursor/cursor-state.ts";
 import { defineValue } from "./support/page.ts";

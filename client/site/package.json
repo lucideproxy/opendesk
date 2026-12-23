@@ -1,5 +1,5 @@
 {
-  "name": "@opendesk/site",
+  "name": "@dididesk/site",
   "version": "0.1.0",
   "private": true,
   "license": "Apache-2.0",
@@ -12,7 +12,7 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@opendesk/ui": "workspace:*",
+    "@dididesk/ui": "workspace:*",
     "lucide-react": "1.95.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"

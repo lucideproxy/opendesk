@@ -1,8 +1,8 @@
-import { fromBase64Url, GrantClaims } from "@opendesk/grants";
-import { Token } from "@opendesk/protocol";
+import { fromBase64Url, GrantClaims } from "@dididesk/grants";
+import { Token } from "@dididesk/protocol";
 import { is, parse } from "valibot";
 import { delay } from "../delay.ts";
-import { OpenDeskError } from "../errors.ts";
+import { DidideskError } from "../errors.ts";
 
 const RENEWAL_MARGIN_SECONDS = 30;
 
@@ -45,7 +45,7 @@ export class GrantSource {
   private async request(): Promise<string> {
     const { getGrant, viewerKey, timeoutMs, signal } = this.options;
     const answered = new AbortController();
-    const expiry = new OpenDeskError(
+    const expiry = new DidideskError(
       "grant-failed",
       `getGrant did not answer within ${timeoutMs / 1000} seconds`,
     );
@@ -56,7 +56,7 @@ export class GrantSource {
       return await Promise.race([getGrant({ viewerKey }), expired]);
     } catch (cause) {
       if (cause === expiry) throw cause;
-      throw new OpenDeskError("grant-failed", "getGrant did not return a grant", { cause });
+      throw new DidideskError("grant-failed", "getGrant did not return a grant", { cause });
     } finally {
       answered.abort();
     }
@@ -64,19 +64,19 @@ export class GrantSource {
 
   private check(token: string): GrantClaims {
     if (!is(Token, token)) {
-      throw new OpenDeskError("grant-failed", "getGrant returned something that is not a token");
+      throw new DidideskError("grant-failed", "getGrant returned something that is not a token");
     }
     let claims: GrantClaims;
     try {
       claims = readClaims(token);
     } catch (cause) {
-      throw new OpenDeskError("grant-failed", "The grant could not be read", { cause });
+      throw new DidideskError("grant-failed", "The grant could not be read", { cause });
     }
     if (claims.vk !== this.options.viewerKey) {
-      throw new OpenDeskError("grant-failed", "The grant names a different viewer key");
+      throw new DidideskError("grant-failed", "The grant names a different viewer key");
     }
     if (claims.aud !== this.options.machineId) {
-      throw new OpenDeskError("grant-failed", "The grant names a different machine");
+      throw new DidideskError("grant-failed", "The grant names a different machine");
     }
     return claims;
   }

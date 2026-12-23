@@ -1,26 +1,26 @@
 #!/bin/bash
 set -euo pipefail
 
-usage="usage: make-dmg.sh <path/to/OpenDesk.app> <output.dmg>"
+usage="usage: make-dmg.sh <path/to/Dididesk.app> <output.dmg>"
 app=${1:?$usage}
 image=${2:?$usage}
-identity=${OPENDESK_SIGNING_IDENTITY:--}
-notary_key=${OPENDESK_NOTARY_KEY:-}
+identity=${DIDIDESK_SIGNING_IDENTITY:--}
+notary_key=${DIDIDESK_NOTARY_KEY:-}
 
-if [[ ! -x $app/Contents/MacOS/opendesk-host ]]; then
-  echo "$app is not a built OpenDesk.app" >&2
+if [[ ! -x $app/Contents/MacOS/dididesk-host ]]; then
+  echo "$app is not a built Dididesk.app" >&2
   exit 1
 fi
 
 if [[ -n $notary_key ]]; then
   if [[ $identity == - ]]; then
-    echo "notarizing needs OPENDESK_SIGNING_IDENTITY" >&2
+    echo "notarizing needs DIDIDESK_SIGNING_IDENTITY" >&2
     exit 2
   fi
   credentials=(
     --key "$notary_key"
-    --key-id "${OPENDESK_NOTARY_KEY_ID:?notarizing needs OPENDESK_NOTARY_KEY_ID}"
-    --issuer "${OPENDESK_NOTARY_ISSUER_ID:?notarizing needs OPENDESK_NOTARY_ISSUER_ID}"
+    --key-id "${DIDIDESK_NOTARY_KEY_ID:?notarizing needs DIDIDESK_NOTARY_KEY_ID}"
+    --issuer "${DIDIDESK_NOTARY_ISSUER_ID:?notarizing needs DIDIDESK_NOTARY_ISSUER_ID}"
   )
 fi
 
@@ -56,12 +56,12 @@ require_notarized() {
 }
 
 mkdir "$work/volume"
-ditto "$app" "$work/volume/OpenDesk.app"
+ditto "$app" "$work/volume/Dididesk.app"
 ln -s /Applications "$work/volume/Applications"
-hdiutil create -quiet -volname OpenDesk -srcfolder "$work/volume" -format UDZO -ov "$image"
+hdiutil create -quiet -volname Dididesk -srcfolder "$work/volume" -format UDZO -ov "$image"
 
 if [[ $identity != - ]]; then
-  codesign --force --sign "$identity" --timestamp --identifier dev.opendesk.host.dmg "$image"
+  codesign --force --sign "$identity" --timestamp --identifier dev.dididesk.host.dmg "$image"
 fi
 hdiutil verify -quiet "$image"
 

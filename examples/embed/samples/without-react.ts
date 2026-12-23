@@ -1,4 +1,4 @@
-import { connect, type GetGrant, type Session } from "@opendesk/client";
+import { connect, type GetGrant, type Session } from "@dididesk/client";
 
 export type DesktopOptions = {
   serverUrl: string;
@@ -20,7 +20,7 @@ function releaseKeyboardOnShortcut(input: HTMLElement): void {
   );
 }
 
-export function openDesktop(container: HTMLElement, options: DesktopOptions): Session {
+export function didiDesktop(container: HTMLElement, options: DesktopOptions): Session {
   const video = document.createElement("video");
   const input = document.createElement("div");
   Object.assign(video.style, { width: "100%", height: "100%", objectFit: "contain" });

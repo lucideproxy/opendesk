@@ -1,4 +1,4 @@
-import type { Machine } from "@opendesk/protocol";
+import type { Machine } from "@dididesk/protocol";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { endSessions, removeMachine, renameMachine } from "../../api/machines.ts";
 import { ConfirmDialog } from "../../components/confirm-dialog.tsx";

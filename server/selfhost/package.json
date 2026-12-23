@@ -1,5 +1,5 @@
 {
-  "name": "@opendesk/selfhost",
+  "name": "@dididesk/selfhost",
   "version": "0.1.0",
   "private": true,
   "license": "Apache-2.0",
@@ -11,13 +11,13 @@
     "test": "bun test --pass-with-no-tests"
   },
   "dependencies": {
-    "@opendesk/protocol": "workspace:*",
-    "@opendesk/server": "workspace:*",
+    "@dididesk/protocol": "workspace:*",
+    "@dididesk/server": "workspace:*",
     "drizzle-orm": "0.45.4",
     "hono": "5.0.5"
   },
   "devDependencies": {
-    "@opendesk/grants": "workspace:*",
+    "@dididesk/grants": "workspace:*",
     "valibot": "1.6.0"
   }
 }

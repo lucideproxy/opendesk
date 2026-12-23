@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { schema } from "@opendesk/server";
+import { schema } from "@dididesk/server";
 import { beforeAll, expect, test } from "vitest";
 import worker from "../../src/index.ts";
 import { database, incoming, migrateDatabase } from "./registry.ts";
@@ -29,7 +29,7 @@ test("mail goes through the binding, and a failed send stays out of the answer",
   });
   expect(status).toBe(200);
   expect(sent).toMatchObject([
-    { to: "ada@example.com", from: { email: "desk@opendesk.example", name: "OpenDesk" } },
+    { to: "ada@example.com", from: { email: "desk@opendesk.example", name: "Dididesk" } },
   ]);
   expect(await askForReset(() => Promise.reject(new Error("over the daily limit")))).toBe(200);
 });

@@ -14,7 +14,7 @@ import (
 
 func startTurn(t *testing.T) (relay protocol.IceServer, stop func()) {
 	t.Helper()
-	const user, password, realm = "viewer", "test-password", "opendesk.test"
+	const user, password, realm = "viewer", "test-password", "dididesk.test"
 	listener, err := net.ListenPacket("udp4", "127.0.0.1:0")
 	must(t, err)
 	server, err := turn.NewServer(turn.ServerConfig{

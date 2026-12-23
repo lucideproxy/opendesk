@@ -34,7 +34,7 @@ func newVideoTrack() *videoTrack {
 
 func (t *videoTrack) ID() string { return "screen" }
 
-func (t *videoTrack) StreamID() string { return "opendesk" }
+func (t *videoTrack) StreamID() string { return "dididesk" }
 
 func (t *videoTrack) RID() string { return "" }
 

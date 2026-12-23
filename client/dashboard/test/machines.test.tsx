@@ -6,7 +6,7 @@ import {
   resetSdk,
 } from "./support/fake-sdk.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { OpenDeskError } from "@opendesk/client";
+import { DidideskError } from "@dididesk/client";
 import { json, serve } from "./support/fake-server.ts";
 import {
   button,
@@ -79,7 +79,7 @@ describe("machine list", () => {
     machinesServer([]);
     await renderMachines();
     await see("No machines yet");
-    expect(text()).toContain("Install OpenDesk on your Mac");
+    expect(text()).toContain("Install Dididesk on your Mac");
     expect(field("Server address").value).toBe("https://desk.example.com");
   });
 
@@ -196,7 +196,7 @@ describe("authorizing a browser", () => {
 
   test("says the code does not match when the host refuses it", async () => {
     machinesServer([studio]);
-    enrollment.error = new OpenDeskError("unauthorized", "refused");
+    enrollment.error = new DidideskError("unauthorized", "refused");
     await renderSignedIn(<Authorize machineId={studio.id} userId="user-1" />);
     await submitRecoveryCode(RECOVERY);
     await see("That recovery code doesn't match Studio Mac");
@@ -204,7 +204,7 @@ describe("authorizing a browser", () => {
 
   test("says when the machine has to be switched on", async () => {
     machinesServer([studio]);
-    enrollment.error = new OpenDeskError("host-offline", "offline");
+    enrollment.error = new DidideskError("host-offline", "offline");
     await renderSignedIn(<Authorize machineId={studio.id} userId="user-1" />);
     await submitRecoveryCode(RECOVERY);
     await see("Studio Mac is offline");

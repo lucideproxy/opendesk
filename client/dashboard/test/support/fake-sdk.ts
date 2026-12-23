@@ -1,6 +1,6 @@
 import { mock } from "bun:test";
-import * as client from "@opendesk/client";
-import * as deviceModule from "@opendesk/client/device";
+import * as client from "@dididesk/client";
+import * as deviceModule from "@dididesk/client/device";
 
 export const DEVICE_KEY = "D".repeat(42) + "A";
 export const DEVICE_FINGERPRINT = "ABCD-EFGH-JKMN";
@@ -98,7 +98,7 @@ export function resetSdk(): void {
   enrollment.calls.length = 0;
 }
 
-void mock.module("@opendesk/client", () => ({
+void mock.module("@dididesk/client", () => ({
   ...client,
   connect: (options: client.ConnectOptions) => {
     const session = new FakeSession(options);
@@ -107,7 +107,7 @@ void mock.module("@opendesk/client", () => ({
   },
 }));
 
-void mock.module("@opendesk/client/device", () => ({
+void mock.module("@dididesk/client/device", () => ({
   ...deviceModule,
   openDevice: () => Promise.resolve(device),
   enrollDevice: (options: deviceModule.EnrollOptions) => {

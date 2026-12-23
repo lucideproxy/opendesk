@@ -34,7 +34,7 @@
       "sessionId": "session_0123456789AB",
       "attempt": 1,
       "route": "cloudflare",
-      "grant": "eyJhbGciOiJFZERTQSIsInR5cCI6Im9wZW5kZXNrLWdyYW50K2p3dCJ9.eyJ2IjoxLCJzdWIiOiJ1c2VyLTEiLCJhdWQiOiJtYWNoaW5lXzAxMjM0NTY3ODlBQiIsInZrIjoiN1Vrb3hpalJ3c2JxNlFNNGtGbVZZU2xaSnpwY1lfazJOc0ZHRkt5SE45RSIsInBlcm0iOlsidmlldyIsImNvbnRyb2wiXSwiaXNzIjoiZ1RsM0RxaDlGMTlXbzFSbXcweC16TXVOaXBHMDdqZWlYZllQVzRfSnM1USIsImlhdCI6MTc5ODAyNzIwMCwiZXhwIjoxNzk4MDI3MzIwLCJqdGkiOiJ0b2tlbl8wMTIzNDU2Nzg5QUJDRCJ9.6sYlDp1hGGY4b-fYYPj2u2eoGAWLnJtjFqH6ywf9L6AvjpIDs1xBW-AGVDa7LV_TuymU1xOaAQ7dgjScuL2yDg",
+      "grant": "eyJhbGciOiJFZERTQSIsInR5cCI6ImRpZGlkZXNrLWdyYW50K2p3dCJ9.eyJ2IjoxLCJzdWIiOiJ1c2VyLTEiLCJhdWQiOiJtYWNoaW5lXzAxMjM0NTY3ODlBQiIsInZrIjoiN1Vrb3hpalJ3c2JxNlFNNGtGbVZZU2xaSnpwY1lfazJOc0ZHRkt5SE45RSIsInBlcm0iOlsidmlldyIsImNvbnRyb2wiXSwiaXNzIjoiZ1RsM0RxaDlGMTlXbzFSbXcweC16TXVOaXBHMDdqZWlYZllQVzRfSnM1USIsImlhdCI6MTc5ODAyNzIwMCwiZXhwIjoxNzk4MDI3MzIwLCJqdGkiOiJ0b2tlbl8wMTIzNDU2Nzg5QUJDRCJ9.CPkZKwdRurhu_c146WTllBMSVF2QUFhsGSY4UCosM29VyraBWXGp4jsdlHya1AlL7h3bTXSF2O9HyccnQRflAw",
       "challenge": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlo",
       "video": {
         "codecs": [
@@ -66,7 +66,7 @@
       "sessionId": "session_0123456789AB",
       "attempt": 1,
       "route": "cloudflare",
-      "grant": "eyJhbGciOiJFZERTQSIsInR5cCI6Im9wZW5kZXNrLWdyYW50K2p3dCJ9.eyJ2IjoxLCJzdWIiOiJ1c2VyLTEiLCJhdWQiOiJtYWNoaW5lXzAxMjM0NTY3ODlBQiIsInZrIjoiN1Vrb3hpalJ3c2JxNlFNNGtGbVZZU2xaSnpwY1lfazJOc0ZHRkt5SE45RSIsInBlcm0iOlsidmlldyIsImNvbnRyb2wiXSwiaXNzIjoiZ1RsM0RxaDlGMTlXbzFSbXcweC16TXVOaXBHMDdqZWlYZllQVzRfSnM1USIsImlhdCI6MTc5ODAyNzIwMCwiZXhwIjoxNzk4MDI3MzIwLCJqdGkiOiJ0b2tlbl8wMTIzNDU2Nzg5QUJDRCJ9.6sYlDp1hGGY4b-fYYPj2u2eoGAWLnJtjFqH6ywf9L6AvjpIDs1xBW-AGVDa7LV_TuymU1xOaAQ7dgjScuL2yDg",
+      "grant": "eyJhbGciOiJFZERTQSIsInR5cCI6ImRpZGlkZXNrLWdyYW50K2p3dCJ9.eyJ2IjoxLCJzdWIiOiJ1c2VyLTEiLCJhdWQiOiJtYWNoaW5lXzAxMjM0NTY3ODlBQiIsInZrIjoiN1Vrb3hpalJ3c2JxNlFNNGtGbVZZU2xaSnpwY1lfazJOc0ZHRkt5SE45RSIsInBlcm0iOlsidmlldyIsImNvbnRyb2wiXSwiaXNzIjoiZ1RsM0RxaDlGMTlXbzFSbXcweC16TXVOaXBHMDdqZWlYZllQVzRfSnM1USIsImlhdCI6MTc5ODAyNzIwMCwiZXhwIjoxNzk4MDI3MzIwLCJqdGkiOiJ0b2tlbl8wMTIzNDU2Nzg5QUJDRCJ9.CPkZKwdRurhu_c146WTllBMSVF2QUFhsGSY4UCosM29VyraBWXGp4jsdlHya1AlL7h3bTXSF2O9HyccnQRflAw",
       "challenge": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlo",
       "video": {
         "codecs": [
@@ -106,7 +106,7 @@
       "sessionId": "session_0123456789AB",
       "attempt": 1,
       "sdp": "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\na=fingerprint:sha-256 AA:BB:CC\r\n",
-      "signature": "ZDBQF6qokznsrx2Uo6-ZSkmjJgwrJfle300pXzMpwUNk-nxCYc-ZQxiR9S-OyitthHFvqrL_R_tP1Tp4aeQFCA"
+      "signature": "NpGlSagtft5lQmO1PCGdIKkhIKblenYTZXUwaJCknrMnjxyXRs5fpnFuqtLOv1M8ME7yC8kyIRnbhXQVDD4oCA"
     },
     {
       "type": "session.candidate",
@@ -176,7 +176,7 @@
       "attempt": 1,
       "sdp": "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\na=fingerprint:sha-256 AA:BB:CC\r\n",
       "challenge": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlo",
-      "signature": "DnbXCshnbT25wsiTlTQDivNFfZcqRoQyUe6jmC_Jzap2ApFO8fpec_w5PuKnjJwMhYFanG88EeWTgDYXB2O1DA"
+      "signature": "Z0t4Q94r-MDszNk3dBJgaQtcdABXJlV2jw_L2RiR-wPd2Drp0PBXD0ZNHYLzQCHmprlIShrXWGkkgjpYZhWtAQ"
     },
     {
       "type": "session.candidate",
@@ -232,7 +232,7 @@
         "sessionId": "session_0123456789AB",
         "attempt": 0,
         "route": "cloudflare",
-        "grant": "eyJhbGciOiJFZERTQSIsInR5cCI6Im9wZW5kZXNrLWdyYW50K2p3dCJ9.eyJ2IjoxLCJzdWIiOiJ1c2VyLTEiLCJhdWQiOiJtYWNoaW5lXzAxMjM0NTY3ODlBQiIsInZrIjoiN1Vrb3hpalJ3c2JxNlFNNGtGbVZZU2xaSnpwY1lfazJOc0ZHRkt5SE45RSIsInBlcm0iOlsidmlldyIsImNvbnRyb2wiXSwiaXNzIjoiZ1RsM0RxaDlGMTlXbzFSbXcweC16TXVOaXBHMDdqZWlYZllQVzRfSnM1USIsImlhdCI6MTc5ODAyNzIwMCwiZXhwIjoxNzk4MDI3MzIwLCJqdGkiOiJ0b2tlbl8wMTIzNDU2Nzg5QUJDRCJ9.6sYlDp1hGGY4b-fYYPj2u2eoGAWLnJtjFqH6ywf9L6AvjpIDs1xBW-AGVDa7LV_TuymU1xOaAQ7dgjScuL2yDg",
+        "grant": "eyJhbGciOiJFZERTQSIsInR5cCI6ImRpZGlkZXNrLWdyYW50K2p3dCJ9.eyJ2IjoxLCJzdWIiOiJ1c2VyLTEiLCJhdWQiOiJtYWNoaW5lXzAxMjM0NTY3ODlBQiIsInZrIjoiN1Vrb3hpalJ3c2JxNlFNNGtGbVZZU2xaSnpwY1lfazJOc0ZHRkt5SE45RSIsInBlcm0iOlsidmlldyIsImNvbnRyb2wiXSwiaXNzIjoiZ1RsM0RxaDlGMTlXbzFSbXcweC16TXVOaXBHMDdqZWlYZllQVzRfSnM1USIsImlhdCI6MTc5ODAyNzIwMCwiZXhwIjoxNzk4MDI3MzIwLCJqdGkiOiJ0b2tlbl8wMTIzNDU2Nzg5QUJDRCJ9.CPkZKwdRurhu_c146WTllBMSVF2QUFhsGSY4UCosM29VyraBWXGp4jsdlHya1AlL7h3bTXSF2O9HyccnQRflAw",
         "challenge": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlo",
         "video": {
           "codecs": [
@@ -254,7 +254,7 @@
         "sessionId": "session_0123456789AB",
         "attempt": 1.5,
         "route": "cloudflare",
-        "grant": "eyJhbGciOiJFZERTQSIsInR5cCI6Im9wZW5kZXNrLWdyYW50K2p3dCJ9.eyJ2IjoxLCJzdWIiOiJ1c2VyLTEiLCJhdWQiOiJtYWNoaW5lXzAxMjM0NTY3ODlBQiIsInZrIjoiN1Vrb3hpalJ3c2JxNlFNNGtGbVZZU2xaSnpwY1lfazJOc0ZHRkt5SE45RSIsInBlcm0iOlsidmlldyIsImNvbnRyb2wiXSwiaXNzIjoiZ1RsM0RxaDlGMTlXbzFSbXcweC16TXVOaXBHMDdqZWlYZllQVzRfSnM1USIsImlhdCI6MTc5ODAyNzIwMCwiZXhwIjoxNzk4MDI3MzIwLCJqdGkiOiJ0b2tlbl8wMTIzNDU2Nzg5QUJDRCJ9.6sYlDp1hGGY4b-fYYPj2u2eoGAWLnJtjFqH6ywf9L6AvjpIDs1xBW-AGVDa7LV_TuymU1xOaAQ7dgjScuL2yDg",
+        "grant": "eyJhbGciOiJFZERTQSIsInR5cCI6ImRpZGlkZXNrLWdyYW50K2p3dCJ9.eyJ2IjoxLCJzdWIiOiJ1c2VyLTEiLCJhdWQiOiJtYWNoaW5lXzAxMjM0NTY3ODlBQiIsInZrIjoiN1Vrb3hpalJ3c2JxNlFNNGtGbVZZU2xaSnpwY1lfazJOc0ZHRkt5SE45RSIsInBlcm0iOlsidmlldyIsImNvbnRyb2wiXSwiaXNzIjoiZ1RsM0RxaDlGMTlXbzFSbXcweC16TXVOaXBHMDdqZWlYZllQVzRfSnM1USIsImlhdCI6MTc5ODAyNzIwMCwiZXhwIjoxNzk4MDI3MzIwLCJqdGkiOiJ0b2tlbl8wMTIzNDU2Nzg5QUJDRCJ9.CPkZKwdRurhu_c146WTllBMSVF2QUFhsGSY4UCosM29VyraBWXGp4jsdlHya1AlL7h3bTXSF2O9HyccnQRflAw",
         "challenge": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlo",
         "video": {
           "codecs": [
@@ -276,7 +276,7 @@
         "sessionId": "session_0123456789AB",
         "attempt": 1,
         "route": "carrier-pigeon",
-        "grant": "eyJhbGciOiJFZERTQSIsInR5cCI6Im9wZW5kZXNrLWdyYW50K2p3dCJ9.eyJ2IjoxLCJzdWIiOiJ1c2VyLTEiLCJhdWQiOiJtYWNoaW5lXzAxMjM0NTY3ODlBQiIsInZrIjoiN1Vrb3hpalJ3c2JxNlFNNGtGbVZZU2xaSnpwY1lfazJOc0ZHRkt5SE45RSIsInBlcm0iOlsidmlldyIsImNvbnRyb2wiXSwiaXNzIjoiZ1RsM0RxaDlGMTlXbzFSbXcweC16TXVOaXBHMDdqZWlYZllQVzRfSnM1USIsImlhdCI6MTc5ODAyNzIwMCwiZXhwIjoxNzk4MDI3MzIwLCJqdGkiOiJ0b2tlbl8wMTIzNDU2Nzg5QUJDRCJ9.6sYlDp1hGGY4b-fYYPj2u2eoGAWLnJtjFqH6ywf9L6AvjpIDs1xBW-AGVDa7LV_TuymU1xOaAQ7dgjScuL2yDg",
+        "grant": "eyJhbGciOiJFZERTQSIsInR5cCI6ImRpZGlkZXNrLWdyYW50K2p3dCJ9.eyJ2IjoxLCJzdWIiOiJ1c2VyLTEiLCJhdWQiOiJtYWNoaW5lXzAxMjM0NTY3ODlBQiIsInZrIjoiN1Vrb3hpalJ3c2JxNlFNNGtGbVZZU2xaSnpwY1lfazJOc0ZHRkt5SE45RSIsInBlcm0iOlsidmlldyIsImNvbnRyb2wiXSwiaXNzIjoiZ1RsM0RxaDlGMTlXbzFSbXcweC16TXVOaXBHMDdqZWlYZllQVzRfSnM1USIsImlhdCI6MTc5ODAyNzIwMCwiZXhwIjoxNzk4MDI3MzIwLCJqdGkiOiJ0b2tlbl8wMTIzNDU2Nzg5QUJDRCJ9.CPkZKwdRurhu_c146WTllBMSVF2QUFhsGSY4UCosM29VyraBWXGp4jsdlHya1AlL7h3bTXSF2O9HyccnQRflAw",
         "challenge": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlo",
         "video": {
           "codecs": [
@@ -298,7 +298,7 @@
         "sessionId": "session_0123456789AB",
         "attempt": 1,
         "route": "cloudflare",
-        "grant": "eyJhbGciOiJFZERTQSIsInR5cCI6Im9wZW5kZXNrLWdyYW50K2p3dCJ9.eyJ2IjoxLCJzdWIiOiJ1c2VyLTEiLCJhdWQiOiJtYWNoaW5lXzAxMjM0NTY3ODlBQiIsInZrIjoiN1Vrb3hpalJ3c2JxNlFNNGtGbVZZU2xaSnpwY1lfazJOc0ZHRkt5SE45RSIsInBlcm0iOlsidmlldyIsImNvbnRyb2wiXSwiaXNzIjoiZ1RsM0RxaDlGMTlXbzFSbXcweC16TXVOaXBHMDdqZWlYZllQVzRfSnM1USIsImlhdCI6MTc5ODAyNzIwMCwiZXhwIjoxNzk4MDI3MzIwLCJqdGkiOiJ0b2tlbl8wMTIzNDU2Nzg5QUJDRCJ9.6sYlDp1hGGY4b-fYYPj2u2eoGAWLnJtjFqH6ywf9L6AvjpIDs1xBW-AGVDa7LV_TuymU1xOaAQ7dgjScuL2yDg",
+        "grant": "eyJhbGciOiJFZERTQSIsInR5cCI6ImRpZGlkZXNrLWdyYW50K2p3dCJ9.eyJ2IjoxLCJzdWIiOiJ1c2VyLTEiLCJhdWQiOiJtYWNoaW5lXzAxMjM0NTY3ODlBQiIsInZrIjoiN1Vrb3hpalJ3c2JxNlFNNGtGbVZZU2xaSnpwY1lfazJOc0ZHRkt5SE45RSIsInBlcm0iOlsidmlldyIsImNvbnRyb2wiXSwiaXNzIjoiZ1RsM0RxaDlGMTlXbzFSbXcweC16TXVOaXBHMDdqZWlYZllQVzRfSnM1USIsImlhdCI6MTc5ODAyNzIwMCwiZXhwIjoxNzk4MDI3MzIwLCJqdGkiOiJ0b2tlbl8wMTIzNDU2Nzg5QUJDRCJ9.CPkZKwdRurhu_c146WTllBMSVF2QUFhsGSY4UCosM29VyraBWXGp4jsdlHya1AlL7h3bTXSF2O9HyccnQRflAw",
         "challenge": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlo",
         "video": {
           "codecs": [
@@ -320,7 +320,7 @@
         "sessionId": "session_0123456789AB",
         "attempt": 1,
         "route": "cloudflare",
-        "grant": "eyJhbGciOiJFZERTQSIsInR5cCI6Im9wZW5kZXNrLWdyYW50K2p3dCJ9.eyJ2IjoxLCJzdWIiOiJ1c2VyLTEiLCJhdWQiOiJtYWNoaW5lXzAxMjM0NTY3ODlBQiIsInZrIjoiN1Vrb3hpalJ3c2JxNlFNNGtGbVZZU2xaSnpwY1lfazJOc0ZHRkt5SE45RSIsInBlcm0iOlsidmlldyIsImNvbnRyb2wiXSwiaXNzIjoiZ1RsM0RxaDlGMTlXbzFSbXcweC16TXVOaXBHMDdqZWlYZllQVzRfSnM1USIsImlhdCI6MTc5ODAyNzIwMCwiZXhwIjoxNzk4MDI3MzIwLCJqdGkiOiJ0b2tlbl8wMTIzNDU2Nzg5QUJDRCJ9.6sYlDp1hGGY4b-fYYPj2u2eoGAWLnJtjFqH6ywf9L6AvjpIDs1xBW-AGVDa7LV_TuymU1xOaAQ7dgjScuL2yDg",
+        "grant": "eyJhbGciOiJFZERTQSIsInR5cCI6ImRpZGlkZXNrLWdyYW50K2p3dCJ9.eyJ2IjoxLCJzdWIiOiJ1c2VyLTEiLCJhdWQiOiJtYWNoaW5lXzAxMjM0NTY3ODlBQiIsInZrIjoiN1Vrb3hpalJ3c2JxNlFNNGtGbVZZU2xaSnpwY1lfazJOc0ZHRkt5SE45RSIsInBlcm0iOlsidmlldyIsImNvbnRyb2wiXSwiaXNzIjoiZ1RsM0RxaDlGMTlXbzFSbXcweC16TXVOaXBHMDdqZWlYZllQVzRfSnM1USIsImlhdCI6MTc5ODAyNzIwMCwiZXhwIjoxNzk4MDI3MzIwLCJqdGkiOiJ0b2tlbl8wMTIzNDU2Nzg5QUJDRCJ9.CPkZKwdRurhu_c146WTllBMSVF2QUFhsGSY4UCosM29VyraBWXGp4jsdlHya1AlL7h3bTXSF2O9HyccnQRflAw",
         "challenge": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlo",
         "video": {
           "codecs": [
@@ -365,7 +365,7 @@
         "sessionId": "session_0123456789AB",
         "attempt": 1,
         "route": "cloudflare",
-        "grant": "eyJhbGciOiJFZERTQSIsInR5cCI6Im9wZW5kZXNrLWdyYW50K2p3dCJ9.eyJ2IjoxLCJzdWIiOiJ1c2VyLTEiLCJhdWQiOiJtYWNoaW5lXzAxMjM0NTY3ODlBQiIsInZrIjoiN1Vrb3hpalJ3c2JxNlFNNGtGbVZZU2xaSnpwY1lfazJOc0ZHRkt5SE45RSIsInBlcm0iOlsidmlldyIsImNvbnRyb2wiXSwiaXNzIjoiZ1RsM0RxaDlGMTlXbzFSbXcweC16TXVOaXBHMDdqZWlYZllQVzRfSnM1USIsImlhdCI6MTc5ODAyNzIwMCwiZXhwIjoxNzk4MDI3MzIwLCJqdGkiOiJ0b2tlbl8wMTIzNDU2Nzg5QUJDRCJ9.6sYlDp1hGGY4b-fYYPj2u2eoGAWLnJtjFqH6ywf9L6AvjpIDs1xBW-AGVDa7LV_TuymU1xOaAQ7dgjScuL2yDg",
+        "grant": "eyJhbGciOiJFZERTQSIsInR5cCI6ImRpZGlkZXNrLWdyYW50K2p3dCJ9.eyJ2IjoxLCJzdWIiOiJ1c2VyLTEiLCJhdWQiOiJtYWNoaW5lXzAxMjM0NTY3ODlBQiIsInZrIjoiN1Vrb3hpalJ3c2JxNlFNNGtGbVZZU2xaSnpwY1lfazJOc0ZHRkt5SE45RSIsInBlcm0iOlsidmlldyIsImNvbnRyb2wiXSwiaXNzIjoiZ1RsM0RxaDlGMTlXbzFSbXcweC16TXVOaXBHMDdqZWlYZllQVzRfSnM1USIsImlhdCI6MTc5ODAyNzIwMCwiZXhwIjoxNzk4MDI3MzIwLCJqdGkiOiJ0b2tlbl8wMTIzNDU2Nzg5QUJDRCJ9.CPkZKwdRurhu_c146WTllBMSVF2QUFhsGSY4UCosM29VyraBWXGp4jsdlHya1AlL7h3bTXSF2O9HyccnQRflAw",
         "challenge": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlo",
         "video": {
           "codecs": [
@@ -414,7 +414,7 @@
         "sessionId": "session_0123456789AB",
         "attempt": 1,
         "route": "cloudflare",
-        "grant": "eyJhbGciOiJFZERTQSIsInR5cCI6Im9wZW5kZXNrLWdyYW50K2p3dCJ9.eyJ2IjoxLCJzdWIiOiJ1c2VyLTEiLCJhdWQiOiJtYWNoaW5lXzAxMjM0NTY3ODlBQiIsInZrIjoiN1Vrb3hpalJ3c2JxNlFNNGtGbVZZU2xaSnpwY1lfazJOc0ZHRkt5SE45RSIsInBlcm0iOlsidmlldyIsImNvbnRyb2wiXSwiaXNzIjoiZ1RsM0RxaDlGMTlXbzFSbXcweC16TXVOaXBHMDdqZWlYZllQVzRfSnM1USIsImlhdCI6MTc5ODAyNzIwMCwiZXhwIjoxNzk4MDI3MzIwLCJqdGkiOiJ0b2tlbl8wMTIzNDU2Nzg5QUJDRCJ9.6sYlDp1hGGY4b-fYYPj2u2eoGAWLnJtjFqH6ywf9L6AvjpIDs1xBW-AGVDa7LV_TuymU1xOaAQ7dgjScuL2yDg",
+        "grant": "eyJhbGciOiJFZERTQSIsInR5cCI6ImRpZGlkZXNrLWdyYW50K2p3dCJ9.eyJ2IjoxLCJzdWIiOiJ1c2VyLTEiLCJhdWQiOiJtYWNoaW5lXzAxMjM0NTY3ODlBQiIsInZrIjoiN1Vrb3hpalJ3c2JxNlFNNGtGbVZZU2xaSnpwY1lfazJOc0ZHRkt5SE45RSIsInBlcm0iOlsidmlldyIsImNvbnRyb2wiXSwiaXNzIjoiZ1RsM0RxaDlGMTlXbzFSbXcweC16TXVOaXBHMDdqZWlYZllQVzRfSnM1USIsImlhdCI6MTc5ODAyNzIwMCwiZXhwIjoxNzk4MDI3MzIwLCJqdGkiOiJ0b2tlbl8wMTIzNDU2Nzg5QUJDRCJ9.CPkZKwdRurhu_c146WTllBMSVF2QUFhsGSY4UCosM29VyraBWXGp4jsdlHya1AlL7h3bTXSF2O9HyccnQRflAw",
         "challenge": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlo",
         "video": {
           "codecs": [
@@ -511,7 +511,7 @@
         "sessionId": "session_0123456789AB",
         "attempt": 1,
         "route": "cloudflare",
-        "grant": "eyJhbGciOiJFZERTQSIsInR5cCI6Im9wZW5kZXNrLWdyYW50K2p3dCJ9.eyJ2IjoxLCJzdWIiOiJ1c2VyLTEiLCJhdWQiOiJtYWNoaW5lXzAxMjM0NTY3ODlBQiIsInZrIjoiN1Vrb3hpalJ3c2JxNlFNNGtGbVZZU2xaSnpwY1lfazJOc0ZHRkt5SE45RSIsInBlcm0iOlsidmlldyIsImNvbnRyb2wiXSwiaXNzIjoiZ1RsM0RxaDlGMTlXbzFSbXcweC16TXVOaXBHMDdqZWlYZllQVzRfSnM1USIsImlhdCI6MTc5ODAyNzIwMCwiZXhwIjoxNzk4MDI3MzIwLCJqdGkiOiJ0b2tlbl8wMTIzNDU2Nzg5QUJDRCJ9.6sYlDp1hGGY4b-fYYPj2u2eoGAWLnJtjFqH6ywf9L6AvjpIDs1xBW-AGVDa7LV_TuymU1xOaAQ7dgjScuL2yDg",
+        "grant": "eyJhbGciOiJFZERTQSIsInR5cCI6ImRpZGlkZXNrLWdyYW50K2p3dCJ9.eyJ2IjoxLCJzdWIiOiJ1c2VyLTEiLCJhdWQiOiJtYWNoaW5lXzAxMjM0NTY3ODlBQiIsInZrIjoiN1Vrb3hpalJ3c2JxNlFNNGtGbVZZU2xaSnpwY1lfazJOc0ZHRkt5SE45RSIsInBlcm0iOlsidmlldyIsImNvbnRyb2wiXSwiaXNzIjoiZ1RsM0RxaDlGMTlXbzFSbXcweC16TXVOaXBHMDdqZWlYZllQVzRfSnM1USIsImlhdCI6MTc5ODAyNzIwMCwiZXhwIjoxNzk4MDI3MzIwLCJqdGkiOiJ0b2tlbl8wMTIzNDU2Nzg5QUJDRCJ9.CPkZKwdRurhu_c146WTllBMSVF2QUFhsGSY4UCosM29VyraBWXGp4jsdlHya1AlL7h3bTXSF2O9HyccnQRflAw",
         "challenge": "abc",
         "video": {
           "codecs": [

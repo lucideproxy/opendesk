@@ -28,15 +28,15 @@ func statusIcon(state tray.State, granted access) icon {
 		return icon{
 			asset:       "trayConnectedTemplate",
 			symbol:      "eye.circle.fill",
-			description: "OpenDesk, someone is connected",
+			description: "Dididesk, someone is connected",
 		}
 	case state.Problem != "" || !granted.screenRecording || !granted.accessibility:
-		return icon{symbol: "exclamationmark.triangle", description: "OpenDesk needs attention"}
+		return icon{symbol: "exclamationmark.triangle", description: "Dididesk needs attention"}
 	default:
 		return icon{
 			asset:       "trayTemplate",
 			symbol:      "display",
-			description: "OpenDesk, " + statusText(state.Status),
+			description: "Dididesk, " + statusText(state.Status),
 			dimmed:      state.Status != tray.StatusReady,
 		}
 	}

@@ -52,7 +52,7 @@ export async function buildTokenFixtures() {
   const audience = ids.MACHINE_ID;
   const grantCase = { kind: "grant", issuerKey, audience };
   const [header = "", payload = ""] = grant.split(".");
-  const unsigned = btoa('{"alg":"none","typ":"opendesk-grant+jwt"}').replace(/=+$/, "");
+  const unsigned = btoa('{"alg":"none","typ":"dididesk-grant+jwt"}').replace(/=+$/, "");
   return {
     now: ids.NOW_SECONDS,
     identities: Object.fromEntries(
@@ -117,19 +117,19 @@ export async function buildTokenFixtures() {
       {
         name: "lifetime too long",
         ...grantCase,
-        token: await rawGrant(ids.device.key, "opendesk-grant+jwt", 86_400, ["view"]),
+        token: await rawGrant(ids.device.key, "dididesk-grant+jwt", 86_400, ["view"]),
         valid: false,
       },
       {
         name: "wrong type",
         ...grantCase,
-        token: await rawGrant(ids.device.key, "opendesk-host+jwt", 120, ["view"]),
+        token: await rawGrant(ids.device.key, "dididesk-host+jwt", 120, ["view"]),
         valid: false,
       },
       {
         name: "control without view",
         ...grantCase,
-        token: await rawGrant(ids.device.key, "opendesk-grant+jwt", 120, ["control"]),
+        token: await rawGrant(ids.device.key, "dididesk-grant+jwt", 120, ["control"]),
         valid: false,
       },
       {

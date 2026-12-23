@@ -1,4 +1,4 @@
-import { IceServers } from "@opendesk/protocol";
+import { IceServers } from "@dididesk/protocol";
 import * as v from "valibot";
 import type { CloudflareTurn } from "../configuration.ts";
 import type { IceProvider } from "./provider.ts";

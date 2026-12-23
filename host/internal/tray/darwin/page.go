@@ -198,7 +198,7 @@ func setupCard(state tray.State, form serverForm) card {
 func serverCard(state tray.State, form serverForm) card {
 	content := card{
 		{Kind: blockHeading, Text: "Connect to your server"},
-		{Kind: blockText, Text: "Enter the web address where you sign in to OpenDesk."},
+		{Kind: blockText, Text: "Enter the web address where you sign in to Dididesk."},
 		{Kind: blockField, Text: state.Server, Detail: "https://desk.example.com"},
 	}
 	switch {
@@ -258,7 +258,7 @@ func permissionCard(granted access) card {
 	if !granted.screenRecording {
 		content = append(content, block{
 			Kind: blockRow, Text: "Screen Recording is off",
-			Detail:  "Needed to show this screen. Reopen OpenDesk after turning it on.",
+			Detail:  "Needed to show this screen. Reopen Dididesk after turning it on.",
 			Buttons: []button{{Title: "Turn On…", Command: commandAllowScreenRecording, Style: stylePlain}},
 		})
 	}

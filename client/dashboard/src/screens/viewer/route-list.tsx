@@ -1,4 +1,4 @@
-import type { Route, SessionState } from "@opendesk/react";
+import type { Route, SessionState } from "@dididesk/react";
 import { Status, type StatusTone } from "../../components/status.tsx";
 import { ROUTE_FAILURES, ROUTE_NAMES } from "../../lib/routes.ts";
 

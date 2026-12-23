@@ -24,12 +24,12 @@ const (
 
 var commands = []command{commandRun, commandPair, commandStatus, commandReset}
 
-const appHelp = `OpenDesk is used from its window and menu bar icon and takes no commands or options,
+const appHelp = `Dididesk is used from its window and menu bar icon and takes no commands or options,
 because another program could use them to borrow its permissions.
-To use the command line, build it yourself: go build ./cmd/opendesk-host
+To use the command line, build it yourself: go build ./cmd/dididesk-host
 `
 
-const help = `usage: opendesk-host [run|pair|status|reset] [flags]
+const help = `usage: dididesk-host [run|pair|status|reset] [flags]
 
   run      share this computer, and pair it first if needed (the default)
   pair     pair with a server, replacing the current pairing, then exit
@@ -38,15 +38,15 @@ const help = `usage: opendesk-host [run|pair|status|reset] [flags]
 
 With --headless, and for pair, status and reset, stdout has one NAME=value per line:
 
-  OPENDESK_STATUS         unpaired, offline, ready or connected
-  OPENDESK_PAIRING_CODE   type this into the dashboard, a new line means a new code
-  OPENDESK_RECOVERY_CODE  shown once, write it down
-  OPENDESK_NOTICE         someone got access
-  OPENDESK_PROBLEM        what went wrong
-  OPENDESK_RUNNING        status: yes or no
-  OPENDESK_PAIRED         status, pair and reset: yes or no
-  OPENDESK_MACHINE_ID, OPENDESK_NAME, OPENDESK_SERVER
-  OPENDESK_ACCESS         one line per key: its fingerprint, then its name
+  DIDIDESK_STATUS         unpaired, offline, ready or connected
+  DIDIDESK_PAIRING_CODE   type this into the dashboard, a new line means a new code
+  DIDIDESK_RECOVERY_CODE  shown once, write it down
+  DIDIDESK_NOTICE         someone got access
+  DIDIDESK_PROBLEM        what went wrong
+  DIDIDESK_RUNNING        status: yes or no
+  DIDIDESK_PAIRED         status, pair and reset: yes or no
+  DIDIDESK_MACHINE_ID, DIDIDESK_NAME, DIDIDESK_SERVER
+  DIDIDESK_ACCESS         one line per key: its fingerprint, then its name
 
 Logs go to stderr, and without --headless also to a log file.
 
@@ -62,7 +62,7 @@ flags:
 
 var (
 	errVersion       = errors.New("version requested")
-	errAppTakesNoArg = errors.New("the OpenDesk app takes no commands or options, use its menu, or build opendesk-host from source")
+	errAppTakesNoArg = errors.New("the Dididesk app takes no commands or options, use its menu, or build dididesk-host from source")
 )
 
 type request struct {
@@ -98,7 +98,7 @@ func parse(arguments []string, output io.Writer) (request, error) {
 	if !slices.Contains(commands, parsed.command) {
 		return request{}, fmt.Errorf("unknown command %q, try --help", parsed.command)
 	}
-	flags := flag.NewFlagSet("opendesk-host", flag.ContinueOnError)
+	flags := flag.NewFlagSet("dididesk-host", flag.ContinueOnError)
 	flags.SetOutput(output)
 	flags.Usage = func() {
 		_, _ = io.WriteString(output, help)

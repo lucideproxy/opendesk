@@ -9,7 +9,7 @@ type Renderer = typeof Render;
 export function devPages(): Plugin {
   let server: ViteDevServer | undefined;
   return {
-    name: "opendesk-dev-pages",
+    name: "dididesk-dev-pages",
     apply: "serve",
     configureServer(created) {
       server = created;

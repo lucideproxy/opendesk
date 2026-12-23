@@ -1,4 +1,4 @@
-import type { Machine } from "@opendesk/protocol";
+import type { Machine } from "@dididesk/protocol";
 import { formatAgo } from "./format.ts";
 
 export function presence(machine: Machine): string {

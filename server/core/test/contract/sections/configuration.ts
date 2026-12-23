@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { ServerConfig } from "@opendesk/protocol";
+import { ServerConfig } from "@dididesk/protocol";
 import { ApiClient, expectBody, expectError } from "../support/client.ts";
 import type { Section } from "../support/server.ts";
 

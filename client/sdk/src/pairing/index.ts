@@ -1,4 +1,4 @@
-export { type ErrorCode, OpenDeskError } from "../errors.ts";
+export { type ErrorCode, DidideskError } from "../errors.ts";
 export {
   claimPairing,
   type ClaimPairingOptions,

@@ -91,7 +91,7 @@ func (c *console) print(state tray.State) error {
 }
 
 func printLine(output io.Writer, name, value string) error {
-	if _, err := fmt.Fprintf(output, "OPENDESK_%s=%s\n", name, strings.Join(strings.Fields(value), " ")); err != nil {
+	if _, err := fmt.Fprintf(output, "DIDIDESK_%s=%s\n", name, strings.Join(strings.Fields(value), " ")); err != nil {
 		return fmt.Errorf("print %s: %w", strings.ToLower(name), err)
 	}
 	return nil

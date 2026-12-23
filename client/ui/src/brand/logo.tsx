@@ -39,7 +39,7 @@ export function Wordmark({ size = "md", className, ...rest }: WordmarkProps) {
   return (
     <span {...rest} className={classNames("ui-wordmark", `ui-wordmark-${size}`, className)}>
       <Logo size={MARK_SIZE[size]} />
-      <span>OpenDesk</span>
+      <span>Dididesk</span>
     </span>
   );
 }

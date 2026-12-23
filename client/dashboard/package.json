@@ -1,5 +1,5 @@
 {
-  "name": "@opendesk/dashboard",
+  "name": "@dididesk/dashboard",
   "version": "0.1.0",
   "private": true,
   "license": "Apache-2.0",
@@ -12,11 +12,11 @@
   },
   "dependencies": {
     "@base-ui/react": "1.10.0",
-    "@opendesk/client": "workspace:*",
-    "@opendesk/grants": "workspace:*",
-    "@opendesk/protocol": "workspace:*",
-    "@opendesk/react": "workspace:*",
-    "@opendesk/ui": "workspace:*",
+    "@dididesk/client": "workspace:*",
+    "@dididesk/grants": "workspace:*",
+    "@dididesk/protocol": "workspace:*",
+    "@dididesk/react": "workspace:*",
+    "@dididesk/ui": "workspace:*",
     "better-auth": "1.7.31",
     "class-variance-authority": "0.7.1",
     "cmdk": "1.1.1",

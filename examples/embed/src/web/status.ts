@@ -1,11 +1,11 @@
-import type { CloseReason, SessionState } from "@opendesk/react";
+import type { CloseReason, SessionState } from "@dididesk/react";
 
 const CLOSED: Record<CloseReason, string> = {
   "viewer-left": "Disconnected",
   "grant-failed": "This site did not allow the connection",
   "host-offline": "The computer is offline",
-  "server-unreachable": "The OpenDesk server cannot be reached or refused the request",
-  "server-error": "The OpenDesk server had a problem",
+  "server-unreachable": "The Dididesk server cannot be reached or refused the request",
+  "server-error": "The Dididesk server had a problem",
   "rate-limited": "Too many attempts, wait a minute",
   "routes-failed": "No network route to the computer worked",
   "connection-lost": "The connection dropped",

@@ -1,4 +1,4 @@
-import type { Project } from "@opendesk/protocol";
+import type { Project } from "@dididesk/protocol";
 import { and, asc, eq, inArray, notExists, sql } from "drizzle-orm";
 import type { Database } from "../database/database.ts";
 import { machines, pairings, projects } from "../database/schema.ts";

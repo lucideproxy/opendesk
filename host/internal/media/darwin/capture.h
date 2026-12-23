@@ -1,5 +1,5 @@
-#ifndef OPENDESK_CAPTURE_H
-#define OPENDESK_CAPTURE_H
+#ifndef DIDIDESK_CAPTURE_H
+#define DIDIDESK_CAPTURE_H
 
 #include "geometry.h"
 

@@ -22,7 +22,7 @@ var (
 	ErrKeystore = errors.New("the saved host key can't be read, unlock the key store or allow access")
 	ErrDamaged  = errors.New("the saved pairing is damaged, pair this computer again")
 
-	ErrOtherBuild = errors.New("another build of OpenDesk saved this pairing, and this one can't open it")
+	ErrOtherBuild = errors.New("another build of Dididesk saved this pairing, and this one can't open it")
 
 	ErrSuperseded = errors.New("this computer was paired again in the meantime")
 )

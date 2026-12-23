@@ -1,4 +1,4 @@
-import type { ToViewer } from "@opendesk/protocol";
+import type { ToViewer } from "@dididesk/protocol";
 
 export type Address = { sessionId: string; attempt: number };
 

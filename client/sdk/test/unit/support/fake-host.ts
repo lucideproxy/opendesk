@@ -5,8 +5,8 @@ import {
   signGrant,
   type SigningKey,
   type Permission,
-} from "@opendesk/grants";
-import type { FromViewer, Route, ToViewer } from "@opendesk/protocol";
+} from "@dididesk/grants";
+import type { FromViewer, Route, ToViewer } from "@dididesk/protocol";
 import { FakePeerConnection } from "./fake-peer.ts";
 import { FakeSocket } from "./fake-socket.ts";
 

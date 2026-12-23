@@ -1,4 +1,4 @@
-import { MAX_TEXT_LENGTH } from "@opendesk/protocol";
+import { MAX_TEXT_LENGTH } from "@dididesk/protocol";
 
 const SYMBOLS: Record<string, string> = {
   Backquote: "`~",

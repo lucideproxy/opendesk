@@ -4,9 +4,9 @@ import {
   type ServerReady,
   signalingProtocols,
   ToViewer,
-} from "@opendesk/protocol";
+} from "@dididesk/protocol";
 import type { InferOutput } from "valibot";
-import { accessRemoved, OpenDeskError } from "../errors.ts";
+import { accessRemoved, DidideskError } from "../errors.ts";
 import { signalingEndpoint } from "../server-url.ts";
 import { Heartbeat } from "./heartbeat.ts";
 
@@ -24,14 +24,14 @@ export type SignalingOptions = {
 
 export type SignalingHandlers = {
   message: (message: ToViewer) => void;
-  closed: (error: OpenDeskError) => void;
+  closed: (error: DidideskError) => void;
 };
 
-function unreachable(message: string): OpenDeskError {
-  return new OpenDeskError("server-unreachable", message);
+function unreachable(message: string): DidideskError {
+  return new DidideskError("server-unreachable", message);
 }
 
-function explainClose({ code }: CloseEvent): OpenDeskError {
+function explainClose({ code }: CloseEvent): DidideskError {
   return code === ACCESS_REMOVED
     ? accessRemoved()
     : unreachable("The server closed the connection");
@@ -106,7 +106,7 @@ export class Signaling {
     for (const handlers of [...this.subscribers]) handlers.message(message);
   }
 
-  private drop(error: OpenDeskError): void {
+  private drop(error: DidideskError): void {
     if (this.lifetime.signal.aborted) return;
     this.lifetime.abort(error);
     clearTimeout(this.readyTimer);

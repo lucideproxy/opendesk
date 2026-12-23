@@ -30,7 +30,7 @@ export function Workspace({ account, onSignedOut }: { account: Account; onSigned
 
   if (viewing) {
     return (
-      <Desktop openDeskUrl={account.openDeskUrl} {...viewing} onClose={() => setViewing(null)} />
+      <Desktop didiDeskUrl={account.didiDeskUrl} {...viewing} onClose={() => setViewing(null)} />
     );
   }
 

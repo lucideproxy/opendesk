@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { Route } from "@opendesk/protocol";
+import type { Route } from "@dididesk/protocol";
 import type { FakeCloudflare } from "./fake-cloudflare.ts";
 import { freePort } from "./network.ts";
 import { startSelfhost } from "./server-selfhost.ts";
@@ -32,7 +32,7 @@ const UNUSED_STUN = "stun:127.0.0.1:9";
 function environment(origin: string, options: ServerOptions): Record<string, string> {
   const { routes, routeTimeoutMs, coturn, cloudflare } = options;
   return {
-    SERVER_NAME: "OpenDesk end to end",
+    SERVER_NAME: "Dididesk end to end",
     PUBLIC_ORIGIN: origin,
     AUTH_SECRET: randomBytes(32).toString("base64url"),
     ROUTES: routes.join(","),
@@ -46,7 +46,7 @@ function environment(origin: string, options: ServerOptions): Record<string, str
 async function placeholderDashboard(directory: string): Promise<string> {
   const dashboard = join(directory, "dashboard");
   await mkdir(dashboard);
-  await writeFile(join(dashboard, "index.html"), "<!doctype html><title>OpenDesk</title>");
+  await writeFile(join(dashboard, "index.html"), "<!doctype html><title>Dididesk</title>");
   return dashboard;
 }
 
@@ -60,6 +60,6 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     dashboard,
     cloudflareApi: options.cloudflare?.url ?? null,
   };
-  const kind = process.env.OPENDESK_E2E_SERVER ?? "worker";
+  const kind = process.env.DIDIDESK_E2E_SERVER ?? "worker";
   return kind === "selfhost" ? startSelfhost(launch) : startWorker(launch);
 }

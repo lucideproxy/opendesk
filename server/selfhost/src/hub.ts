@@ -1,4 +1,4 @@
-import { SIGNALING_PROTOCOL } from "@opendesk/protocol";
+import { SIGNALING_PROTOCOL } from "@dididesk/protocol";
 import {
   type Log,
   type Peer,
@@ -6,7 +6,7 @@ import {
   type RoomServices,
   type SignalingHub,
   SignalingRoom,
-} from "@opendesk/server";
+} from "@dididesk/server";
 import type { Server, ServerWebSocket, WebSocketHandler } from "bun";
 import { createAlarms } from "./alarms.ts";
 import { describeError } from "./errors.ts";

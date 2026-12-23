@@ -3,7 +3,7 @@ import {
   type SigningKey,
   signingKeyFromSeed,
   signGrant,
-} from "@opendesk/client/server";
+} from "@dididesk/client/server";
 import type { BunRequest } from "bun";
 import * as v from "valibot";
 

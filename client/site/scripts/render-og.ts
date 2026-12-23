@@ -10,7 +10,7 @@ import { field } from "../art/scenes/field.ts";
 const CHROME =
   process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const OUTPUT = resolve(import.meta.dirname, "../public/og.png");
-const FONTS = resolve(dirname(fileURLToPath(import.meta.resolve("@opendesk/ui"))), "fonts");
+const FONTS = resolve(dirname(fileURLToPath(import.meta.resolve("@dididesk/ui"))), "fonts");
 const MARK = resolve(import.meta.dirname, "../../../brand/mark.svg");
 
 const scene = field({
@@ -34,11 +34,11 @@ const html = `<!doctype html>
   h1 { position: absolute; top: 158px; left: 56px; margin: 0; font: 400 102px/0.98 Pixel; letter-spacing: -0.03em; }
   p { position: absolute; bottom: 52px; left: 60px; margin: 0; font: 500 32px Sans; letter-spacing: -0.015em; }
 </style>
-<div>${mark}OpenDesk</div>
+<div>${mark}Dididesk</div>
 <h1>Your Mac,<br>in a browser tab</h1>
 <p>Open-source remote desktop</p>`;
 
-const workspace = await mkdtemp(join(tmpdir(), "opendesk-og-"));
+const workspace = await mkdtemp(join(tmpdir(), "dididesk-og-"));
 try {
   const page = join(workspace, "og.html");
   await Bun.write(page, html);

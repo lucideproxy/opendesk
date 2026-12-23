@@ -2,8 +2,8 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
-import { randomChallenge, randomId } from "@opendesk/grants";
-import { signalingProtocols } from "@opendesk/protocol";
+import { randomChallenge, randomId } from "@dididesk/grants";
+import { signalingProtocols } from "@dididesk/protocol";
 import { pairMachine } from "./support/paired-machine.ts";
 import { DASHBOARD_FIXTURE, temporaryFolder } from "./support/selfhost-server.ts";
 import { launch, PUBLIC_ORIGIN, type ServerProcess } from "./support/server-process.ts";
@@ -22,8 +22,8 @@ async function environment(extra: Record<string, string> = {}) {
   return {
     PUBLIC_ORIGIN,
     AUTH_SECRET: "process-test-secret-0123456789abcdef",
-    OPENDESK_DATABASE: join(data, "opendesk.sqlite"),
-    OPENDESK_DASHBOARD_DIR: DASHBOARD_FIXTURE,
+    DIDIDESK_DATABASE: join(data, "dididesk.sqlite"),
+    DIDIDESK_DASHBOARD_DIR: DASHBOARD_FIXTURE,
     ...extra,
   };
 }
@@ -60,9 +60,9 @@ const forgedBeforeProxyEntry = (attempt: number) => `198.51.100.${attempt}, 203.
 
 describe("server process", () => {
   test("says which setting stopped it from starting", async () => {
-    const settings = await environment({ OPENDESK_ROUTES: "coturn" });
+    const settings = await environment({ DIDIDESK_ROUTES: "coturn" });
     await expect(launch(settings)).rejects.toThrow(
-      "opendesk: OPENDESK_ROUTES lists coturn, but COTURN_URLS and COTURN_SECRET is not set",
+      "dididesk: DIDIDESK_ROUTES lists coturn, but COTURN_URLS and COTURN_SECRET is not set",
     );
   });
 
@@ -133,7 +133,7 @@ describe("server process", () => {
     running.child.kill("SIGTERM");
     expect(await running.child.exited).toBe(0);
     expect(await new Response(running.child.stderr).text()).toBe("");
-    const database = new Database(settings.OPENDESK_DATABASE, { readonly: true });
+    const database = new Database(settings.DIDIDESK_DATABASE, { readonly: true });
     expect(database.query("SELECT count(*) AS remaining FROM relay_leases").get()).toEqual({
       remaining: 0,
     });
@@ -145,24 +145,24 @@ describe("server process", () => {
     const running = await start(settings);
     running.child.kill("SIGTERM");
     await running.child.exited;
-    const database = new Database(settings.OPENDESK_DATABASE, { readonly: true });
+    const database = new Database(settings.DIDIDESK_DATABASE, { readonly: true });
     expect(database.query("PRAGMA journal_mode").get()).toEqual({ journal_mode: "wal" });
     database.close();
   });
 
   test("counts a client once however it forges the header without a trusted proxy", async () => {
-    for (const settings of [{}, { OPENDESK_TRUSTED_PROXIES: "172.30.57.2" }]) {
+    for (const settings of [{}, { DIDIDESK_TRUSTED_PROXIES: "172.30.57.2" }]) {
       expect(await statusesFor(settings, ownAddress)).toContain(429);
     }
   });
 
   test("counts a client once however it forges the header through the proxy", async () => {
-    const settings = { OPENDESK_TRUSTED_PROXIES: "127.0.0.1" };
+    const settings = { DIDIDESK_TRUSTED_PROXIES: "127.0.0.1" };
     expect(await statusesFor(settings, forgedBeforeProxyEntry)).toContain(429);
   });
 
   test("tells clients apart by the address the proxy reports", async () => {
-    const settings = { OPENDESK_TRUSTED_PROXIES: "127.0.0.1" };
+    const settings = { DIDIDESK_TRUSTED_PROXIES: "127.0.0.1" };
     expect(await statusesFor(settings, ownAddress)).not.toContain(429);
   });
 });

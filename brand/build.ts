@@ -15,8 +15,8 @@ const { awake, asleep } = deskPictures();
 await Bun.write(inBrand("desk.png"), awake);
 await Bun.write(inBrand("deskAsleep.png"), asleep);
 
-const work = await mkdtemp(join(tmpdir(), "opendesk-icon-"));
-const iconset = join(work, "OpenDesk.iconset");
+const work = await mkdtemp(join(tmpdir(), "dididesk-icon-"));
+const iconset = join(work, "Dididesk.iconset");
 
 function iconAt(points: number, scale: 1 | 2): Bitmap {
   const pixels = points * scale;
@@ -62,7 +62,7 @@ try {
   ]);
   for (const { output } of retinaTrays)
     await $`sips -s dpiWidth ${RETINA_DPI} -s dpiHeight ${RETINA_DPI} ${output}`.quiet();
-  await $`iconutil --convert icns --output ${inBrand("OpenDesk.icns")} ${iconset}`;
+  await $`iconutil --convert icns --output ${inBrand("Dididesk.icns")} ${iconset}`;
 } finally {
   await rm(work, { recursive: true, force: true });
 }

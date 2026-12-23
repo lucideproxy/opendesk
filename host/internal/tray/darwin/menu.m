@@ -17,7 +17,7 @@ static __weak ODMenuView *latestView;
 - (instancetype)initWithHandle:(uintptr_t)handle {
   if ((self = [super init])) {
     _handle = handle;
-    _menu = [[NSMenu alloc] initWithTitle:@"OpenDesk"];
+    _menu = [[NSMenu alloc] initWithTitle:@"Dididesk"];
     _menu.autoenablesItems = NO;
     _menu.delegate = self;
   }
@@ -35,7 +35,7 @@ static __weak ODMenuView *latestView;
 - (void)applyIcon {
   NSStatusBarButton *button = self.statusItem.button;
   button.image = self.image;
-  NSString *fallback = self.image ? @"" : @"OpenDesk";
+  NSString *fallback = self.image ? @"" : @"Dididesk";
   button.title = self.title.length ? self.title : fallback;
   button.imagePosition = button.title.length ? NSImageLeading : NSImageOnly;
   button.appearsDisabled = self.dimmed;

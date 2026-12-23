@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { type BrowserContext, expect, type Page } from "@playwright/test";
-import type { SessionState } from "@opendesk/client";
+import type { SessionState } from "@dididesk/client";
 import { artifacts, suite } from "./build.ts";
 
 const PAGE_PATH = "/e2e-viewer/";
@@ -26,7 +26,7 @@ export async function openViewerPage(page: Page, origin: string): Promise<void> 
 }
 
 export function viewerLog(page: Page) {
-  return page.evaluate(() => window.opendeskViewer.log());
+  return page.evaluate(() => window.didideskViewer.log());
 }
 
 export async function latestState(page: Page): Promise<SessionState | undefined> {
@@ -48,7 +48,7 @@ export async function expectReconnecting(page: Page, timeout = 20_000): Promise<
 }
 
 export async function expectMovingPicture(page: Page, timeout = 10_000): Promise<void> {
-  const frame = () => page.evaluate(() => window.opendeskProbe.last()?.frame ?? -1);
+  const frame = () => page.evaluate(() => window.didideskProbe.last()?.frame ?? -1);
   await expect.poll(frame, { timeout }).toBeGreaterThanOrEqual(0);
   const first = await frame();
   await expect.poll(frame, { timeout }).toBeGreaterThan(first + 10);

@@ -16,8 +16,8 @@ import (
 )
 
 const (
-	liveVariable  = "OPENDESK_LIVE_DISPLAY"
-	probeVariable = "OPENDESK_DISPLAY_PROBE"
+	liveVariable  = "DIDIDESK_LIVE_DISPLAY"
+	probeVariable = "DIDIDESK_DISPLAY_PROBE"
 )
 
 func TestMain(m *testing.M) {

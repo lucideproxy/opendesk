@@ -1,4 +1,4 @@
-import { fromBase64Url, type SigningKey, signingKeyFromSeed } from "@opendesk/client/server";
+import { fromBase64Url, type SigningKey, signingKeyFromSeed } from "@dididesk/client/server";
 import * as v from "valibot";
 
 export const Origin = v.pipe(
@@ -9,15 +9,15 @@ export const Origin = v.pipe(
 );
 
 const Environment = v.object({
-  OPENDESK_URL: Origin,
-  OPENDESK_PROJECT_KEY: v.pipe(v.string(), v.regex(/^[A-Za-z0-9_-]{43}$/)),
+  DIDIDESK_URL: Origin,
+  DIDIDESK_PROJECT_KEY: v.pipe(v.string(), v.regex(/^[A-Za-z0-9_-]{43}$/)),
   APP_ORIGIN: v.optional(Origin, "http://localhost:3000"),
   PORT: v.optional(v.pipe(v.string(), v.regex(/^\d+$/), v.transform(Number)), "3000"),
   MACHINES_DATABASE: v.optional(v.string(), "machines.sqlite"),
 });
 
 export type Config = {
-  openDeskOrigin: string;
+  didiDeskOrigin: string;
   appOrigin: string;
   projectKey: SigningKey;
   port: number;
@@ -36,9 +36,9 @@ export async function readConfig(source: Record<string, string | undefined>): Pr
   }
   const environment = result.output;
   return {
-    openDeskOrigin: environment.OPENDESK_URL,
+    didiDeskOrigin: environment.DIDIDESK_URL,
     appOrigin: environment.APP_ORIGIN,
-    projectKey: await loadProjectKey(environment.OPENDESK_PROJECT_KEY),
+    projectKey: await loadProjectKey(environment.DIDIDESK_PROJECT_KEY),
     port: environment.PORT,
     databasePath: environment.MACHINES_DATABASE,
   };

@@ -1,4 +1,4 @@
-import { RenameMachineRequest } from "@opendesk/protocol";
+import { RenameMachineRequest } from "@dididesk/protocol";
 import { Hono } from "hono";
 import type { Auth } from "../../auth/auth.ts";
 import {

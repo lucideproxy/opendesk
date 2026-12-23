@@ -1,6 +1,6 @@
-import { connect, type OpenDeskError, type Session, type SessionState } from "@opendesk/client";
-import { type Device, enrollDevice, openDevice, type Permission } from "@opendesk/client/device";
-import { claimPairing, type PairedMachine } from "@opendesk/client/pairing";
+import { connect, type DidideskError, type Session, type SessionState } from "@dididesk/client";
+import { type Device, enrollDevice, openDevice, type Permission } from "@dididesk/client/device";
+import { claimPairing, type PairedMachine } from "@dididesk/client/pairing";
 
 export type ViewerLog = { states: SessionState[]; errors: string[] };
 
@@ -22,7 +22,7 @@ export type ViewerConnection = {
 
 declare global {
   interface Window {
-    opendeskViewer: Viewer;
+    didideskViewer: Viewer;
   }
 }
 
@@ -44,7 +44,7 @@ function element<Name extends keyof HTMLElementTagNameMap>(
   return found as HTMLElementTagNameMap[Name];
 }
 
-window.opendeskViewer = {
+window.didideskViewer = {
   async open(userId) {
     device = await openDevice(userId);
     return device.publicKey;
@@ -80,7 +80,7 @@ window.opendeskViewer = {
       input: element("surface", "div"),
     });
     session.on("state", (state) => seen.states.push(state));
-    session.on("error", (error: OpenDeskError) => {
+    session.on("error", (error: DidideskError) => {
       seen.errors.push(error.code);
       console.warn(`${error.code}: ${error.message}`, error.cause);
     });

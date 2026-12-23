@@ -1,9 +1,9 @@
 import { createScheduledController } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
-import { randomChallenge, randomId } from "@opendesk/grants";
-import { schema } from "@opendesk/server";
-import { preparePasswordReset } from "@opendesk/server/password-reset";
-import { scryptPasswords } from "@opendesk/server/passwords";
+import { randomChallenge, randomId } from "@dididesk/grants";
+import { schema } from "@dididesk/server";
+import { preparePasswordReset } from "@dididesk/server/password-reset";
+import { scryptPasswords } from "@dididesk/server/passwords";
 import { beforeAll, expect, test } from "vitest";
 import worker from "../../src/index.ts";
 import { database, migrateDatabase } from "./registry.ts";
@@ -74,7 +74,7 @@ test("a signaling upgrade cannot smuggle its own peer into a room", async () => 
   const peer = { role: "host", id: randomId(), machineId, pingedAt: Date.now() };
   const response = await exports.default.fetch(
     `https://opendesk.example/api/signal/${machineId}?role=host`,
-    { headers: { upgrade: "websocket", "x-opendesk-peer": JSON.stringify(peer) } },
+    { headers: { upgrade: "websocket", "x-dididesk-peer": JSON.stringify(peer) } },
   );
   expect(response.status).toBe(401);
   await response.text();

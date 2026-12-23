@@ -1,4 +1,4 @@
-import { proveClaim, verifyHostProof } from "@opendesk/grants";
+import { proveClaim, verifyHostProof } from "@dididesk/grants";
 import {
   type ClaimPairingRequest,
   ClaimPairingResponse,
@@ -6,8 +6,8 @@ import {
   LookupPairingResponse,
   parsePairingCode,
   type Platform,
-} from "@opendesk/protocol";
-import { OpenDeskError } from "../errors.ts";
+} from "@dididesk/protocol";
+import { DidideskError } from "../errors.ts";
 import { postJson } from "./post-json.ts";
 
 export type Issuer = { key: string; kind: IssuerKind };
@@ -29,7 +29,7 @@ export type PairedMachine = {
 export async function claimPairing(options: ClaimPairingOptions): Promise<PairedMachine> {
   const { serverUrl, issuer, authorization } = options;
   const code = parsePairingCode(options.code);
-  if (!code) throw new OpenDeskError("invalid-code", "The pairing code is not complete");
+  if (!code) throw new DidideskError("invalid-code", "The pairing code is not complete");
   const server = { serverUrl, authorization };
   const { pairingId, hostProof, ...machine } = await postJson(server, {
     path: "api/pairings/lookup",
@@ -37,7 +37,7 @@ export async function claimPairing(options: ClaimPairingOptions): Promise<Paired
     schema: LookupPairingResponse,
   });
   if (!(await verifyHostProof(code, machine, hostProof))) {
-    throw new OpenDeskError(
+    throw new DidideskError(
       "proof-failed",
       "The code is wrong, or the server changed the host's identity",
     );
@@ -55,7 +55,7 @@ export async function claimPairing(options: ClaimPairingOptions): Promise<Paired
     schema: ClaimPairingResponse,
   });
   if (claimed.machineId !== machineId) {
-    throw new OpenDeskError("server-error", "The server claimed a different machine");
+    throw new DidideskError("server-error", "The server claimed a different machine");
   }
   return machine;
 }

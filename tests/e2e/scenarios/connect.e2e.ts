@@ -8,9 +8,9 @@ test("pairs, connects and shows a moving picture with a valid timing code", asyn
   const { viewer, machine } = await pairedSession(lab, server);
 
   await connectAndWatch(viewer, machine);
-  await viewer.page.evaluate(() => window.opendeskProbe.restart());
+  await viewer.page.evaluate(() => window.didideskProbe.restart());
   await viewer.page.waitForTimeout(2000);
-  const report = await viewer.page.evaluate(() => window.opendeskProbe.report());
+  const report = await viewer.page.evaluate(() => window.didideskProbe.report());
 
   expect(await expectStatus(viewer.page, "connected")).toMatchObject({
     route: "direct",

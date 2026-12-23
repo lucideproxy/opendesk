@@ -21,16 +21,16 @@ bun run format
 Tests that need Google Chrome are separate:
 
 ```sh
-bun run --filter @opendesk/client test:browser
+bun run --filter @dididesk/client test:browser
 bun run e2e
 ```
 
 To work on the dashboard against a local Worker, copy `server/worker/.dev.vars.example` to `server/worker/.dev.vars` and fill it in, with `PUBLIC_ORIGIN` set to Vite's address, `http://localhost:5173`, because the server refuses sign-ins from any other origin. Build the dashboard once, since the Worker won't start without it, then run the last two commands side by side:
 
 ```sh
-bun run --filter @opendesk/dashboard build
-bun run --filter @opendesk/worker dev
-bun run --filter @opendesk/dashboard dev
+bun run --filter @dididesk/dashboard build
+bun run --filter @dididesk/worker dev
+bun run --filter @dididesk/dashboard dev
 ```
 
 ## Code

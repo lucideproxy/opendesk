@@ -45,7 +45,7 @@ deny_own_addresses() {
 }
 
 write_configuration() {
-  cat /etc/opendesk/turnserver.conf
+  cat /etc/dididesk/turnserver.conf
   echo "realm=$TURN_DOMAIN"
   echo "static-auth-secret=$COTURN_SECRET"
   echo "listening-port=${TURN_PORT:-3478}"

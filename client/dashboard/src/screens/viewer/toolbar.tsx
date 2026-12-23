@@ -1,4 +1,4 @@
-import { RELEASE_KEYBOARD_SHORTCUT } from "@opendesk/react";
+import { RELEASE_KEYBOARD_SHORTCUT } from "@dididesk/react";
 import { cn } from "cn";
 import {
   ChartColumn,

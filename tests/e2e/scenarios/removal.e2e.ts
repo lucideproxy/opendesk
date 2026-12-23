@@ -8,7 +8,7 @@ import { connect, connectAndWatch, pairedSession } from "./session.ts";
 const QUIET_MS = 5000;
 
 function lastFrame(page: Page) {
-  return page.evaluate(() => window.opendeskProbe.last()?.frame ?? null);
+  return page.evaluate(() => window.didideskProbe.last()?.frame ?? null);
 }
 
 async function expectPictureToFreeze(page: Page): Promise<void> {
@@ -57,7 +57,7 @@ test("the host refuses a device that was removed while it was offline", async ({
   const { host, viewer, machine } = await pairedSession(lab, server);
   const owner = await lab.viewer(server, viewer.account);
   await connectAndWatch(viewer, machine);
-  await viewer.page.evaluate(() => window.opendeskViewer.close());
+  await viewer.page.evaluate(() => window.didideskViewer.close());
 
   await host.stop();
   await removeDevice(owner.page, server.origin, viewer.deviceKey);

@@ -45,7 +45,7 @@ export function createBunHub(services: RoomServices, server: () => Server<Socket
 
   const hub: SignalingHub = {
     connect(request, peer) {
-      const headers = { "sec-websocket-protocol": "opendesk.v1" };
+      const headers = { "sec-websocket-protocol": "dididesk.v1" };
       const upgraded = server().upgrade(request, { data: { peer }, headers });
       return Promise.resolve(new Response(null, { status: upgraded ? 101 : 400 }));
     },

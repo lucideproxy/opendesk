@@ -109,8 +109,8 @@ jobs:
           } >>"$GITHUB_OUTPUT"
       - name: Build the apps
         env:
-          OPENDESK_VERSION: ${{ needs.version.outputs.app-version }}
-          OPENDESK_SIGNING_IDENTITY: ${{ steps.signing.outputs.identity }}
+          DIDIDESK_VERSION: ${{ needs.version.outputs.app-version }}
+          DIDIDESK_SIGNING_IDENTITY: ${{ steps.signing.outputs.identity }}
         run: |
           for arch in arm64 amd64; do
             bash host/packaging/macos/build-app.sh "build/$arch" "$arch"
@@ -119,16 +119,16 @@ jobs:
         env:
           VERSION: ${{ needs.version.outputs.version }}
           SIGNED: ${{ steps.signing.outputs.signed }}
-          OPENDESK_SIGNING_IDENTITY: ${{ steps.signing.outputs.identity }}
-          OPENDESK_NOTARY_KEY: ${{ steps.signing.outputs.notary-key }}
-          OPENDESK_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
-          OPENDESK_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+          DIDIDESK_SIGNING_IDENTITY: ${{ steps.signing.outputs.identity }}
+          DIDIDESK_NOTARY_KEY: ${{ steps.signing.outputs.notary-key }}
+          DIDIDESK_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          DIDIDESK_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
         run: |
           suffix=
           [[ $SIGNED == true ]] || suffix=-unsigned
           mkdir dist
           for arch in arm64 amd64; do
-            bash host/packaging/macos/make-dmg.sh "build/$arch/OpenDesk.app" "dist/OpenDesk-$VERSION-$arch$suffix.dmg"
+            bash host/packaging/macos/make-dmg.sh "build/$arch/Dididesk.app" "dist/Dididesk-$VERSION-$arch$suffix.dmg"
           done
           cd dist
           shasum -a 256 -- *.dmg >SHA256SUMS
@@ -268,10 +268,10 @@ jobs:
 
           \`\`\`sh
           shasum -a 256 --check --ignore-missing SHA256SUMS
-          gh attestation verify OpenDesk-$VERSION-arm64-unsigned.dmg --repo $GH_REPO --signer-workflow $GH_REPO/.github/workflows/release.yml --source-ref refs/tags/$TAG
+          gh attestation verify Dididesk-$VERSION-arm64-unsigned.dmg --repo $GH_REPO --signer-workflow $GH_REPO/.github/workflows/release.yml --source-ref refs/tags/$TAG
           \`\`\`
 
-          If both pass, drag OpenDesk to Applications, open it once, then choose Open Anyway in System Settings under Privacy & Security.
+          If both pass, drag Dididesk to Applications, open it once, then choose Open Anyway in System Settings under Privacy & Security.
           EOF
             notes=(--notes-file "$RUNNER_TEMP/warning.md")
           fi

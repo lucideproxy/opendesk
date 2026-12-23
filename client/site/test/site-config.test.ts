@@ -2,13 +2,13 @@ import { describe, expect, test } from "bun:test";
 import { readSiteConfig } from "../site.config.ts";
 
 function withDashboard(url: string) {
-  return readSiteConfig({ OPENDESK_SITE_DOMAIN: "desk.dev", OPENDESK_DASHBOARD_URL: url }, true);
+  return readSiteConfig({ DIDIDESK_SITE_DOMAIN: "desk.dev", DIDIDESK_DASHBOARD_URL: url }, true);
 }
 
 describe("readSiteConfig", () => {
   test("refuses a production build without a domain and names the variable", () => {
-    expect(() => readSiteConfig({}, true)).toThrow("OPENDESK_SITE_DOMAIN is not set");
-    expect(() => readSiteConfig({ OPENDESK_SITE_DOMAIN: "" }, true)).toThrow("is not set");
+    expect(() => readSiteConfig({}, true)).toThrow("DIDIDESK_SITE_DOMAIN is not set");
+    expect(() => readSiteConfig({ DIDIDESK_SITE_DOMAIN: "" }, true)).toThrow("is not set");
   });
 
   test("falls back to a reserved domain during development", () => {
@@ -18,13 +18,13 @@ describe("readSiteConfig", () => {
   test.each(["https://desk.dev", "desk.dev/", "Desk.dev", "localhost", "desk..dev", "a b.dev"])(
     "refuses %p as a domain",
     (domain) => {
-      expect(() => readSiteConfig({ OPENDESK_SITE_DOMAIN: domain }, true)).toThrow("bare domain");
+      expect(() => readSiteConfig({ DIDIDESK_SITE_DOMAIN: domain }, true)).toThrow("bare domain");
     },
   );
 
   test("derives every address from the domain", () => {
-    expect(readSiteConfig({ OPENDESK_SITE_DOMAIN: "desk.dev" }, true)).toEqual({
-      name: "OpenDesk",
+    expect(readSiteConfig({ DIDIDESK_SITE_DOMAIN: "desk.dev" }, true)).toEqual({
+      name: "Dididesk",
       domain: "desk.dev",
       origin: "https://desk.dev",
       githubUrl: "https://github.com/lucideproxy/opendesk",

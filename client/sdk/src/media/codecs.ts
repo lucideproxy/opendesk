@@ -1,5 +1,5 @@
-import type { VideoRequest } from "@opendesk/protocol";
-import { OpenDeskError } from "../errors.ts";
+import type { VideoRequest } from "@dididesk/protocol";
+import { DidideskError } from "../errors.ts";
 
 type Codec = VideoRequest["codecs"][number];
 
@@ -33,7 +33,7 @@ export function supportedCodecs(): Codec[] {
     available.includes(codec),
   );
   if (codecs.length === 0) {
-    throw new OpenDeskError("unsupported-codec", "This browser cannot decode H.264 over WebRTC");
+    throw new DidideskError("unsupported-codec", "This browser cannot decode H.264 over WebRTC");
   }
   return codecs;
 }

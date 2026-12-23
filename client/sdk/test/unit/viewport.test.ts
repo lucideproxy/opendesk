@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, jest, test } from "bun:test";
-import type { ControlFromViewer } from "@opendesk/protocol";
+import type { ControlFromViewer } from "@dididesk/protocol";
 import { ViewportReporter } from "../../src/session/viewport-reporter.ts";
 import { openPage, type Page, reportResize, sizeVideo } from "./support/page.ts";
 

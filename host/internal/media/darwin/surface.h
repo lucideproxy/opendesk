@@ -1,5 +1,5 @@
-#ifndef OPENDESK_SURFACE_H
-#define OPENDESK_SURFACE_H
+#ifndef DIDIDESK_SURFACE_H
+#define DIDIDESK_SURFACE_H
 
 #include <CoreVideo/CoreVideo.h>
 

@@ -1,4 +1,4 @@
-import type { StreamSettings } from "@opendesk/react";
+import type { StreamSettings } from "@dididesk/react";
 
 export const QUALITIES = {
   best: { label: "Best quality", settings: { maxKbps: 20_000, maxFps: 60 } },

@@ -43,7 +43,7 @@
   <path fill="url(#middle)" d="M738 549h180v9h18v27h18v9H702v-9h18v-27h18z"/>
   <path fill="url(#far)" d="M702 594h252v18h18v18H684v-18h18z"/>
   <path fill="#f5f3fb" transform="translate(69 69) scale(3)" d="M2 2h12v1h1v10h-1v1H9v-3h2v-1h-1V9H9V8H8V7H7V6H6V5H5V4H4v7h1v3H2v-1H1V3h1z"/>
-  <text class="name" x="130" y="104" fill="#f5f3fb">OpenDesk</text>
+  <text class="name" x="130" y="104" fill="#f5f3fb">Dididesk</text>
   <g class="headline" fill="#f5f3fb">
     <text x="72" y="276">Your Mac,</text>
     <text x="72" y="368">from any</text>

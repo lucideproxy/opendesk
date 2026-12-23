@@ -6,7 +6,7 @@ import {
   signalingProtocols,
   ToHost,
   ToViewer,
-} from "@opendesk/protocol";
+} from "@dididesk/protocol";
 import * as v from "valibot";
 import type { ContractServer } from "./server.ts";
 
@@ -27,7 +27,7 @@ export function upgradeStatus(
   token: string | null,
 ): Promise<{ status: number; protocol: string | undefined }> {
   const { hostname, port } = new URL(server.baseUrl);
-  const protocols = token === null ? "opendesk.v1" : signalingProtocols(token).join(", ");
+  const protocols = token === null ? "dididesk.v1" : signalingProtocols(token).join(", ");
   const request = [
     `GET ${signalPath(machineId, role)} HTTP/1.1`,
     `Host: ${hostname}:${port}`,

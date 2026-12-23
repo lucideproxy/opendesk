@@ -1,4 +1,4 @@
-import type { ServerConfig } from "@opendesk/protocol";
+import type { ServerConfig } from "@dididesk/protocol";
 import { useEffect, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { auth, expectAuth } from "./api/auth.ts";
@@ -95,7 +95,7 @@ export function App() {
   const [sessionKnown, setSessionKnown] = useState(false);
   const config = useResource(getServerConfig);
   const page = matchPage(usePathname()).name;
-  const name = config.data?.name ?? "OpenDesk";
+  const name = config.data?.name ?? "Dididesk";
 
   useEffect(() => {
     const title = session.data || OPEN_TO_EVERYONE.includes(page) ? TITLES[page] : "Sign in";
@@ -107,7 +107,7 @@ export function App() {
   if (config.error) {
     return (
       <Standalone>
-        <CenteredCard scene="horizon" title="Can't load OpenDesk" description={config.error}>
+        <CenteredCard scene="horizon" title="Can't load Dididesk" description={config.error}>
           <Button onClick={() => window.location.reload()}>Try again</Button>
         </CenteredCard>
       </Standalone>

@@ -25,11 +25,11 @@ function makeLink(...email: string[]) {
 }
 
 beforeAll(async () => {
-  folder = await mkdtemp(join(tmpdir(), "opendesk-reset-"));
+  folder = await mkdtemp(join(tmpdir(), "dididesk-reset-"));
   config = join(folder, "wrangler.json");
   await cp(new URL("../core/drizzle", workerRoot), join(folder, "drizzle"), { recursive: true });
-  const database = { binding: "DB", database_name: "opendesk", migrations_dir: "drizzle" };
-  const settings = { name: "opendesk-reset", compatibility_date: "2026-12-17" };
+  const database = { binding: "DB", database_name: "dididesk", migrations_dir: "drizzle" };
+  const settings = { name: "dididesk-reset", compatibility_date: "2026-12-17" };
   const vars = { PUBLIC_ORIGIN: ORIGIN };
   await writeFile(config, JSON.stringify({ ...settings, vars, d1_databases: [database] }));
   await wrangler("migrations", "apply", "DB");

@@ -1,4 +1,4 @@
-import type { Machine } from "@opendesk/protocol";
+import type { Machine } from "@dididesk/protocol";
 import { request } from "./http.ts";
 
 const path = (id: string) => `/api/machines/${encodeURIComponent(id)}`;

@@ -1,4 +1,4 @@
-import type { IssuerKind, PairingCode, Platform } from "@opendesk/protocol";
+import type { IssuerKind, PairingCode, Platform } from "@dididesk/protocol";
 import { utf8 } from "./encoding.ts";
 import { deriveKey, mac, verifyMac } from "./mac.ts";
 
@@ -16,7 +16,7 @@ export type PairingClaim = {
 };
 
 function pairKey(code: PairingCode): Promise<Uint8Array<ArrayBuffer>> {
-  return deriveKey(utf8(code.secret), "opendesk.pair.v1", code.lookup);
+  return deriveKey(utf8(code.secret), "dididesk.pair.v1", code.lookup);
 }
 
 function hostParts(host: HostIdentity): string[] {

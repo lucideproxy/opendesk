@@ -1,6 +1,6 @@
-# Self-hosting OpenDesk
+# Self-hosting Dididesk
 
-You run one server with Docker Compose. It serves the dashboard, the API and signaling behind Caddy, which gets HTTPS certificates for you, and it can run coturn next to them as your own relay. Video and input never pass through the OpenDesk server itself, only through a relay if the route you pick uses one.
+You run one server with Docker Compose. It serves the dashboard, the API and signaling behind Caddy, which gets HTTPS certificates for you, and it can run coturn next to them as your own relay. Video and input never pass through the Dididesk server itself, only through a relay if the route you pick uses one.
 
 ## What you need
 
@@ -15,8 +15,8 @@ You run one server with Docker Compose. It serves the dashboard, the API and sig
 3. **Get the code and create your settings.**
 
    ```sh
-   git clone https://github.com/lucideproxy/opendesk
-   cd opendesk/deploy
+   git clone https://github.com/lucideproxy/opendesk dididesk
+   cd dididesk/deploy
    ./setup.sh
    ```
 
@@ -38,7 +38,7 @@ If sign-up is already closed when you first visit, someone else registered befor
 
 ```sh
 docker compose down
-docker volume rm opendesk_data
+docker volume rm dididesk_data
 docker compose up -d
 ```
 
@@ -56,7 +56,7 @@ Without coturn you only need 80 and 443.
 
 ## Choosing routes
 
-`OPENDESK_ROUTES` is an ordered list of `cloudflare`, `coturn` and `direct`. The viewer tries them in that order, gives each one about four seconds (`ROUTE_TIMEOUT_MS`), and then remembers which one worked for each computer. The server won't start if a route you list is missing its settings.
+`DIDIDESK_ROUTES` is an ordered list of `cloudflare`, `coturn` and `direct`. The viewer tries them in that order, gives each one about four seconds (`ROUTE_TIMEOUT_MS`), and then remembers which one worked for each computer. The server won't start if a route you list is missing its settings.
 
 **`direct`** connects the two machines to each other. It costs you nothing and has the least delay, but it fails behind strict firewalls and some NATs, and each side learns the other's IP address. It finds public addresses through `stun:stun.cloudflare.com:3478`; with coturn running you can set `STUN_URLS=stun:turn.example.com:3478` to keep Cloudflare out of it. `STUN_URLS` takes at most eight comma-separated addresses, and so does `COTURN_URLS`, which Compose fills in for you.
 
@@ -71,7 +71,7 @@ Putting a relay first works on more networks and keeps the viewer's IP address f
 Set these in `.env`, then run `docker compose up -d`:
 
 ```sh
-OPENDESK_ROUTES=coturn,direct
+DIDIDESK_ROUTES=coturn,direct
 COMPOSE_PROFILES=coturn
 TURN_DOMAIN=turn.example.com
 TURN_EXTERNAL_IP=203.0.113.20
@@ -81,9 +81,9 @@ TURN_EXTERNAL_IP=203.0.113.20
 
 coturn refuses to relay to private, loopback and link-local ranges, and to the server's own addresses, so nobody with an account can use it to reach your internal network. If machines on the server's network have public IPv6 addresses, also set `TURN_LISTEN_IP` to the server's IPv4 address, which turns off IPv6 relaying. The one case this gets in the way of is a **controlled computer on a network that blocks outgoing UDP**: both ends then have to meet on the relay, which means coturn relaying to itself. Set `TURN_ALLOW_SELF_RELAY=true` for that, knowing it also lets signed-in users send UDP to services listening on the TURN server's public address.
 
-The same refusal applies to a **server you host at home**. Computers on that network share the server's public address, so to coturn they are the server. `TURN_ALLOW_SELF_RELAY=true` lifts the refusal, but your router also has to loop traffic for its public address back inside, which not every router does, so keep `direct` in `OPENDESK_ROUTES`.
+The same refusal applies to a **server you host at home**. Computers on that network share the server's public address, so to coturn they are the server. `TURN_ALLOW_SELF_RELAY=true` lifts the refusal, but your router also has to loop traffic for its public address back inside, which not every router does, so keep `direct` in `DIDIDESK_ROUTES`.
 
-To stop running coturn, empty `COMPOSE_PROFILES`, take `coturn` out of `OPENDESK_ROUTES`, empty `TURN_DOMAIN`, and remove the container, which Compose otherwise leaves running even through `docker compose down`:
+To stop running coturn, empty `COMPOSE_PROFILES`, take `coturn` out of `DIDIDESK_ROUTES`, empty `TURN_DOMAIN`, and remove the container, which Compose otherwise leaves running even through `docker compose down`:
 
 ```sh
 docker compose --profile coturn rm --stop --force coturn
@@ -116,7 +116,7 @@ If something else already owns ports 80 and 443, leave Caddy out. Run `docker co
 COMPOSE_FILE=compose.yml:compose.proxy.yml
 ```
 
-The server now listens on `127.0.0.1:8080`, or the port in `OPENDESK_PORT`. Your proxy has to serve HTTPS for `DOMAIN`, pass WebSocket upgrades through and append the client's address to `X-Forwarded-For`. The server believes that header only from the Docker network's gateway, which is where a proxy on the same machine appears to come from. If your proxy is itself a container, connect it to the `opendesk_web` network, point it at `server:8080` and set `OPENDESK_TRUSTED_PROXIES` to its address there. coturn takes its certificate from Caddy, so it can't run in this setup: use `cloudflare`, `direct` or a coturn you run separately.
+The server now listens on `127.0.0.1:8080`, or the port in `DIDIDESK_PORT`. Your proxy has to serve HTTPS for `DOMAIN`, pass WebSocket upgrades through and append the client's address to `X-Forwarded-For`. The server believes that header only from the Docker network's gateway, which is where a proxy on the same machine appears to come from. If your proxy is itself a container, connect it to the `dididesk_web` network, point it at `server:8080` and set `DIDIDESK_TRUSTED_PROXIES` to its address there. coturn takes its certificate from Caddy, so it can't run in this setup: use `cloudflare`, `direct` or a coturn you run separately.
 
 ## Upgrades
 
@@ -135,30 +135,30 @@ docker compose up -d --build --force-recreate
 Run this on the server, and open the link it prints within 30 minutes to choose a new one:
 
 ```sh
-docker compose exec server opendesk reset-password
+docker compose exec server dididesk reset-password
 ```
 
 With several accounts, add the email of the one to reset. The new password signs that account out everywhere. Its computers stay paired, and browsers that had access keep it.
 
 ## Backups
 
-The database is in the `opendesk_data` volume and the secrets are in `.env`, and you need both. The first contains password hashes, so these commands make files only you can read, which Git ignores. Copy them off the server.
+The database is in the `dididesk_data` volume and the secrets are in `.env`, and you need both. The first contains password hashes, so these commands make files only you can read, which Git ignores. Copy them off the server.
 
 ```sh
 docker compose stop server
-(umask 077 && docker compose run --rm -T --no-deps --entrypoint tar server czf - -C /data . >opendesk-data.tar.gz)
-cp -p .env opendesk-env.backup
+(umask 077 && docker compose run --rm -T --no-deps --entrypoint tar server czf - -C /data . >dididesk-data.tar.gz)
+cp -p .env dididesk-env.backup
 docker compose start server
 ```
 
 To restore, on this server or a new one, put both files in `deploy/` and run:
 
 ```sh
-cp -p opendesk-env.backup .env
+cp -p dididesk-env.backup .env
 docker compose build server
 docker compose stop server
 docker compose run --rm -T --no-deps --entrypoint sh server -c \
-  'cd /data && old=replaced-$(date +%s) && mkdir $old && find . -maxdepth 1 -name "opendesk.sqlite*" -exec mv {} $old \; && tar xzf -' <opendesk-data.tar.gz
+  'cd /data && old=replaced-$(date +%s) && mkdir $old && find . -maxdepth 1 -name "dididesk.sqlite*" -exec mv {} $old \; && tar xzf -' <dididesk-data.tar.gz
 docker compose up -d
 ```
 
@@ -166,9 +166,9 @@ Whatever database was there before stays in a `replaced-` folder inside the volu
 
 ## Troubleshooting
 
-**The server keeps restarting.** `docker compose logs server` ends with a line starting `opendesk:` that names the setting. `DOMAIN` is a bare name such as `desk.example.com`, without `https://` or a path. `coturn, but COTURN_URLS ... is not set` means `TURN_DOMAIN` is empty.
+**The server keeps restarting.** `docker compose logs server` ends with a line starting `dididesk:` that names the setting. `DOMAIN` is a bare name such as `desk.example.com`, without `https://` or a path. `coturn, but COTURN_URLS ... is not set` means `TURN_DOMAIN` is empty.
 
-**Startup fails because networks overlap.** Another Docker network already uses `172.30.57.0/24`. Set `OPENDESK_NETWORK_PREFIX` in `.env` to the first three numbers of a free private range, such as `10.213.7`.
+**Startup fails because networks overlap.** Another Docker network already uses `172.30.57.0/24`. Set `DIDIDESK_NETWORK_PREFIX` in `.env` to the first three numbers of a free private range, such as `10.213.7`.
 
 **coturn says it's waiting for a certificate.** `TURN_DOMAIN` doesn't resolve to this server, or port 80 is closed. `docker compose logs caddy` has the reason.
 
@@ -178,4 +178,4 @@ Whatever database was there before stays in a `replaced-` folder inside the volu
 
 **A computer or an embedded site is refused although its settings are right.** Tokens live for minutes, so check that the clocks on the server and the other machine are synchronized.
 
-**"Too many requests" for everyone at once.** The server sees one address for all visitors. That happens with IPv6 as described in the quick start, with another proxy or CDN in front of Caddy, which this setup doesn't expect, or with your own proxy at an address that `OPENDESK_TRUSTED_PROXIES` doesn't cover.
+**"Too many requests" for everyone at once.** The server sees one address for all visitors. That happens with IPv6 as described in the quick start, with another proxy or CDN in front of Caddy, which this setup doesn't expect, or with your own proxy at an address that `DIDIDESK_TRUSTED_PROXIES` doesn't cover.

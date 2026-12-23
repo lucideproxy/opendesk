@@ -1,4 +1,4 @@
-import { decodePointer } from "@opendesk/protocol";
+import { decodePointer } from "@dididesk/protocol";
 import type { Reception } from "../probe/losses.ts";
 
 export type CandidateEnd = {
@@ -20,7 +20,7 @@ export type RtcTap = {
 
 declare global {
   interface Window {
-    opendeskRtc: RtcTap;
+    didideskRtc: RtcTap;
   }
 }
 
@@ -95,7 +95,7 @@ function timeEcho(channel: RTCDataChannel, target: Element): Promise<number> {
 
 let echo: Promise<number> | null = null;
 
-window.opendeskRtc = {
+window.didideskRtc = {
   armEcho(target) {
     const channel = channels.get("pointer");
     const element = document.querySelector(target);

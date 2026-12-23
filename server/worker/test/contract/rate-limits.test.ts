@@ -1,4 +1,4 @@
-import { RATE_LIMIT_PERIOD_SECONDS, RATE_LIMITS } from "@opendesk/server";
+import { RATE_LIMIT_PERIOD_SECONDS, RATE_LIMITS } from "@dididesk/server";
 import { expect, test } from "vitest";
 import { readWorkerConfig } from "./worker-config.ts";
 

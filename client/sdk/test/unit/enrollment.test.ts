@@ -5,8 +5,8 @@ import {
   verifyEnrollment,
   verifyGrant,
   verifyKeyProof,
-} from "@opendesk/grants";
-import type { FromViewer, Route, ToViewer } from "@opendesk/protocol";
+} from "@dididesk/grants";
+import type { FromViewer, Route, ToViewer } from "@dididesk/protocol";
 import { type Device, StoredDevice } from "../../src/device/device.ts";
 import { enrollDevice } from "../../src/device/enrollment.ts";
 import { FakeSocket } from "./support/fake-socket.ts";

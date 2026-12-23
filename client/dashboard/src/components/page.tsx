@@ -1,4 +1,4 @@
-import { DitherCanvas, type DitherScene } from "@opendesk/ui";
+import { DitherCanvas, type DitherScene } from "@dididesk/ui";
 import { type ReactNode, useEffect, useRef } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 

@@ -1,4 +1,4 @@
-import { groupCode, normalizeCode } from "@opendesk/protocol";
+import { groupCode, normalizeCode } from "@dididesk/protocol";
 
 export type CodeEdit = { value: string; caret: number };
 

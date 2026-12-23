@@ -4,7 +4,7 @@ import {
   MAX_MESSAGE_BYTES,
   parseMessage,
   type ServerReady as ServerReadySchema,
-} from "@opendesk/protocol";
+} from "@dididesk/protocol";
 import type * as v from "valibot";
 import { describeError } from "../support/log.ts";
 import { CLOSE } from "./close-codes.ts";

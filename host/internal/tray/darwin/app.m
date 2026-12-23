@@ -62,17 +62,17 @@ static NSMenu *attach(NSMenu *bar, NSString *title) {
 static NSMenu *newMenuBar(void) {
   NSMenu *bar = [[NSMenu alloc] init];
 
-  NSMenu *main = attach(bar, @"OpenDesk");
-  add(main, @"About OpenDesk", @selector(orderFrontStandardAboutPanel:), @"");
+  NSMenu *main = attach(bar, @"Dididesk");
+  add(main, @"About Dididesk", @selector(orderFrontStandardAboutPanel:), @"");
   [main addItem:NSMenuItem.separatorItem];
   add(main, @"Settings…", @selector(openSettings), @",").target = app;
   [main addItem:NSMenuItem.separatorItem];
-  add(main, @"Hide OpenDesk", @selector(hide:), @"h");
+  add(main, @"Hide Dididesk", @selector(hide:), @"h");
   add(main, @"Hide Others", @selector(hideOtherApplications:), @"h").keyEquivalentModifierMask =
       NSEventModifierFlagCommand | NSEventModifierFlagOption;
   add(main, @"Show All", @selector(unhideAllApplications:), @"");
   [main addItem:NSMenuItem.separatorItem];
-  add(main, @"Quit OpenDesk", @selector(terminate:), @"q");
+  add(main, @"Quit Dididesk", @selector(terminate:), @"q");
 
   NSMenu *edit = attach(bar, @"Edit");
   add(edit, @"Undo", NSSelectorFromString(@"undo:"), @"z");
@@ -87,7 +87,7 @@ static NSMenu *newMenuBar(void) {
   add(window, @"Close", @selector(performClose:), @"w");
   add(window, @"Minimize", @selector(performMiniaturize:), @"m");
   [window addItem:NSMenuItem.separatorItem];
-  add(window, @"OpenDesk", @selector(openHome), @"0").target = app;
+  add(window, @"Dididesk", @selector(openHome), @"0").target = app;
   return bar;
 }
 

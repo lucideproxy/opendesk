@@ -1,4 +1,4 @@
-import { FromViewer, parseMessage, type ToViewer } from "@opendesk/protocol";
+import { FromViewer, parseMessage, type ToViewer } from "@dididesk/protocol";
 
 export class FakeSocket extends EventTarget {
   static readonly CONNECTING = 0;

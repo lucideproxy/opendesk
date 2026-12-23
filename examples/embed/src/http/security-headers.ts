@@ -1,7 +1,7 @@
 import type { MiddlewareHandler } from "hono";
 
-export function contentSecurityPolicy(openDeskOrigin: string): string {
-  const signalingOrigin = openDeskOrigin.replace(/^http/, "ws");
+export function contentSecurityPolicy(didiDeskOrigin: string): string {
+  const signalingOrigin = didiDeskOrigin.replace(/^http/, "ws");
   return [
     "default-src 'none'",
     "script-src 'self'",
@@ -14,9 +14,9 @@ export function contentSecurityPolicy(openDeskOrigin: string): string {
   ].join("; ");
 }
 
-export function securityHeaders(openDeskOrigin: string): MiddlewareHandler {
+export function securityHeaders(didiDeskOrigin: string): MiddlewareHandler {
   const headers = {
-    "content-security-policy": contentSecurityPolicy(openDeskOrigin),
+    "content-security-policy": contentSecurityPolicy(didiDeskOrigin),
     "x-content-type-options": "nosniff",
     "referrer-policy": "same-origin",
     "cache-control": "no-store",

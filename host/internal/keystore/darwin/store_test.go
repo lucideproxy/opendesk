@@ -15,7 +15,7 @@ import (
 
 func newThrowawayStore(t *testing.T, names ...string) *Store {
 	t.Helper()
-	store, err := New("dev.opendesk.test." + rand.Text())
+	store, err := New("dev.dididesk.test." + rand.Text())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +88,7 @@ func TestDeleteRemovesOnlyThatSecret(t *testing.T) {
 	}
 }
 
-const otherBuildService = "OPENDESK_KEYSTORE_OTHER_BUILD"
+const otherBuildService = "DIDIDESK_KEYSTORE_OTHER_BUILD"
 
 func TestSaveAsAnotherBuild(t *testing.T) {
 	service := os.Getenv(otherBuildService)
@@ -119,7 +119,7 @@ func TestASecretOfAnotherBuildCanOnlyBeDeleted(t *testing.T) {
 	t.Setenv(otherBuildService, store.service)
 	t.Setenv("PROGRAM", self)
 	run(exec.CommandContext(t.Context(), "sh", "-c",
-		`cp "$PROGRAM" other && codesign --force --sign - --identifier dev.opendesk.test.other other`))
+		`cp "$PROGRAM" other && codesign --force --sign - --identifier dev.dididesk.test.other other`))
 	run(exec.CommandContext(t.Context(), "./other", "-test.run", "^TestSaveAsAnotherBuild$"))
 
 	if _, err := store.Get("host-key"); !errors.Is(err, keystore.ErrOtherBuild) {

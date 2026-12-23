@@ -1,5 +1,5 @@
-#ifndef OPENDESK_FAILURE_H
-#define OPENDESK_FAILURE_H
+#ifndef DIDIDESK_FAILURE_H
+#define DIDIDESK_FAILURE_H
 
 #include "capture.h"
 

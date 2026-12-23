@@ -1,4 +1,4 @@
-import type { Machine } from "@opendesk/protocol";
+import type { Machine } from "@dididesk/protocol";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Link } from "../../components/link.tsx";
 

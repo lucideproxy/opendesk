@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "opendesk",
+  "name": "dididesk",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-17",
   "compatibility_flags": ["nodejs_compat"],
@@ -16,7 +16,7 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "opendesk",
+      "database_name": "dididesk",
       "migrations_dir": "../core/drizzle",
     },
   ],
@@ -61,7 +61,7 @@
   "send_email": [{ "name": "EMAIL" }],
   "triggers": { "crons": ["17 * * * *"] },
   "vars": {
-    "SERVER_NAME": "OpenDesk",
+    "SERVER_NAME": "Dididesk",
     "PUBLIC_ORIGIN": "",
     "EMAIL_FROM": "",
     "SIGNUP": "first",

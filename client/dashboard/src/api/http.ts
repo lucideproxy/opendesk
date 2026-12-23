@@ -1,4 +1,4 @@
-import type { ApiErrorCode } from "@opendesk/protocol";
+import type { ApiErrorCode } from "@dididesk/protocol";
 import { UserFacingError } from "../lib/errors.ts";
 
 export type RequestErrorCode = ApiErrorCode | "network";

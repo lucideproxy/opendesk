@@ -4,7 +4,7 @@ import {
   decodePointer,
   parseMessage,
   type PointerPacket,
-} from "@opendesk/protocol";
+} from "@dididesk/protocol";
 
 export type ChannelHandlers = {
   opened: (channels: Channels) => void;

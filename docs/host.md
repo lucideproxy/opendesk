@@ -47,7 +47,7 @@ Each operating system implements the interfaces in `host/internal/media`, `host/
 
 - The app takes no commands or options besides `--help` and `--version`. Otherwise any program running as the user could start it with its own server and no window, and borrow its screen and input permissions.
 - The host treats itself as the app when its real path is inside an `.app` bundle, or when its own code signature is the app's. A copy or a link of the app's binary is refused in the same way.
-- A binary from `go build ./cmd/opendesk-host` has neither, so it keeps the commands for tests and development.
+- A binary from `go build ./cmd/dididesk-host` has neither, so it keeps the commands for tests and development.
 - On a Mac, settings and logs live in the home folder from the account record, and `HOME` has no effect on them.
 
 ## Key storage

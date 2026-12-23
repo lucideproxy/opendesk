@@ -113,11 +113,11 @@ export class Lab {
 }
 
 function openDevice(page: Page, userId: string): Promise<string> {
-  return page.evaluate((id) => window.opendeskViewer.open(id), userId);
+  return page.evaluate((id) => window.didideskViewer.open(id), userId);
 }
 
 export function proveKey(page: Page): Promise<string> {
-  return page.evaluate(() => window.opendeskViewer.prove());
+  return page.evaluate(() => window.didideskViewer.prove());
 }
 
 export const test = base.extend<{ lab: Lab }>({

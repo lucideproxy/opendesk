@@ -1,4 +1,4 @@
-import { Panel } from "@opendesk/ui";
+import { Panel } from "@dididesk/ui";
 import type { ReactNode } from "react";
 
 type Props = {

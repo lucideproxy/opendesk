@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 
 export const HOME = "/machines";
 
-const NAVIGATED = "opendesk:navigated";
+const NAVIGATED = "dididesk:navigated";
 
 function subscribe(onChange: () => void): () => void {
   window.addEventListener("popstate", onChange);

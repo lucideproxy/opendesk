@@ -4,7 +4,7 @@ import {
   signDescription,
   type SigningKey,
   verifyDescription,
-} from "@opendesk/grants";
+} from "@dididesk/grants";
 import {
   ControlFromViewer,
   type ControlFromHost,
@@ -16,7 +16,7 @@ import {
   type PointerPacket,
   signalingProtocols,
   ToHost,
-} from "@opendesk/protocol";
+} from "@dididesk/protocol";
 import { createTestPicture, PICTURE } from "./test-picture.ts";
 
 type Request = Extract<FromViewer, { type: "session.request" }>;

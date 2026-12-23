@@ -89,11 +89,11 @@ export async function startHost(server: string): Promise<Host> {
   const current = () => output.at(-1) as ManagedProcess;
   const logs = () => output.map((process) => process.logs()).join("\n--- restarted\n");
   const ready = async () => {
-    await current().waitForLine(/^OPENDESK_STATUS=ready$/, STARTUP_MS);
+    await current().waitForLine(/^DIDIDESK_STATUS=ready$/, STARTUP_MS);
   };
 
   launch();
-  const [, pairingCode = ""] = await current().started(/^OPENDESK_PAIRING_CODE=(\S+)$/, STARTUP_MS);
+  const [, pairingCode = ""] = await current().started(/^DIDIDESK_PAIRING_CODE=(\S+)$/, STARTUP_MS);
 
   return {
     name,
@@ -103,10 +103,10 @@ export async function startHost(server: string): Promise<Host> {
     statuses: () =>
       current()
         .logs()
-        .match(/(?<=^OPENDESK_STATUS=)\S+/gm) ?? [],
+        .match(/(?<=^DIDIDESK_STATUS=)\S+/gm) ?? [],
     async recoveryCode() {
       const [, code = ""] = await current().waitForLine(
-        /^OPENDESK_RECOVERY_CODE=(\S+)$/,
+        /^DIDIDESK_RECOVERY_CODE=(\S+)$/,
         STARTUP_MS,
       );
       return code;
