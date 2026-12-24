@@ -47,8 +47,10 @@ test("an account works only after its address is confirmed", async () => {
   const early = await client.post(SIGN_IN, { email: EMAIL, password: PASSWORD });
   expect(early).toMatchObject({ status: 403, body: { code: "EMAIL_NOT_VERIFIED" } });
 
-  expect((await client.get("/api/auth/verify-email?token=guessed")).status).toBe(401);
-  expect((await client.get(`/api/auth/verify-email?token=${token}`)).status).toBe(200);
+  expect((await client.post("/api/auth/verify-email", { token: "a.guessed.token" })).status).toBe(
+    401,
+  );
+  expect((await client.post("/api/auth/verify-email", { token })).status).toBe(200);
   expect((await client.get("/api/machines")).status).toBe(200);
 });
 
@@ -68,7 +70,7 @@ test("a reset signs every browser out and takes its access away", async () => {
   const email = "cy@example.com";
   const thief = new ApiClient(server);
   await thief.post("/api/auth/sign-up/email", { name: "Cy", email, password: PASSWORD });
-  await thief.get(`/api/auth/verify-email?token=${tokenFor("verify-email", email)}`);
+  await thief.post("/api/auth/verify-email", { token: tokenFor("verify-email", email) });
   const issuer = await addDevice(thief);
   const machine = await pairHost(server, issuer);
   const { socket: host, ready } = await openHost(server, machine);

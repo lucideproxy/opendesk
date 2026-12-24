@@ -27,6 +27,7 @@ export default {
   },
   async scheduled(controller, environment) {
     const { database } = createServices(environment);
-    await cleanUp(database, new Date(controller.scheduledTime));
+    const hub = createDurableHub(environment);
+    await cleanUp({ database, hub }, new Date(controller.scheduledTime));
   },
 } satisfies ExportedHandler<WorkerEnvironment>;

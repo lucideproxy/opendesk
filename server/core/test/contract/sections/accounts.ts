@@ -68,10 +68,36 @@ export const accountSection: Section = ({ describe, test }, server) => {
       assert.equal(await signInAnywhere(server(), randomEmail()), 401);
     });
 
-    test("offers no way to test a password without signing in", async () => {
+    test("needs a readable email address to sign in", async () => {
+      const email = randomEmail();
+      const client = new ApiClient(server());
+      const form = new URLSearchParams({ email, password: PASSWORD }).toString();
+      const headers = { "content-type": "application/x-www-form-urlencoded" };
+      expectError(await client.send("POST", SIGN_IN, form, headers), 400, "bad-request");
+      const listed = { email: [email], password: PASSWORD };
+      expectError(await client.post(SIGN_IN, listed), 400, "bad-request");
+    });
+
+    test("needs a password of at least 10 characters", async () => {
+      const account = { name: "Ada", email: randomEmail(), password: "123456789" };
+      assert.equal((await new ApiClient(server()).post(SIGN_UP, account)).status, 400);
+    });
+
+    test("only answers the account requests it needs", async () => {
       const client = await signUp(server());
-      const reply = await client.post("/api/auth/verify-password", { password: PASSWORD });
-      assert.equal(reply.status, 404);
+      const outside = "callbackURL=https://evil.example/";
+      for (const path of [
+        `verify-email?token=guessed&${outside}`,
+        `reset-password/guessed?${outside}`,
+        `delete-user/callback?token=guessed&${outside}`,
+        "list-sessions",
+        "error",
+      ]) {
+        expectError(await client.get(`/api/auth/${path}`), 404, "not-found");
+      }
+      const attempt = { password: PASSWORD };
+      const reply = await client.post("/api/auth/verify-password", attempt);
+      expectError(reply, 404, "not-found");
     });
 
     test("resets a password only with a link made on the server", async () => {

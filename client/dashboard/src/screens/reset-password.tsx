@@ -1,4 +1,5 @@
 import { Logo } from "@opendesk/ui";
+import { MIN_PASSWORD_LENGTH } from "@opendesk/protocol";
 import { type SyntheticEvent, useState } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { auth, requireSuccess } from "../api/auth.ts";
@@ -55,8 +56,8 @@ export function ResetPassword() {
               name="password"
               type="password"
               autoComplete="new-password"
-              placeholder="At least 8 characters"
-              minLength={8}
+              placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
+              minLength={MIN_PASSWORD_LENGTH}
               required
             />
             {task.error ? <ErrorNotice message={task.error} /> : null}

@@ -52,7 +52,7 @@ export async function startServer(settings: Settings): Promise<RunningServer> {
     },
   });
   hub.resumeLeases(await listMachinesWithLeases(database));
-  const stopCleanup = scheduleCleanup(database, systemClock, jsonLog);
+  const stopCleanup = scheduleCleanup({ database, hub }, systemClock, jsonLog);
 
   return {
     port: server.port ?? settings.port,

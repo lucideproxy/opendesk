@@ -1,13 +1,19 @@
 import type { Database } from "../database/database.ts";
 import type { SignalingHub } from "../signaling/hub.ts";
-import { deleteDevicesOfSession, endSessionOfDevice } from "../store/devices.ts";
+import {
+  deleteDevicesOfSession,
+  deleteSignedOutDevice,
+  endSessionOfDevice,
+  listSignedOutDevices,
+  type OwnedKey,
+} from "../store/devices.ts";
 import { listMachines } from "../store/machines.ts";
 import { settleAll } from "../support/settle.ts";
 
-type Services = { database: Database; hub: SignalingHub };
+export type AccessServices = { database: Database; hub: Pick<SignalingHub, "disconnectIssuer"> };
 
 async function disconnectKeys(
-  { database, hub }: Services,
+  { database, hub }: AccessServices,
   userId: string,
   keys: readonly string[],
 ): Promise<void> {
@@ -18,8 +24,18 @@ async function disconnectKeys(
   );
 }
 
+async function forgetBrowser(services: AccessServices, browser: OwnedKey): Promise<void> {
+  await disconnectKeys(services, browser.userId, [browser.key]);
+  await deleteSignedOutDevice(services.database, browser);
+}
+
+export async function forgetSignedOutBrowsers(services: AccessServices): Promise<void> {
+  const browsers = await listSignedOutDevices(services.database);
+  await settleAll(browsers.map((browser) => forgetBrowser(services, browser)));
+}
+
 export async function removeAccessOfSession(
-  services: Services,
+  services: AccessServices,
   session: { id: string; userId: string },
 ): Promise<void> {
   const keys = await deleteDevicesOfSession(services.database, session.id);
@@ -27,8 +43,8 @@ export async function removeAccessOfSession(
 }
 
 export async function signOutBrowser(
-  services: Services,
-  browser: { userId: string; key: string },
+  services: AccessServices,
+  browser: OwnedKey,
 ): Promise<boolean> {
   const sessionId = await endSessionOfDevice(services.database, browser);
   const keys = sessionId ? await deleteDevicesOfSession(services.database, sessionId) : [];

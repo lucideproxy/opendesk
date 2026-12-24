@@ -182,7 +182,8 @@ func readMaxSize(r *fields.Reader) (width, height int) {
 func readBrowser(r *fields.Reader) *SignedInBrowser {
 	child := r.Object("browser")
 	browser := &SignedInBrowser{
-		Label: ReadMachineName(child, "label"), SignedInAt: child.Integer("signedInAt", 0, maxSafeInteger),
+		Key: ReadPublicKey(child, "key"), Label: ReadMachineName(child, "label"),
+		SignedInAt: child.Integer("signedInAt", 0, maxSafeInteger),
 	}
 	r.Adopt("browser", child)
 	return browser

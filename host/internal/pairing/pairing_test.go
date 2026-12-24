@@ -122,7 +122,9 @@ func begun(t *testing.T, server *fakeServer, host Candidate) *Pending {
 }
 
 func newIssuer() trust.Issuer {
-	return trust.Issuer{Key: trust.NewSigningKey().PublicKey(), Kind: protocol.IssuerDevice}
+	return trust.Issuer{
+		Key: trust.NewSigningKey().PublicKey(), Kind: protocol.IssuerDevice, SignedInAt: time.Now().UnixMilli(),
+	}
 }
 
 func proverFor(t *testing.T, code protocol.PairingCode) trust.PairingProver {

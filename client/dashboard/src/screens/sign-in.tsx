@@ -1,4 +1,5 @@
 import { Logo } from "@opendesk/ui";
+import { MIN_PASSWORD_LENGTH } from "@opendesk/protocol";
 import { type SyntheticEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { auth, expectAuth, requireSuccess } from "../api/auth.ts";
@@ -108,8 +109,8 @@ export function SignIn({ name, signupAllowed, sendsEmail, onSignupChanged }: Sig
             name="password"
             type="password"
             autoComplete={creating ? "new-password" : "current-password"}
-            placeholder={creating ? "At least 8 characters" : undefined}
-            minLength={creating ? 8 : 1}
+            placeholder={creating ? `At least ${MIN_PASSWORD_LENGTH} characters` : undefined}
+            minLength={creating ? MIN_PASSWORD_LENGTH : 1}
             required
           />
           {task.error ? <ErrorNotice message={task.error} /> : null}

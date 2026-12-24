@@ -1,6 +1,7 @@
 export { createApp } from "./app.ts";
 export type { Mail, Mailer } from "./mail/mailer.ts";
 export type { PasswordHasher } from "./auth/passwords.ts";
+export type { AccessServices } from "./auth/browser-access.ts";
 export { cleanUp } from "./cleanup.ts";
 export { type Configuration, readConfiguration } from "./configuration.ts";
 export type { Database } from "./database/database.ts";

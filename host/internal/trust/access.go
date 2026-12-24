@@ -7,13 +7,10 @@ import (
 	"time"
 )
 
-const (
-	maxIssuers  = 64
-	maxRemovals = 64
-)
+const maxIssuers = 64
 
 var (
-	ErrRemoved        = errors.New("this browser was removed after it signed in")
+	ErrRemoved        = errors.New("this sign-in is older than the last removal on this computer")
 	ErrTooManyIssuers = errors.New("too many keys have access already")
 )
 
@@ -56,14 +53,13 @@ func (a *Access) Add(issuer Issuer) error {
 	switch {
 	case a.record.indexOf(issuer.Key) >= 0:
 		return nil
-	case slices.ContainsFunc(a.record.Removals, func(removal Removal) bool { return removal.refuses(issuer) }):
+	case issuer.SignedInAt <= a.record.RemovedAt:
 		return ErrRemoved
 	case len(a.record.Issuers) >= maxIssuers:
 		return ErrTooManyIssuers
 	}
 	next := a.record
 	next.Issuers = append(slices.Clone(a.record.Issuers), issuer)
-	next.Removals = a.record.removalsWithout(issuer.Key)
 	return a.replaceWhenSaved(next)
 }
 
@@ -71,9 +67,7 @@ func (a *Access) Remove(key string, now time.Time) error {
 	a.lock.Lock()
 	defer a.lock.Unlock()
 	if index := a.record.indexOf(key); index >= 0 {
-		removal := Removal{Key: key, RemovedAt: max(now.UnixMilli(), a.record.Issuers[index].SignedInAt)}
-		removals := append(a.record.removalsWithout(key), removal)
-		a.record.Removals = removals[max(0, len(removals)-maxRemovals):]
+		a.record.RemovedAt = max(a.record.RemovedAt, now.UnixMilli(), a.record.Issuers[index].SignedInAt)
 	}
 	return a.keep(func(issuer Issuer) bool { return issuer.Key != key })
 }

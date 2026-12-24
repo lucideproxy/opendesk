@@ -56,7 +56,11 @@ export async function buildSignalingFixtures() {
     challenge: ids.CHALLENGE,
     video,
   };
-  const browser = { label: "Chrome on Android", signedInAt: ids.NOW.getTime() };
+  const browser = {
+    key: ids.device.publicKey,
+    label: "Chrome on Android",
+    signedInAt: ids.NOW.getTime(),
+  };
   const candidate = {
     candidate: "candidate:1 1 udp 2130706431 192.0.2.1 50000 typ host",
     sdpMid: "0",
@@ -142,7 +146,15 @@ export async function buildSignalingFixtures() {
     {
       name: "signed-in browser without a label",
       to: "host",
-      message: { ...request, browser: { signedInAt: browser.signedInAt } },
+      message: { ...request, browser: { key: browser.key, signedInAt: browser.signedInAt } },
+    },
+    {
+      name: "signed-in browser without its key",
+      to: "host",
+      message: {
+        ...request,
+        browser: { label: browser.label, signedInAt: browser.signedInAt },
+      },
     },
     {
       name: "signed-in browser with a fractional time",

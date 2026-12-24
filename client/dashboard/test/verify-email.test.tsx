@@ -4,7 +4,7 @@ import { button, cleanup, click, find, render, see, until } from "./support/ui.t
 
 const { VerifyEmail } = await import("../src/screens/verify-email.tsx");
 
-const VERIFY = "GET /api/auth/verify-email";
+const VERIFY = "POST /api/auth/verify-email";
 
 beforeEach(() => window.history.replaceState(null, "", "/verify-email#test-token"));
 afterEach(cleanup);
@@ -18,7 +18,9 @@ describe("confirming an email address", () => {
     expect(calls).toEqual([]);
     await click(button("Confirm"));
     await until(() => confirmed.mock.calls.length > 0, "the confirmation");
-    expect(calls.map(({ path }) => path)).toEqual(["/api/auth/verify-email"]);
+    expect(calls).toMatchObject([
+      { path: "/api/auth/verify-email", body: { token: "test-token" } },
+    ]);
   });
 
   test("offers sign-in when the link no longer works", async () => {

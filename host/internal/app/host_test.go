@@ -122,8 +122,8 @@ func isReady(state tray.State) bool { return state.Status == tray.StatusReady }
 
 func hasCode(state tray.State) bool { return state.PairingCode != "" }
 
-func signedIn(label string) *protocol.SignedInBrowser {
-	return &protocol.SignedInBrowser{Label: label, SignedInAt: time.Now().UnixMilli()}
+func signedIn(key trust.SigningKey, label string) *protocol.SignedInBrowser {
+	return &protocol.SignedInBrowser{Key: key.PublicKey(), Label: label, SignedInAt: time.Now().UnixMilli()}
 }
 
 func TestFirstRunPairsAndGoesOnline(t *testing.T) {
@@ -461,7 +461,7 @@ func TestAnAccountMachineStaysPairedWithoutBrowsers(t *testing.T) {
 		t.Fatal("paired again without being asked")
 	}
 
-	if _, ok := rig.server.requestFrom(t, machine.ID, rig.issuer, signedIn("Chrome on Android")).(protocol.SessionOffer); !ok {
+	if _, ok := rig.server.requestFrom(t, machine.ID, rig.issuer, signedIn(rig.issuer, "Chrome on Android")).(protocol.SessionOffer); !ok {
 		t.Fatal("a signed-in browser was refused")
 	}
 	state := menu.await(t, "the browser to be listed", func(state tray.State) bool { return len(state.Access) == 1 })
@@ -477,7 +477,7 @@ func TestAnAccountMachineStaysPairedWithoutBrowsers(t *testing.T) {
 func TestABrowserRemovedInTheAppStaysOutAfterARestart(t *testing.T) {
 	rig := newRig(t)
 	machine := rig.pairBefore(t, protocol.IssuerDevice)
-	before := signedIn("Laptop")
+	before := signedIn(rig.issuer, "Laptop")
 	stop := rig.start(t)
 	menu := rig.system.tray
 	menu.actions.RemoveAccess(menu.await(t, "the host to be ready", isReady).Access[0].ID)
@@ -489,7 +489,7 @@ func TestABrowserRemovedInTheAppStaysOutAfterARestart(t *testing.T) {
 	if _, ok := rig.server.requestFrom(t, machine.ID, rig.issuer, before).(protocol.SessionReject); !ok {
 		t.Fatal("a removed browser came back")
 	}
-	later := signedIn("Laptop")
+	later := signedIn(rig.issuer, "Laptop")
 	later.SignedInAt += time.Minute.Milliseconds()
 	if _, ok := rig.server.requestFrom(t, machine.ID, rig.issuer, later).(protocol.SessionOffer); !ok {
 		t.Fatal("a later sign-in was refused")

@@ -10,7 +10,11 @@ import { createTestDatabase } from "./database.ts";
 export const MACHINE_ID = "machine_0123456789AB";
 export const ISSUER = "issuer";
 export const OTHER_ISSUER = "other issuer";
-export const BROWSER = { label: "Chrome on Mac", signedInAt: 1_900_000_000_000 };
+export const BROWSER = {
+  key: "A".repeat(43),
+  label: "Chrome on Mac",
+  signedInAt: 1_900_000_000_000,
+};
 export const unlimited: RateLimiter = { consume: () => Promise.resolve(true) };
 
 type Message = { type: string } & Record<string, unknown>;
@@ -78,7 +82,6 @@ function viewerPeer(issuer = ISSUER): ViewerPeer {
   const peer: ViewerPeer = {
     ...base,
     issuer,
-    browser: BROWSER,
     userHash: "user-hash",
     accountHash: "account-hash",
     sessions: [],
@@ -105,6 +108,7 @@ export function createFakeRoom(
     limiter: unlimited,
     clock,
     log: (entry) => logs.push(entry),
+    confirmGrant: () => Promise.resolve({ browser: BROWSER }),
     machineIssuers: () => Promise.resolve([ISSUER, OTHER_ISSUER]),
     machineSeen: (_machineId, at) => {
       seen.push(at);

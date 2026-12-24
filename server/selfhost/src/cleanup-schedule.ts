@@ -1,12 +1,12 @@
-import { type Clock, cleanUp, type Database, type Log } from "@opendesk/server";
+import { type AccessServices, type Clock, cleanUp, type Log } from "@opendesk/server";
 import { describeError } from "./errors.ts";
 
 const INTERVAL_MS = 60 * 60_000;
 
-export function scheduleCleanup(database: Database, clock: Clock, log: Log) {
+export function scheduleCleanup(services: AccessServices, clock: Clock, log: Log) {
   let running = Promise.resolve();
   const run = () => {
-    running = cleanUp(database, clock.now()).catch((error: unknown) => {
+    running = cleanUp(services, clock.now()).catch((error: unknown) => {
       log({ level: "error", message: "cleanup failed", error: describeError(error) });
     });
   };

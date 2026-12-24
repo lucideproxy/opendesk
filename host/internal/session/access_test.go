@@ -12,7 +12,7 @@ import (
 func (h *testHost) trust(t *testing.T, kind protocol.IssuerKind) trust.SigningKey {
 	t.Helper()
 	key := trust.NewSigningKey()
-	must(t, h.access.Add(trust.Issuer{Key: key.PublicKey(), Kind: kind}))
+	must(t, h.access.Add(trust.Issuer{Key: key.PublicKey(), Kind: kind, SignedInAt: time.Now().UnixMilli()}))
 	return key
 }
 
@@ -20,7 +20,9 @@ func (h *testHost) newSignedInViewer(t *testing.T, signedInAt time.Time) *testVi
 	t.Helper()
 	viewer := h.newViewer(t, "user-1")
 	viewer.issuer = trust.NewSigningKey()
-	viewer.browser = &protocol.SignedInBrowser{Label: "Laptop", SignedInAt: signedInAt.UnixMilli()}
+	viewer.browser = &protocol.SignedInBrowser{
+		Key: viewer.issuer.PublicKey(), Label: "Laptop", SignedInAt: signedInAt.UnixMilli(),
+	}
 	return viewer
 }
 
@@ -109,6 +111,9 @@ func TestUnknownBrowsersAreRefused(t *testing.T) {
 		spoil      func(*testViewer)
 	}{
 		"the server does not vouch for it": {protocol.IssuerDevice, func(v *testViewer) { v.browser = nil }},
+		"the server vouches for another": {protocol.IssuerDevice, func(v *testViewer) {
+			v.browser.Key = trust.NewSigningKey().PublicKey()
+		}},
 		"the machine belongs to a project": {protocol.IssuerProject, func(*testViewer) {}},
 		"the grant is for another machine": {protocol.IssuerDevice, func(v *testViewer) { v.grant.MachineID = trust.RandomID() }},
 		"the grant is expired": {protocol.IssuerDevice, func(v *testViewer) {
@@ -157,6 +162,9 @@ func TestABrowserRemovedOnTheMacStaysOutUntilItSignsInAgain(t *testing.T) {
 	v.expectEnd(protocol.EndAccessRemoved)
 	v.request()
 	v.expectReject(protocol.RejectUnauthorized)
+	fresh := h.newSignedInViewer(t, time.UnixMilli(v.browser.SignedInAt))
+	fresh.request()
+	fresh.expectReject(protocol.RejectUnauthorized)
 	v.browser.SignedInAt = time.Now().Add(time.Second).UnixMilli()
 	v.connect()
 }

@@ -1,5 +1,5 @@
 import type { Device, SignedInBrowser } from "@opendesk/protocol";
-import { and, asc, eq, gt, isNotNull, notExists, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNotNull, isNull, notExists, sql } from "drizzle-orm";
 import type { Database } from "../database/database.ts";
 import { devices, session } from "../database/schema.ts";
 
@@ -24,11 +24,11 @@ export async function findSignedInBrowser(
   now: Date,
 ): Promise<SignedInBrowser | null> {
   const [found] = await database
-    .select({ label: devices.label, signedInAt: session.createdAt })
+    .select({ key: devices.key, label: devices.label, signedInAt: session.createdAt })
     .from(devices)
     .innerJoin(session, eq(session.id, devices.sessionId))
     .where(and(eq(devices.userId, userId), eq(devices.key, key), gt(session.expiresAt, now)));
-  return found ? { label: found.label, signedInAt: found.signedInAt.getTime() } : null;
+  return found ? { ...found, signedInAt: found.signedInAt.getTime() } : null;
 }
 
 export async function saveDevice(
@@ -75,10 +75,27 @@ export async function deleteDevicesOfSession(
   return deleted.map(({ key }) => key);
 }
 
-export async function deleteSignedOutDevices(database: Database): Promise<void> {
+export type OwnedKey = { userId: string; key: string };
+
+export function listSignedOutDevices(database: Database): Promise<OwnedKey[]> {
+  return Promise.resolve(
+    database
+      .select({ userId: devices.userId, key: devices.key })
+      .from(devices)
+      .leftJoin(session, eq(session.id, devices.sessionId))
+      .where(and(isNotNull(devices.sessionId), isNull(session.id))),
+  );
+}
+
+export async function deleteSignedOutDevice(
+  database: Database,
+  { userId, key }: OwnedKey,
+): Promise<void> {
   const signedIn = database
     .select({ id: session.id })
     .from(session)
     .where(eq(session.id, devices.sessionId));
-  await database.delete(devices).where(and(isNotNull(devices.sessionId), notExists(signedIn)));
+  await database
+    .delete(devices)
+    .where(and(eq(devices.userId, userId), eq(devices.key, key), notExists(signedIn)));
 }

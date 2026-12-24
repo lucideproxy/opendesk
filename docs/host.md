@@ -56,13 +56,13 @@ Each operating system implements the interfaces in `host/internal/media`, `host/
 - `keystore.ErrNotFound` means the secret was never saved. A locked or unreachable store must return a different error, because the host creates a new identity when it sees `ErrNotFound` and would lose its pairing. The host shows the problem and tries again every 10 seconds.
 - `keystore.ErrOtherBuild` means another build of the app saved the secret. macOS ties a secret to the build that saved it when the app has no Developer ID, so a rebuilt app can delete the old pairing but never read it. The host then sets `CanStartOver`, and `StartOver` erases that pairing only if it still can't be read.
 - A removal that can't be saved still ends that access at once. The host keeps the problem visible and tries to save it again until it works.
-- Everything that decides who gets in lives in the key store and never in a plain file: the host key, whether an account paired it, trusted issuers, remembered removals, and the server address. Otherwise any program running as the user could add its own key and borrow the host's screen and input permissions.
+- Everything that decides who gets in lives in the key store and never in a plain file: the host key, whether an account paired it, trusted issuers, the time of the last removal, and the server address. Otherwise any program running as the user could add its own key and borrow the host's screen and input permissions.
 
 ## Who gets in
 
-- A computer paired from a signed-in browser belongs to that account. Any browser signed in to the account gets in without another code: the server adds `browser` to its `session.request`, and the host checks the grant's signature, saves the key and shows a notice. The key is trusted only once it's saved.
+- A computer paired from a signed-in browser belongs to that account. Any browser signed in to the account gets in without another code: the server adds `browser` to its `session.request`, and the host checks that `browser` names the grant's issuer, checks the signature, saves the key and shows a notice. The key is trusted only once it's saved.
 - Without `browser`, an unknown key is refused. A computer paired by a project trusts only that project's key, even when the server sends `browser`.
-- Removing a browser in the app is remembered, also across restarts, for the newest 64 removals. It stays out until it signs in again after the removal.
+- The host remembers when a browser was last removed in the app, also across restarts. After that, a browser that isn't on the list has to have signed in later than the removal, whatever its key is.
 - When the server revokes a key, or leaves it out of `server.ready`, the host drops it without remembering, because the server stops vouching for it.
 - A computer that belongs to an account stays paired when nobody is on its list. One paired by a project starts over when it loses that key.
 - Pairings saved by versions that had a recovery code belong to an account, so they don't need pairing again.

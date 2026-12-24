@@ -101,7 +101,7 @@ test("cleanup removes old pairings and keeps recent ones", async () => {
   clock.advance(2 * LIFETIME_MS);
   const recent = await createHost(offline);
   await create(recent);
-  await cleanUp(database, clock.now());
+  await cleanUp({ database, hub: idleHub }, clock.now());
   const rows = await database.select({ machineId: pairings.machineId }).from(pairings);
   expect(rows).toEqual([{ machineId: recent.machineId }]);
 });

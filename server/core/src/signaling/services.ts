@@ -8,6 +8,7 @@ import { createRelayLeaseStore } from "../store/relay-leases.ts";
 import { createStoredRelayUsage } from "../store/relay-usage.ts";
 import type { Clock } from "../support/clock.ts";
 import type { Log } from "../support/log.ts";
+import { confirmGrant } from "./admission.ts";
 import type { RoomServices } from "./room.ts";
 
 export type RoomDependencies = {
@@ -33,6 +34,7 @@ export function createRoomServices(dependencies: RoomDependencies): RoomServices
       relayMinutesPerMonth === null
         ? null
         : createStoredRelayUsage(database, relayMinutesPerMonth * 60),
+    confirmGrant: (viewer, grant) => confirmGrant({ database, clock }, viewer, grant),
     machineIssuers: (machineId) => listMachineIssuers(database, machineId, clock.now()),
     machineSeen: (machineId, at) => recordMachineSeen(database, machineId, at),
   };

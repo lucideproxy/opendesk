@@ -1,9 +1,12 @@
-import { expect, test } from "bun:test";
+import { expect, mock, test } from "bun:test";
+import { generateSigningKey, signGrant } from "@opendesk/grants";
 import { cleanUp } from "../src/cleanup.ts";
 import * as schema from "../src/database/schema.ts";
+import { admit, confirmGrant } from "../src/signaling/admission.ts";
 import { findSignedInBrowser, listDevices, saveDevice } from "../src/store/devices.ts";
 import { listMachineIssuers } from "../src/store/issuers.ts";
 import { sessionRequest } from "./contract/support/messages.ts";
+import { createTestClock } from "./support/clock.ts";
 import { createTestDatabase } from "./support/database.ts";
 import { BROWSER, createFakeRoom, createRelayProvider } from "./support/fake-room.ts";
 
@@ -54,6 +57,7 @@ test("a browser has access for as long as its sign-in lasts", async () => {
   ]);
   const phone = { userId: USER, key: "phone" };
   expect(await findSignedInBrowser(database, phone, NOW)).toEqual({
+    key: "phone",
     label: "phone",
     signedInAt: NOW.getTime(),
   });
@@ -73,15 +77,55 @@ test("a sign-in that has ended can't register a browser", async () => {
   expect(await listMachineIssuers(database, MACHINE, NOW)).toEqual([]);
 });
 
-test("cleaning up forgets browsers whose sign-in has expired", async () => {
+test("cleaning up tells the machines which sign-ins have expired", async () => {
   const { database, signIn, register } = await createAccount();
   await signIn("short", 1);
   await signIn("long", 24);
   await register("phone", "short");
   await register("laptop", "long");
-  await cleanUp(database, LATER);
-  const left = await database.select({ key: schema.devices.key }).from(schema.devices);
-  expect(left).toEqual([{ key: "laptop" }]);
+  await database.insert(schema.devices).values({
+    userId: USER,
+    key: "from before",
+    label: "Old browser",
+    createdAt: NOW.getTime(),
+  });
+  const keysLeft = async () =>
+    (await database.select({ key: schema.devices.key }).from(schema.devices))
+      .map(({ key }) => key)
+      .toSorted();
+
+  const unreachable = { disconnectIssuer: () => Promise.reject(new Error("unreachable")) };
+  await expect(cleanUp({ database, hub: unreachable }, LATER)).rejects.toThrow();
+  expect(await keysLeft()).toEqual(["from before", "laptop", "phone"]);
+
+  const disconnectIssuer = mock((_machineId: string, _issuer: string) => Promise.resolve());
+  await cleanUp({ database, hub: { disconnectIssuer } }, LATER);
+  expect(disconnectIssuer.mock.calls).toEqual([[MACHINE, "phone"]]);
+  expect(await keysLeft()).toEqual(["from before", "laptop"]);
+});
+
+test("an open connection can't start sessions once its sign-in has expired", async () => {
+  const { database, signIn, register } = await createAccount();
+  const key = await generateSigningKey();
+  await signIn("short", 1);
+  await register(key.publicKey, "short");
+  const clock = createTestClock(NOW.getTime());
+  const services = { database, clock, publicOrigin: "https://opendesk.example" };
+  const grantNow = async (sub = USER) => {
+    const claims = { sub, aud: MACHINE, vk: key.publicKey, perm: ["view" as const] };
+    return signGrant(key, claims, { now: clock.now() });
+  };
+  const token = await grantNow();
+  const viewer = await admit(services, { machineId: MACHINE, role: "viewer", token });
+  if (viewer.role !== "viewer") throw new Error("not a viewer");
+  const browser = { key: key.publicKey, label: key.publicKey, signedInAt: NOW.getTime() };
+  expect(await confirmGrant(services, viewer, token)).toEqual({ browser });
+
+  clock.advance(HOUR_MS / 2);
+  expect(await confirmGrant(services, viewer, token)).toBeNull();
+  expect(await confirmGrant(services, viewer, await grantNow())).toEqual({ browser });
+  clock.advance(HOUR_MS);
+  expect(await confirmGrant(services, viewer, await grantNow())).toBeNull();
 });
 
 test("the host hears which signed-in browser is asking", async () => {

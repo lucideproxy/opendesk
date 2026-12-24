@@ -70,7 +70,7 @@ func TestRemovedBrowsersNeedALaterSignIn(t *testing.T) {
 	}
 	issuer.SignedInAt = removedAt.UnixMilli() + 1
 	must(t, restarted.Add(issuer))
-	if _, trusted := restarted.Find(issuer.Key); !trusted || len(store.record.Removals) != 0 {
+	if _, trusted := restarted.Find(issuer.Key); !trusted {
 		t.Fatalf("a later sign-in left %+v", store.record)
 	}
 }
@@ -85,25 +85,21 @@ func TestASignInFromAFastClockStaysRemoved(t *testing.T) {
 	}
 }
 
-func TestTheNewestRemovalsAreRemembered(t *testing.T) {
-	store := &memory{}
-	access := NewAccess(AccessRecord{Account: true}, store.save)
-	var removed []Issuer
-	for index := range maxRemovals + 1 {
-		issuer := browser(removedAt)
-		must(t, access.Add(issuer))
-		must(t, access.Remove(issuer.Key, removedAt.Add(time.Duration(index)*24*time.Hour)))
-		removed = append(removed, issuer)
+func TestARemovalRefusesEveryKeyOfAnOlderSignIn(t *testing.T) {
+	access := NewAccess(AccessRecord{Account: true}, (&memory{}).save)
+	removed, kept := browser(removedAt.Add(-time.Hour)), browser(removedAt.Add(-time.Hour))
+	must(t, access.Add(removed))
+	must(t, access.Add(kept))
+	must(t, access.Remove(removed.Key, removedAt))
+	if err := access.Add(browser(removedAt.Add(-time.Hour))); !errors.Is(err, ErrRemoved) {
+		t.Fatalf("a fresh key from the same sign-in returned %v", err)
 	}
-	if len(store.record.Removals) != maxRemovals {
-		t.Fatalf("remembers %d removals", len(store.record.Removals))
+	must(t, access.Add(kept))
+	must(t, access.Remove(kept.Key, removedAt.Add(-time.Minute)))
+	if err := access.Add(browser(removedAt)); !errors.Is(err, ErrRemoved) {
+		t.Fatalf("an earlier removal replaced the later one: %v", err)
 	}
-	for _, issuer := range removed[1:] {
-		if err := access.Add(issuer); !errors.Is(err, ErrRemoved) {
-			t.Fatalf("a remembered browser returned %v", err)
-		}
-	}
-	must(t, access.Add(removed[0]))
+	must(t, access.Add(browser(removedAt.Add(time.Millisecond))))
 }
 
 func TestWhatTheServerRemovesMayComeBack(t *testing.T) {
@@ -116,7 +112,7 @@ func TestWhatTheServerRemovesMayComeBack(t *testing.T) {
 		issuer := browser(removedAt)
 		must(t, access.Add(issuer))
 		must(t, remove(access, issuer.Key))
-		if len(store.record.Issuers) != 0 || len(store.record.Removals) != 0 {
+		if len(store.record.Issuers) != 0 || store.record.RemovedAt != 0 {
 			t.Fatalf("%s: saved %+v", name, store.record)
 		}
 		must(t, access.Add(issuer))
@@ -195,7 +191,7 @@ func TestAFailedRemovalIsSavedLater(t *testing.T) {
 	store.err = nil
 	must(t, access.SavePending())
 	if saved := store.record; len(saved.Issuers) != 1 || saved.Issuers[0].Key != kept.Key ||
-		len(saved.Removals) != 1 || saved.Removals[0].Key != gone.Key {
+		saved.RemovedAt != removedAt.UnixMilli() {
 		t.Fatalf("saved %+v", saved)
 	}
 }

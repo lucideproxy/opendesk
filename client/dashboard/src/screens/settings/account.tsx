@@ -1,3 +1,4 @@
+import { MIN_PASSWORD_LENGTH } from "@opendesk/protocol";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { auth, expectAuth } from "../../api/auth.ts";
@@ -50,7 +51,7 @@ function PasswordDialog({ onClose, onChanged }: { onClose: () => void; onChanged
         name="next"
         type="password"
         autoComplete="new-password"
-        minLength={8}
+        minLength={MIN_PASSWORD_LENGTH}
         required
       />
       {task.error ? <ErrorNotice message={task.error} /> : null}

@@ -33,18 +33,24 @@ export class ApiClient {
     };
   }
 
-  async request(method: string, path: string, options: RequestOptions = {}): Promise<Reply> {
+  request(method: string, path: string, options: RequestOptions = {}): Promise<Reply> {
+    if (options.body === undefined) return this.send(method, path, undefined, options.headers);
+    const headers = { "content-type": "application/json", ...options.headers };
+    return this.send(method, path, JSON.stringify(options.body), headers);
+  }
+
+  async send(
+    method: string,
+    path: string,
+    text: string | undefined,
+    headers: Record<string, string> = {},
+  ): Promise<Reply> {
     const cookie = [...this.#cookies].map(([name, value]) => `${name}=${value}`).join("; ");
     const response = await fetch(new URL(path, this.#server.baseUrl), {
       method,
       redirect: "manual",
-      headers: {
-        ...this.#headers,
-        ...(cookie && { cookie }),
-        ...(options.body !== undefined && { "content-type": "application/json" }),
-        ...options.headers,
-      },
-      ...(options.body !== undefined && { body: JSON.stringify(options.body) }),
+      headers: { ...this.#headers, ...(cookie && { cookie }), ...headers },
+      ...(text !== undefined && { body: text }),
     });
     for (const line of response.headers.getSetCookie()) this.#storeCookie(line);
     const body = parseBody(await response.text());

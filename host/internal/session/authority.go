@@ -39,12 +39,13 @@ func (a Authority) admit(request protocol.SessionRequest, now time.Time) (admitt
 		admitted, err = a.checkGrant(request.Grant, issuer, now)
 		return admitted, false, err
 	}
-	if request.Browser == nil || !a.Access.BelongsToAccount() {
+	browser := request.Browser
+	if browser == nil || browser.Key != issuerKey || !a.Access.BelongsToAccount() {
 		return viewer{}, false, errUntrusted
 	}
 	issuer := trust.Issuer{
-		Key: issuerKey, Kind: protocol.IssuerDevice, Label: request.Browser.Label,
-		AddedAt: now.Unix(), SignedInAt: request.Browser.SignedInAt,
+		Key: browser.Key, Kind: protocol.IssuerDevice, Label: browser.Label,
+		AddedAt: now.Unix(), SignedInAt: browser.SignedInAt,
 	}
 	admitted, err = a.checkGrant(request.Grant, issuer, now)
 	if err != nil {

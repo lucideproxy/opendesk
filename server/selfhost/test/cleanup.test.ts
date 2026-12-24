@@ -39,7 +39,8 @@ describe("scheduled cleanup", () => {
         pairing("expired", NOW.getTime() - HOUR_MS),
         pairing("open", NOW.getTime() + 60_000),
       ]);
-    const stop = scheduleCleanup(database, { now: () => NOW }, jsonLog);
+    const hub = { disconnectIssuer: () => Promise.resolve() };
+    const stop = scheduleCleanup({ database, hub }, { now: () => NOW }, jsonLog);
     await stop();
     const left = await database.select({ id: schema.pairings.id }).from(schema.pairings);
     expect(left).toEqual([{ id: "open" }]);

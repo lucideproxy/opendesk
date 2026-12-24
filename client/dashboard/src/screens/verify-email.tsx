@@ -13,7 +13,10 @@ const LINK_ENDED = "This link no longer works. Sign in to get a new one.";
 const ENDED_CODES = ["INVALID_TOKEN", "TOKEN_EXPIRED"];
 
 async function confirmEmail(token: string): Promise<void> {
-  const result = await auth.verifyEmail({ query: { token } });
+  const result = await auth.$fetch<unknown, { code?: string }>("/verify-email", {
+    method: "POST",
+    body: { token },
+  });
   if (ENDED_CODES.includes(result.error?.code ?? "")) throw new UserFacingError(LINK_ENDED);
   requireSuccess(result);
 }

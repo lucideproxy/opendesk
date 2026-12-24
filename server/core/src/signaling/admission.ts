@@ -15,7 +15,8 @@ export type AdmissionRequest = {
   role: string | undefined;
   token: string | null;
 };
-type TrustedUser = { user: string; accountId: string; browser: SignedInBrowser | null };
+export type Vouching = { browser: SignedInBrowser | null };
+type TrustedUser = Vouching & { user: string; accountId: string };
 type AdmissionServices = { database: Database; clock: Clock; publicOrigin: string };
 
 export async function admit(
@@ -69,11 +70,24 @@ async function admitViewer(
     machineId: machine.id,
     ready: false,
     issuer,
-    browser: trusted.browser,
     userHash: await sha256(trusted.user),
     accountHash: await sha256(`user\n${trusted.accountId}`),
     sessions: [],
   };
+}
+
+export async function confirmGrant(
+  { database, clock }: Pick<AdmissionServices, "database" | "clock">,
+  { machineId, issuer, userHash }: ViewerPeer,
+  grant: string,
+): Promise<Vouching | null> {
+  const now = clock.now();
+  const claims = await verifyGrant(grant, issuer, machineId, { now });
+  const machine = claims && (await findMachine(database, machineId));
+  if (!machine) return null;
+  const trusted = await findTrustedUser(database, machine, { issuer, subject: claims.sub, now });
+  if (!trusted || (await sha256(trusted.user)) !== userHash) return null;
+  return { browser: trusted.browser };
 }
 
 async function findTrustedUser(

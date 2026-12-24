@@ -59,6 +59,7 @@ type SessionRequest struct {
 }
 
 type SignedInBrowser struct {
+	Key        string `json:"key"`
 	Label      string `json:"label"`
 	SignedInAt int64  `json:"signedInAt"`
 }

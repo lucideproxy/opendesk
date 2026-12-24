@@ -1,3 +1,4 @@
+import { MIN_PASSWORD_LENGTH } from "@opendesk/protocol";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
@@ -29,6 +30,7 @@ export type AuthDependencies = {
 export type SignedInUser = { userId: string; sessionId: string };
 export type Auth = {
   handle(request: Request): Promise<Response>;
+  confirmEmail(token: string, headers: Headers): Promise<Response>;
   signedInUser(headers: Headers): Promise<SignedInUser | null>;
 };
 
@@ -45,6 +47,7 @@ export function createAuth(dependencies: AuthDependencies): Auth {
     emailAndPassword: {
       enabled: true,
       password: passwords,
+      minPasswordLength: MIN_PASSWORD_LENGTH,
       requireEmailVerification: mail !== null,
       revokeSessionsOnPasswordReset: true,
       resetPasswordTokenExpiresIn: RESET_LIFETIME_MINUTES * 60,
@@ -63,7 +66,7 @@ export function createAuth(dependencies: AuthDependencies): Auth {
       ...(mail && { sendVerificationEmail: mail.sendConfirmation }),
     },
     verification: { storeIdentifier: "hashed" },
-    disabledPaths: ["/verify-password", ...(mail ? [] : MAIL_PATHS)],
+    disabledPaths: mail ? [] : MAIL_PATHS,
     hooks: {
       before: createAuthMiddleware(async ({ path }) => {
         if (!path.startsWith("/sign-up")) return;
@@ -112,6 +115,11 @@ export function createAuth(dependencies: AuthDependencies): Auth {
   });
   return {
     handle: (request) => auth.handler(request),
+    confirmEmail(token, headers) {
+      const url = new URL(`${AUTH_PATH}/verify-email`, configuration.publicOrigin);
+      url.searchParams.set("token", token);
+      return auth.handler(new Request(url, { headers }));
+    },
     async signedInUser(headers) {
       const found = await auth.api.getSession({ headers });
       return found && { userId: found.user.id, sessionId: found.session.id };

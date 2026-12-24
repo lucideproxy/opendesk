@@ -2,6 +2,8 @@ import * as v from "valibot";
 import { Digest, Id, MachineName, Platform, PublicKey, Token } from "./ids.ts";
 import { Route } from "./routes.ts";
 
+export const MIN_PASSWORD_LENGTH = 10;
+
 export const IssuerKind = v.picklist(["device", "project"]);
 export type IssuerKind = v.InferOutput<typeof IssuerKind>;
 

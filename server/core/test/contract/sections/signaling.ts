@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { randomId } from "@opendesk/grants";
+import { generateSigningKey, randomId } from "@opendesk/grants";
 import { Machine, type SignalingMessage } from "@opendesk/protocol";
 import * as v from "valibot";
 import { expectBody } from "../support/client.ts";
@@ -8,6 +8,7 @@ import { sessionAnswer, sessionOffer, sessionRequest } from "../support/messages
 import {
   addProject,
   createDeviceUser,
+  grantFor,
   type Issuer,
   pairHost,
   projectClient,
@@ -15,6 +16,7 @@ import {
   signUp,
 } from "../support/people.ts";
 import { openHost, openRoom, openViewer } from "../support/rooms.ts";
+import { openSocket } from "../support/socket.ts";
 import { COTURN_SECRET, COTURN_URLS, type Section } from "../support/server.ts";
 
 async function readMachine({ client }: Issuer): Promise<Machine | undefined> {
@@ -68,13 +70,29 @@ export const signalingSection: Section = ({ describe, test }, server) => {
       assert.equal((await host.next("session.request")).browser?.label, label);
     });
 
+    test("only vouches for the key that is signed in", async () => {
+      const { issuer, machine, host, viewer, grant } = await openRoom(server());
+      const planted = await generateSigningKey();
+      const forged = await grantFor(planted, machine.machineId);
+      const replayed = await openSocket(server(), machine.machineId, "viewer", grant);
+      for (const socket of [viewer, replayed.socket]) {
+        socket.send(sessionRequest(forged, "coturn"));
+        assert.equal((await socket.next("session.reject")).code, "unauthorized");
+      }
+      const own = sessionRequest(grant, "coturn");
+      viewer.send(own);
+      const forwarded = await host.next("session.request");
+      assert.equal(forwarded.sessionId, own.sessionId);
+      assert.equal(forwarded.browser?.key, issuer.key.publicKey);
+    });
+
     test("never vouches for the users of a project", async () => {
       const key = await addProject(await signUp(server()));
       const customer = await projectClient(server(), key, "customer-1");
       const machine = await pairHost(server(), customer);
       const { socket: host } = await openHost(server(), machine);
       const { socket, grant } = await openViewer(server(), machine, customer);
-      const browser = { label: "Forged", signedInAt: Date.now() };
+      const browser = { key: customer.key.publicKey, label: "Forged", signedInAt: Date.now() };
       socket.send(sessionRequest(grant, "coturn", { browser }));
       assert.equal((await host.next("session.request")).browser, undefined);
     });

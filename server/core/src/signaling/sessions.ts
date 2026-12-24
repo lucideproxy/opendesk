@@ -9,6 +9,7 @@ import {
 import type * as v from "valibot";
 import type { RateLimiter } from "../limits/limiter.ts";
 import { describeError } from "../support/log.ts";
+import type { Vouching } from "./admission.ts";
 import type { Member, RoomMembers } from "./members.ts";
 import { send, sendError } from "./outbox.ts";
 import type { ViewerPeer } from "./peers.ts";
@@ -18,7 +19,9 @@ import { concernsSession, findSession, withoutSession, withSession } from "./vie
 export type SessionServices = LeaseServices & {
   routes: readonly Route[];
   limiter: RateLimiter;
+  confirmGrant: (viewer: ViewerPeer, grant: string) => Promise<Vouching | null>;
 };
+type Refusal = ServerErrorCode | "unauthorized";
 type SessionRequest = v.InferOutput<typeof SessionRequestSchema>;
 
 export class RoomSessions {
@@ -95,17 +98,22 @@ export class RoomSessions {
     const viewer = this.#members.viewerAt(reserved.id, request.sessionId, request.attempt);
     if (!viewer) return;
     viewer.connection.savePeer(withoutSession(viewer.peer, request.sessionId));
-    sendError(viewer.connection, refusal, request.sessionId);
+    if (refusal === "unauthorized") {
+      const { sessionId, attempt } = request;
+      send(viewer.connection, { type: "session.reject", sessionId, attempt, code: refusal });
+    } else {
+      sendError(viewer.connection, refusal, request.sessionId);
+    }
   }
 
-  async #offerRoute(
-    { id: viewerId, machineId, accountHash, userHash, browser }: ViewerPeer,
-    request: SessionRequest,
-  ): Promise<ServerErrorCode | null> {
+  async #offerRoute(peer: ViewerPeer, request: SessionRequest): Promise<Refusal | null> {
+    const { id: viewerId, machineId, accountHash, userHash } = peer;
     const { sessionId, attempt, route } = request;
     if (!this.#members.liveHost()) return "host-offline";
     if (!this.#services.routes.includes(route)) return "route-unavailable";
     if (!(await this.#mayRequest(machineId, userHash))) return "rate-limited";
+    const vouching = await this.#services.confirmGrant(peer, request.grant);
+    if (!vouching) return "unauthorized";
     const issued = await this.#leases.issue({ route, machineId, accountHash, userHash });
     if (typeof issued === "string") return issued;
 
@@ -120,6 +128,7 @@ export class RoomSessions {
     const relayOnly = isRelayRoute(route);
     const offered = { sessionId, attempt, route, relayOnly, iceServers };
     send(viewer.connection, { type: "session.ice", ...offered });
+    const { browser } = vouching;
     send(host.connection, { ...request, iceServers, ...(browser && { browser }) });
     return null;
   }

@@ -64,6 +64,7 @@ export const SessionRequest = v.object({
 });
 
 export const SignedInBrowser = v.object({
+  key: PublicKey,
   label: MachineName,
   signedInAt: v.pipe(v.number(), v.integer(), v.minValue(0)),
 });
