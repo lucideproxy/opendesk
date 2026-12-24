@@ -19,24 +19,23 @@ type Access struct {
 	Name        string
 	Fingerprint string
 	AddedAt     time.Time
+	IsService   bool
 }
 
 type State struct {
-	Status       Status
-	MachineName  string
-	ViewerName   string
-	PairingCode  string
-	RecoveryCode string
-	Notice       string
-	Problem      string
+	Status      Status
+	MachineName string
+	ViewerName  string
+	PairingCode string
+	Notice      string
+	Problem     string
 
 	Server          string
 	NeedsServer     bool
 	CanChangeServer bool
 	CanStartOver    bool
 
-	Access               []Access
-	CanRenewRecoveryCode bool
+	Access []Access
 
 	CanStartAtLogin bool
 	StartAtLogin    bool
@@ -46,18 +45,17 @@ type State struct {
 }
 
 type Actions struct {
-	SetServer           func(address string) error
-	StartOver           func()
-	Pair                func()
-	Disconnect          func()
-	DismissRecoveryCode func()
-	RenewRecoveryCode   func()
-	RemoveAccess        func(id string)
-	DismissNotice       func()
-	SetStartAtLogin     func(enabled bool)
-	SetVirtualMonitor   func(enabled bool)
-	Quit                func()
-	Stop                func()
+	SetServer         func(address string) error
+	StartOver         func()
+	Pair              func()
+	Unpair            func()
+	Disconnect        func()
+	RemoveAccess      func(id string)
+	DismissNotice     func()
+	SetStartAtLogin   func(enabled bool)
+	SetVirtualMonitor func(enabled bool)
+	Quit              func()
+	Stop              func()
 }
 
 type Tray interface {

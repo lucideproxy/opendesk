@@ -366,40 +366,21 @@ func TestSignalingDropKeepsTheSession(t *testing.T) {
 	}
 }
 
-func TestEnrollmentTrustsANewDevice(t *testing.T) {
+func TestASignedInBrowserGetsAccess(t *testing.T) {
 	h := startHost(t)
-	device := trust.NewSigningKey()
-	v := h.newViewer(t, "user-1")
-	v.issuer = device
-	enroll := func(signer trust.SigningKey, deviceKey string) string {
-		token, err := trust.Enrollment{MachineID: testMachine, DeviceKey: deviceKey, Label: "Laptop"}.Sign(signer, testValidity)
-		must(t, err)
-		return token
-	}
-	for name, enrollment := range map[string]string{
-		"another recovery key": enroll(trust.NewSigningKey(), device.PublicKey()),
-		"another device":       enroll(h.recovery.SigningKey, trust.NewSigningKey().PublicKey()),
-	} {
-		v.enrollment = enrollment
-		v.request()
-		if reject := nextMessageAny(v).(protocol.SessionReject); reject.Code != protocol.RejectUnauthorized {
-			t.Fatalf("%s: rejected with %s", name, reject.Code)
-		}
-	}
-	if len(h.access.Issuers()) != 1 {
-		t.Fatal("a refused enrollment was trusted")
-	}
-	v.enrollment = enroll(h.recovery.SigningKey, device.PublicKey())
-	v.request()
-	enrolled := nextMessage[protocol.SessionEnrolled](v)
-	if !trust.VerifyEnrolled(h.recovery.MACKey, testMachine, h.relay.hostKey, device.PublicKey(), enrolled.Proof) {
-		t.Fatal("the enrollment proof does not verify")
-	}
-	v.answer(v.offered())
-	v.awaitOpen()
-	eventually(t, "the viewer's name", func() bool { return slices.Contains(h.viewerNames(), "Laptop") })
-	v.enrollment = ""
+	v := h.newSignedInViewer(t, time.Now())
 	v.connect()
+	eventually(t, "the viewer's name", func() bool { return slices.Contains(h.viewerNames(), "Laptop") })
+	added, trusted := h.access.Find(v.issuer.PublicKey())
+	if !trusted || added.Kind != protocol.IssuerDevice || added.Label != "Laptop" ||
+		added.SignedInAt != v.browser.SignedInAt || time.Since(time.Unix(added.AddedAt, 0)) > time.Minute {
+		t.Fatalf("added %+v", added)
+	}
+	v.browser = nil
+	v.connect()
+	if len(h.access.Issuers()) != 2 {
+		t.Fatalf("trusts %+v", h.access.Issuers())
+	}
 }
 
 func TestMissingPermissionsKeepTheSessionOpen(t *testing.T) {

@@ -22,8 +22,8 @@ func (m *memory) save(record AccessRecord) error {
 	return m.err
 }
 
-func device(enrolledAt time.Time) Issuer {
-	return Issuer{Key: NewSigningKey().PublicKey(), Kind: protocol.IssuerDevice, EnrolledAt: enrolledAt.Unix()}
+func browser(signedInAt time.Time) Issuer {
+	return Issuer{Key: NewSigningKey().PublicKey(), Kind: protocol.IssuerDevice, SignedInAt: signedInAt.UnixMilli()}
 }
 
 func must(t *testing.T, err error) {
@@ -52,62 +52,83 @@ func TestFingerprintFixtures(t *testing.T) {
 	}
 }
 
-func TestRemovedKeysNeedALaterEnrollment(t *testing.T) {
+func TestRemovedBrowsersNeedALaterSignIn(t *testing.T) {
 	store := &memory{}
-	access := NewAccess(AccessRecord{}, store.save)
-	issuer := device(removedAt.Add(-time.Minute))
-	must(t, access.Enroll(issuer))
-	must(t, access.Remove([]string{issuer.Key}, removedAt))
-	restarted := NewAccess(store.record, store.save)
-	for offset, want := range map[time.Duration]error{
-		-time.Minute: ErrRemoved, 0: ErrRemoved,
-	} {
-		issuer.EnrolledAt = removedAt.Add(offset).Unix()
-		if err := restarted.Enroll(issuer); !errors.Is(err, want) {
-			t.Fatalf("a token from %s returned %v", offset, err)
+	access := NewAccess(AccessRecord{Account: true}, store.save)
+	issuer := browser(removedAt.Add(-time.Hour))
+	must(t, access.Add(issuer))
+	must(t, access.Remove(issuer.Key, removedAt))
+	restarted := NewAccess(reload(t, store.record), store.save)
+	for _, offset := range []time.Duration{-time.Hour, -time.Millisecond, 0} {
+		issuer.SignedInAt = removedAt.Add(offset).UnixMilli()
+		if err := restarted.Add(issuer); !errors.Is(err, ErrRemoved) {
+			t.Fatalf("a sign-in from %s returned %v", offset, err)
 		}
 	}
 	if len(restarted.Issuers()) != 0 {
-		t.Fatal("a replayed enrollment was trusted")
+		t.Fatal("a removed browser came back")
 	}
-	issuer.EnrolledAt = removedAt.Unix() + 1
-	must(t, restarted.Enroll(issuer))
-	if _, trusted := restarted.Find(issuer.Key); !trusted {
-		t.Fatal("a new enrollment was refused")
-	}
-}
-
-func TestTokenFromAFastClockCannotBeReplayed(t *testing.T) {
-	access := NewAccess(AccessRecord{}, (&memory{}).save)
-	issuer := device(removedAt.Add(-time.Minute))
-	must(t, access.Enroll(issuer))
-	issuer.EnrolledAt = removedAt.Add(50 * time.Second).Unix()
-	must(t, access.Enroll(issuer))
-	must(t, access.Remove([]string{issuer.Key}, removedAt))
-	if err := access.Enroll(issuer); !errors.Is(err, ErrRemoved) {
-		t.Fatalf("the used token returned %v", err)
+	issuer.SignedInAt = removedAt.UnixMilli() + 1
+	must(t, restarted.Add(issuer))
+	if _, trusted := restarted.Find(issuer.Key); !trusted || len(store.record.Removals) != 0 {
+		t.Fatalf("a later sign-in left %+v", store.record)
 	}
 }
 
-func TestRemovalsAreForgottenAfterTenMinutes(t *testing.T) {
+func TestASignInFromAFastClockStaysRemoved(t *testing.T) {
+	access := NewAccess(AccessRecord{Account: true}, (&memory{}).save)
+	issuer := browser(removedAt.Add(50 * time.Second))
+	must(t, access.Add(issuer))
+	must(t, access.Remove(issuer.Key, removedAt))
+	if err := access.Add(issuer); !errors.Is(err, ErrRemoved) {
+		t.Fatalf("the same sign-in returned %v", err)
+	}
+}
+
+func TestTheNewestRemovalsAreRemembered(t *testing.T) {
 	store := &memory{}
-	access := NewAccess(AccessRecord{}, store.save)
-	first, second := device(time.Time{}), device(time.Time{})
-	must(t, access.Enroll(first))
-	must(t, access.Enroll(second))
-	must(t, access.Remove([]string{first.Key}, removedAt))
-	must(t, access.Remove([]string{second.Key}, removedAt.Add(11*time.Minute)))
-	if len(store.record.Removals) != 1 || store.record.Removals[0].Key != second.Key {
-		t.Fatalf("remembers %+v", store.record.Removals)
+	access := NewAccess(AccessRecord{Account: true}, store.save)
+	var removed []Issuer
+	for index := range maxRemovals + 1 {
+		issuer := browser(removedAt)
+		must(t, access.Add(issuer))
+		must(t, access.Remove(issuer.Key, removedAt.Add(time.Duration(index)*24*time.Hour)))
+		removed = append(removed, issuer)
+	}
+	if len(store.record.Removals) != maxRemovals {
+		t.Fatalf("remembers %d removals", len(store.record.Removals))
+	}
+	for _, issuer := range removed[1:] {
+		if err := access.Add(issuer); !errors.Is(err, ErrRemoved) {
+			t.Fatalf("a remembered browser returned %v", err)
+		}
+	}
+	must(t, access.Add(removed[0]))
+}
+
+func TestWhatTheServerRemovesMayComeBack(t *testing.T) {
+	for name, remove := range map[string]func(*Access, string) error{
+		"revoked":    (*Access).Drop,
+		"not listed": func(access *Access, _ string) error { return access.KeepOnly(nil) },
+	} {
+		store := &memory{}
+		access := NewAccess(AccessRecord{Account: true}, store.save)
+		issuer := browser(removedAt)
+		must(t, access.Add(issuer))
+		must(t, remove(access, issuer.Key))
+		if len(store.record.Issuers) != 0 || len(store.record.Removals) != 0 {
+			t.Fatalf("%s: saved %+v", name, store.record)
+		}
+		must(t, access.Add(issuer))
 	}
 }
 
 func TestServerListOnlyRemoves(t *testing.T) {
 	access := NewAccess(AccessRecord{}, (&memory{}).save)
-	kept, gone, stranger := device(time.Time{}), device(time.Time{}), NewSigningKey().PublicKey()
-	must(t, access.Enroll(kept))
-	must(t, access.Enroll(gone))
-	must(t, access.KeepOnly([]string{kept.Key, stranger}, removedAt))
+	kept, gone, stranger := browser(removedAt), browser(removedAt), NewSigningKey().PublicKey()
+	must(t, access.Add(kept))
+	must(t, access.Add(gone))
+	must(t, access.KeepOnly([]string{kept.Key, stranger}))
 	if issuers := access.Issuers(); len(issuers) != 1 || issuers[0] != kept {
 		t.Fatalf("trusts %+v", issuers)
 	}
@@ -116,35 +137,32 @@ func TestServerListOnlyRemoves(t *testing.T) {
 func TestFailedSavesNeverGrantAndAlwaysRevoke(t *testing.T) {
 	store := &memory{}
 	access := NewAccess(AccessRecord{}, store.save)
-	trusted, late := device(time.Time{}), device(time.Time{})
-	must(t, access.Enroll(trusted))
+	trusted, late := browser(removedAt), browser(removedAt)
+	must(t, access.Add(trusted))
 	store.err = errors.New("keychain is locked")
-	if err := access.Enroll(late); !errors.Is(err, store.err) {
+	if err := access.Add(late); !errors.Is(err, store.err) {
 		t.Fatalf("returned %v", err)
 	}
 	if _, found := access.Find(late.Key); found {
 		t.Fatal("trusts a key that was not saved")
 	}
-	if err := access.ReplaceRecovery(RecoveryAccess{PublicKey: "x"}); !errors.Is(err, store.err) {
-		t.Fatalf("returned %v", err)
-	}
-	if _, exists := access.Recovery(); exists {
-		t.Fatal("uses a recovery key that was not saved")
-	}
-	if err := access.Remove([]string{trusted.Key}, removedAt); !errors.Is(err, store.err) {
+	if err := access.Remove(trusted.Key, removedAt); !errors.Is(err, store.err) {
 		t.Fatalf("returned %v", err)
 	}
 	if _, found := access.Find(trusted.Key); found {
 		t.Fatal("a removed key still has access")
+	}
+	if err := access.Add(trusted); !errors.Is(err, ErrRemoved) {
+		t.Fatalf("an unsaved removal is forgotten: %v", err)
 	}
 }
 
 func TestAccessIsLimited(t *testing.T) {
 	access := NewAccess(AccessRecord{}, (&memory{}).save)
 	for range maxIssuers {
-		must(t, access.Enroll(device(time.Time{})))
+		must(t, access.Add(browser(removedAt)))
 	}
-	if err := access.Enroll(device(time.Time{})); !errors.Is(err, ErrTooManyIssuers) {
+	if err := access.Add(browser(removedAt)); !errors.Is(err, ErrTooManyIssuers) {
 		t.Fatalf("returned %v", err)
 	}
 }
@@ -152,18 +170,19 @@ func TestAccessIsLimited(t *testing.T) {
 func TestAFailedRemovalIsSavedLater(t *testing.T) {
 	store := &memory{}
 	access := NewAccess(AccessRecord{}, store.save)
-	gone, kept := device(time.Time{}), device(time.Time{})
-	must(t, access.Enroll(gone))
-	must(t, access.Enroll(kept))
+	gone, kept := browser(removedAt), browser(removedAt)
+	must(t, access.Add(gone))
+	must(t, access.Add(kept))
 	must(t, access.SavePending())
 	store.err = errors.New("keychain is locked")
 	for _, item := range []struct {
 		name string
 		try  func() error
 	}{
-		{"removing", func() error { return access.Remove([]string{gone.Key}, removedAt) }},
-		{"hearing it again", func() error { return access.Remove([]string{gone.Key}, removedAt) }},
-		{"the next server list", func() error { return access.KeepOnly([]string{kept.Key}, removedAt) }},
+		{"removing", func() error { return access.Remove(gone.Key, removedAt) }},
+		{"removing it again", func() error { return access.Remove(gone.Key, removedAt) }},
+		{"hearing it from the server", func() error { return access.Drop(gone.Key) }},
+		{"the next server list", func() error { return access.KeepOnly([]string{kept.Key}) }},
 		{"trying again", access.SavePending},
 	} {
 		if err := item.try(); !errors.Is(err, store.err) {
@@ -175,7 +194,8 @@ func TestAFailedRemovalIsSavedLater(t *testing.T) {
 	}
 	store.err = nil
 	must(t, access.SavePending())
-	if issuers := store.record.Issuers; len(issuers) != 1 || issuers[0].Key != kept.Key {
-		t.Fatalf("saved %+v", issuers)
+	if saved := store.record; len(saved.Issuers) != 1 || saved.Issuers[0].Key != kept.Key ||
+		len(saved.Removals) != 1 || saved.Removals[0].Key != gone.Key {
+		t.Fatalf("saved %+v", saved)
 	}
 }

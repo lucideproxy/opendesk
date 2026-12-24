@@ -1,5 +1,5 @@
 export type Call = { method: string; path: string; body: unknown };
-type Handler = (body: unknown) => Response;
+type Handler = (body: unknown) => Response | Promise<Response>;
 
 const calls: Call[] = [];
 let handlers = new Map<string, Handler>();

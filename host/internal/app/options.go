@@ -37,7 +37,7 @@ const (
 
 var (
 	ErrNoServer    = errors.New("no server is set, run opendesk-host pair --server https://your-server once")
-	ErrServerInUse = errors.New("remove everyone's access before changing the server")
+	ErrServerInUse = errors.New("unpair this computer before changing the server")
 	ErrStarting    = errors.New("OpenDesk can't read its saved pairing yet, try again in a moment")
 	ErrBusy        = errors.New("the host is busy, try again")
 	ErrOtherServer = errors.New("this computer is paired with another server, run opendesk-host reset first")

@@ -128,17 +128,16 @@ func (h *Host) actions(quit func()) tray.Actions {
 		}
 	}
 	return tray.Actions{
-		SetServer:           h.setServer,
-		StartOver:           h.askToStartOver,
-		Pair:                func() { command(h.pairAgain) },
-		Disconnect:          func() { command(always(h.disconnect)) },
-		DismissRecoveryCode: func() { command(always(h.dismissRecoveryCode)) },
-		RenewRecoveryCode:   func() { command(always(h.renewRecoveryCode)) },
-		RemoveAccess:        func(id string) { command(always(func() { h.removeAccess(id) })) },
-		DismissNotice:       func() { command(always(h.dismissNotice)) },
-		SetStartAtLogin:     func(enabled bool) { command(always(func() { h.setStartAtLogin(enabled) })) },
-		SetVirtualMonitor:   func(enabled bool) { command(always(func() { h.setVirtualMonitor(enabled) })) },
-		Quit:                quit,
+		SetServer:         h.setServer,
+		StartOver:         h.askToStartOver,
+		Pair:              func() { command(h.pairAgain) },
+		Unpair:            func() { command(h.unpair) },
+		Disconnect:        func() { command(always(h.disconnect)) },
+		RemoveAccess:      func(id string) { command(always(func() { h.removeAccess(id) })) },
+		DismissNotice:     func() { command(always(h.dismissNotice)) },
+		SetStartAtLogin:   func(enabled bool) { command(always(func() { h.setStartAtLogin(enabled) })) },
+		SetVirtualMonitor: func(enabled bool) { command(always(func() { h.setVirtualMonitor(enabled) })) },
+		Quit:              quit,
 	}
 }
 
@@ -204,36 +203,30 @@ func (h *Host) start(ctx context.Context) error {
 	if err != nil && !errors.Is(err, pairing.ErrUnpaired) {
 		return err
 	}
-	pending, err := h.vault.PendingServer()
-	if err != nil {
+	if h.server, err = h.chooseServer(machine); err != nil {
 		return err
-	}
-	h.server = cmp.Or(h.options.Server, pending)
-	if machine != nil {
-		h.server = cmp.Or(h.server, machine.Server)
-		if h.server != machine.Server && len(machine.Access.Issuers()) > 0 {
-			return ErrOtherServer
-		}
 	}
 	h.board.change(func(v *view) { v.started, v.canStartOver = true, false })
 	h.started = true
 	h.board.report(topicStartup, nil)
-	return h.resume(ctx, machine, pending != "")
-}
-
-func (h *Host) resume(ctx context.Context, machine *pairing.Machine, wasPairing bool) error {
 	if machine == nil {
 		h.showServer()
 		return h.startPairing(ctx)
 	}
 	h.serve(machine)
-	if err := h.reviewAccess(ctx); err != nil {
-		return err
+	return h.reviewAccess(ctx)
+}
+
+func (h *Host) chooseServer(machine *pairing.Machine) (string, error) {
+	if machine == nil {
+		pending, err := h.vault.PendingServer()
+		return cmp.Or(h.options.Server, pending), err
 	}
-	if h.job == nil && !h.hasAccess() && (wasPairing || h.server != machine.Server) {
-		return h.startPairing(ctx)
+	server := cmp.Or(h.options.Server, machine.Server)
+	if server != machine.Server && !machine.IsAbandoned() {
+		return "", ErrOtherServer
 	}
-	return nil
+	return server, nil
 }
 
 func (h *Host) serve(machine *pairing.Machine) {
@@ -256,10 +249,9 @@ func (h *Host) disconnectForGood() {
 
 func (h *Host) showMachine() {
 	h.board.change(func(v *view) {
-		v.machineName, v.issuers, v.recoverable = h.name, nil, false
+		v.machineName, v.paired, v.issuers = h.name, false, nil
 		if h.machine != nil {
-			v.issuers = h.machine.Access.Issuers()
-			_, v.recoverable = h.machine.Access.Recovery()
+			v.paired, v.issuers = !h.machine.IsAbandoned(), h.machine.Access.Issuers()
 		}
 	})
 }
@@ -275,15 +267,8 @@ func (h *Host) reviewAccess(ctx context.Context) error {
 	if h.machine.IsAbandoned() {
 		return h.startOver(ctx, nil)
 	}
-	if h.hasAccess() {
-		h.stopPairing()
-		h.server = h.machine.Server
-		h.showServer()
-	}
 	return nil
 }
-
-func (h *Host) hasAccess() bool { return h.machine != nil && len(h.machine.Access.Issuers()) > 0 }
 
 func (h *Host) signalingStopped(ctx context.Context, reason error) error {
 	if !errors.Is(reason, signaling.ErrRemoved) {
@@ -299,7 +284,7 @@ func (h *Host) startOver(ctx context.Context, reason error) error {
 	h.machine, h.outdated = nil, true
 	h.showMachine()
 	h.board.change(func(v *view) {
-		v.recoveryCode, v.problems[topicSignaling], v.problems[topicAccess] = "", nil, nil
+		v.problems[topicSignaling], v.problems[topicAccess] = nil, nil
 	})
 	err := h.startPairing(ctx)
 	if err == nil {
@@ -310,10 +295,18 @@ func (h *Host) startOver(ctx context.Context, reason error) error {
 
 func (h *Host) pairAgain(ctx context.Context) error {
 	h.stopPairing()
-	if h.hasAccess() {
+	if h.machine != nil {
 		return nil
 	}
 	return h.startPairing(ctx)
+}
+
+func (h *Host) unpair(ctx context.Context) error {
+	if h.machine == nil {
+		return nil
+	}
+	h.options.Log.Info("unpairing this computer")
+	return h.startOver(ctx, nil)
 }
 
 func (h *Host) disconnect() {
@@ -326,26 +319,6 @@ func (h *Host) removeAccess(id string) {
 	if h.connection != nil {
 		h.connection.manager.RemoveAccess(id)
 	}
-}
-
-func (h *Host) dismissRecoveryCode() {
-	h.board.change(func(v *view) { v.recoveryCode = "" })
-}
-
-func (h *Host) renewRecoveryCode() {
-	if h.machine == nil {
-		return
-	}
-	if _, recoverable := h.machine.Access.Recovery(); !recoverable {
-		return
-	}
-	code, err := h.machine.RenewRecoveryCode()
-	h.board.change(func(v *view) {
-		if err == nil {
-			v.recoveryCode = code
-		}
-	})
-	h.reportAccess(err)
 }
 
 func (h *Host) dismissNotice() {

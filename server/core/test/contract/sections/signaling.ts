@@ -5,7 +5,15 @@ import { Machine, type SignalingMessage } from "@opendesk/protocol";
 import * as v from "valibot";
 import { expectBody } from "../support/client.ts";
 import { sessionAnswer, sessionOffer, sessionRequest } from "../support/messages.ts";
-import { createDeviceUser, type Issuer, pairHost } from "../support/people.ts";
+import {
+  addProject,
+  createDeviceUser,
+  type Issuer,
+  pairHost,
+  projectClient,
+  proofOf,
+  signUp,
+} from "../support/people.ts";
 import { openHost, openRoom, openViewer } from "../support/rooms.ts";
 import { COTURN_SECRET, COTURN_URLS, type Section } from "../support/server.ts";
 
@@ -50,6 +58,27 @@ export const signalingSection: Section = ({ describe, test }, server) => {
       }
     });
 
+    test("tells the host the name of a signed-in browser in any script", async () => {
+      const { issuer, machine, host } = await openRoom(server());
+      const label = "Büro 电脑 🖥️";
+      const body = { proof: await proofOf(issuer.key), label };
+      assert.equal((await issuer.client.post("/api/devices", body)).status, 201);
+      const { socket, grant } = await openViewer(server(), machine, issuer);
+      socket.send(sessionRequest(grant, "coturn"));
+      assert.equal((await host.next("session.request")).browser?.label, label);
+    });
+
+    test("never vouches for the users of a project", async () => {
+      const key = await addProject(await signUp(server()));
+      const customer = await projectClient(server(), key, "customer-1");
+      const machine = await pairHost(server(), customer);
+      const { socket: host } = await openHost(server(), machine);
+      const { socket, grant } = await openViewer(server(), machine, customer);
+      const browser = { label: "Forged", signedInAt: Date.now() };
+      socket.send(sessionRequest(grant, "coturn", { browser }));
+      assert.equal((await host.next("session.request")).browser, undefined);
+    });
+
     test("hands both sides the same relay credentials", async () => {
       const { host, viewer, grant } = await openRoom(server());
       const forged = [{ urls: ["turn:evil.example"], username: "x", credential: "y" }];
@@ -69,7 +98,10 @@ export const signalingSection: Section = ({ describe, test }, server) => {
       assert.equal(relay.credential, signature);
 
       const forwarded = await host.next("session.request");
-      assert.deepEqual(forwarded, { ...request, iceServers: ice.iceServers });
+      const { browser, ...rest } = forwarded;
+      assert.deepEqual(rest, { ...request, iceServers: ice.iceServers });
+      assert.equal(browser?.label, "Laptop");
+      assert.ok(Math.abs(Date.now() - browser.signedInAt) < 60_000);
       assert.equal(forwarded.video.cursor, "local");
     });
 

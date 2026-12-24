@@ -19,7 +19,7 @@ type QuickSwitcherProps = { open: boolean; onOpenChange: (open: boolean) => void
 const PAGES = [...SECTIONS, { href: "/pair", label: "Pair a machine", icon: Plus }];
 
 export function QuickSwitcher({ open, onOpenChange }: QuickSwitcherProps) {
-  const machines = useMachines().data?.machines ?? [];
+  const machines = useMachines().data ?? [];
 
   function go(href: string) {
     onOpenChange(false);

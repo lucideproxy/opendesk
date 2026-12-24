@@ -30,8 +30,8 @@ type testHost struct {
 	monitors *fakeMonitors
 	issuer   trust.SigningKey
 	access   *trust.Access
-	recovery trust.RecoveryKeys
 	online   chan struct{}
+	changes  chan error
 
 	lock        sync.Mutex
 	prepare     func() *fakeSource
@@ -66,18 +66,18 @@ func (h *testHost) tuneNetwork(settings *webrtc.SettingEngine) {
 
 func startHost(t *testing.T) *testHost {
 	t.Helper()
+	return startHostPairedWith(t, protocol.IssuerDevice)
+}
+
+func startHostPairedWith(t *testing.T, kind protocol.IssuerKind) *testHost {
+	t.Helper()
 	hostKey, issuer := trust.NewSigningKey(), trust.NewSigningKey()
-	recovery, err := trust.NewRecoverySecret().Derive(testMachine)
-	if err != nil {
-		t.Fatal(err)
-	}
 	access := trust.NewAccess(trust.AccessRecord{
-		Issuers:  []trust.Issuer{{Key: issuer.PublicKey(), Kind: protocol.IssuerDevice}},
-		Recovery: new(recovery.Access()),
+		Account: kind == protocol.IssuerDevice, Issuers: []trust.Issuer{{Key: issuer.PublicKey(), Kind: kind}},
 	}, func(trust.AccessRecord) error { return nil })
 	h := &testHost{
-		relay: newRelay(t, hostKey.PublicKey()), issuer: issuer, access: access, recovery: recovery,
-		monitors: newFakeMonitors(), online: make(chan struct{}, 16), prepare: newFakeSource, problems: map[Problem]error{},
+		relay: newRelay(t, hostKey.PublicKey()), issuer: issuer, access: access,
+		monitors: newFakeMonitors(), online: make(chan struct{}, 16), changes: make(chan error, 64), prepare: newFakeSource, problems: map[Problem]error{},
 	}
 	log := slog.New(slog.DiscardHandler)
 	var client *signaling.Client
@@ -86,7 +86,7 @@ func startHost(t *testing.T) *testHost {
 		Log:       log, Send: func(message protocol.Message) error { return client.Send(message) },
 		OpenSource: h.openSource, OpenInjector: h.openInjector, OpenCursor: h.openCursor,
 		Monitor: h.monitors.keeper, TuneNetwork: h.tuneNetwork,
-		OnViewer: h.noteViewer, OnAccess: func(error) {}, OnProblem: h.noteProblem,
+		OnViewer: h.noteViewer, OnAccess: func(err error) { h.changes <- err }, OnProblem: h.noteProblem,
 	})
 	timing := signaling.DefaultTiming
 	timing.FirstRetry, timing.LongestRetry = 50*time.Millisecond, 100*time.Millisecond

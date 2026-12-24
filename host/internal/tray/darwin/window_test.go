@@ -91,24 +91,10 @@ func TestTheCodeIsCopiedAndTheButtonSaysSo(t *testing.T) {
 	r.expect(t, "copy ABCDE-FGHJK-MNPQR-STVWX")
 }
 
-func TestTheRecoveryCodeIsShownCopiedAndSaved(t *testing.T) {
-	const code = "01234-56789-ABCDE-FGHJK-MNPQR-S"
-	target, r := newRecordedTray()
-	var got string
-	onWindows(t, target, func(built appWindows) {
-		built.home.fill(home(paired(tray.StatusReady, code)))
-		got = built.home.describe()
-		built.home.click("Copy Code")
-		built.home.click("I've Saved It")
-	})
-	describes(t, got, "label Save your recovery code", "label "+code)
-	r.expect(t, "copy "+code, "saved")
-}
-
 func TestSettingsSwitchesAndButtonsWork(t *testing.T) {
 	target, r := newRecordedTray()
 	state := tray.State{
-		Status: tray.StatusReady, Server: server, CanStartAtLogin: true, StartAtLogin: true, CanRenewRecoveryCode: true,
+		Status: tray.StatusReady, Server: server, CanStartAtLogin: true, StartAtLogin: true,
 		CanUseVirtualMonitor: true,
 		Access:               []tray.Access{{ID: "one", Name: "Chrome", Fingerprint: "AB12"}},
 	}
@@ -120,15 +106,15 @@ func TestSettingsSwitchesAndButtonsWork(t *testing.T) {
 		built.settings.click("Start at login")
 		built.settings.click("Virtual monitor")
 	})
-	describes(t, got, "switch Start at login on", "switch Virtual monitor off", "label Chrome", "button Remove…", "button New Code…")
+	describes(t, got, "switch Start at login on", "switch Virtual monitor off", "label Chrome", "button Remove…", "button Unpair…")
 	r.expectAnyOrder(t, "start at login false", "virtual monitor true")
 
 	onWindows(t, target, func(built appWindows) {
 		built.settings.fill(settingsPage(state))
 		built.settings.click("Remove…")
-		built.settings.click("New Code…")
+		built.settings.click("Unpair…")
 	})
-	r.expectAnyOrder(t, "remove one", "renew")
+	r.expectAnyOrder(t, "remove one", "unpair")
 }
 
 func TestTheAppHasTheUsualMenus(t *testing.T) {

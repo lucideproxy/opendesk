@@ -48,7 +48,7 @@ describe("routing", () => {
     expect(matchPage("/pair")).toEqual({ name: "pair" });
     expect(matchPage("/reset-password")).toEqual({ name: "reset-password" });
     expect(matchPage("/connect/abc")).toEqual({ name: "viewer", machineId: "abc" });
-    expect(matchPage("/authorize/abc")).toEqual({ name: "authorize", machineId: "abc" });
+    expect(matchPage("/authorize/abc")).toEqual({ name: "not-found" });
     expect(matchPage("/connect")).toEqual({ name: "not-found" });
     expect(matchPage("/settings/extra/deep")).toEqual({ name: "not-found" });
   });

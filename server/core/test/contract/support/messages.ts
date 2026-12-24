@@ -1,5 +1,11 @@
 import { randomChallenge, randomId, toBase64Url } from "@opendesk/grants";
-import type { Route, SessionAnswer, SessionOffer, SessionRequest } from "@opendesk/protocol";
+import type {
+  ForwardedSessionRequest,
+  Route,
+  SessionAnswer,
+  SessionOffer,
+  SessionRequest,
+} from "@opendesk/protocol";
 import type * as v from "valibot";
 
 const SDP = "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=B\u00fcro \u2713\r\na=fingerprint:sha-256 AA\r\n";
@@ -11,7 +17,7 @@ function randomSignature(): string {
 export function sessionRequest(
   grant: string,
   route: Route,
-  changes: Partial<v.InferOutput<typeof SessionRequest>> = {},
+  changes: Partial<v.InferOutput<typeof ForwardedSessionRequest>> = {},
 ): v.InferOutput<typeof SessionRequest> {
   return {
     type: "session.request",

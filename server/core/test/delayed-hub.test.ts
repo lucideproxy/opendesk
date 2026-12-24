@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { contractEnvironment, type ContractServer } from "./contract/index.ts";
-import { createDeviceUser, grantFor, pairHost, proofOf } from "./contract/support/people.ts";
+import { createDeviceUser, grantFor, pairHost } from "./contract/support/people.ts";
 import { SignalingSocket } from "./contract/support/socket.ts";
 import { startBunServerWith } from "./support/bun-server.ts";
 
@@ -23,8 +23,8 @@ beforeAll(async () => {
 afterAll(() => server.stop());
 
 test("a removal between admission and joining is caught for viewers and hosts", async () => {
-  const issuer = await createDeviceUser(server);
   for (const role of ["viewer", "host"] as const) {
+    const issuer = await createDeviceUser(server);
     const machine = await pairHost(server, issuer);
     const { machineId } = machine;
     const token = role === "host" ? await machine.token() : await grantFor(issuer.key, machineId);
@@ -38,8 +38,5 @@ test("a removal between admission and joining is caught for viewers and hosts", 
     removed.resolve(null);
     expect(await socket.closeCode()).toBe(4001);
     expect(socket.pendingCount()).toBe(0);
-    if (role === "viewer") {
-      await issuer.client.post("/api/devices", { proof: await proofOf(issuer.key), label: "Back" });
-    }
   }
 });

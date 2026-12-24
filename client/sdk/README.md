@@ -5,7 +5,7 @@ The OpenDesk viewer for browsers. It has no framework and ships four entry point
 | Import                     | Runs in                 | Use it to                                                        |
 | -------------------------- | ----------------------- | ---------------------------------------------------------------- |
 | `@opendesk/client`         | Browsers                | Show a computer in a `<video>` and control it                    |
-| `@opendesk/client/device`  | Browsers                | Keep a device key, sign grants, use recovery                     |
+| `@opendesk/client/device`  | Browsers                | Keep a key for this browser and sign grants                      |
 | `@opendesk/client/pairing` | Browsers, Bun, Workers… | Claim a computer with the code its host displays                 |
 | `@opendesk/client/server`  | Bun, Node, Workers…     | Sign grants, project tokens and key proofs, and claim a computer |
 
@@ -127,23 +127,21 @@ A modifier applies to the next key and then lets go. `pressKey` takes the same n
 
 ## Keys for one browser
 
+On a page of the OpenDesk server itself, where people are signed in:
+
 ```ts
 import { connect } from "@opendesk/client";
-import { enrollDevice, openDevice } from "@opendesk/client/device";
+import { openDevice } from "@opendesk/client/device";
 
 const device = await openDevice(userId);
-
-let hostKey = await device.hostKey(machineId);
-if (!hostKey) {
-  const enrolled = await enrollDevice({
-    device,
-    serverUrl: "https://desk.example.com",
-    machineId,
-    recoveryCode,
+await fetch("/api/devices", {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({
+    proof: await device.proveKey("https://desk.example.com"),
     label: "Work laptop",
-  });
-  hostKey = enrolled.hostKey;
-}
+  }),
+});
 
 const session = connect({
   serverUrl: "https://desk.example.com",
@@ -155,13 +153,15 @@ const session = connect({
 });
 ```
 
-`openDevice` keeps one key per user in IndexedDB. The browser can sign with it but nobody can export it. Register the key with your OpenDesk server before you enroll, because the server turns away grants from keys it doesn't know. `POST /api/devices` takes `{ proof, label }`, where `proof` is `await device.proveKey("https://desk.example.com")`. A proof is valid for that server only and expires after two minutes. Show `device.fingerprint` to people, so they can compare it with the one the host lists for this browser.
+`openDevice` keeps one key per user in IndexedDB. The browser can sign with it but nobody can export it.
 
-`enrollDevice` pins the host key only after the host proves that it knows the recovery code. The code itself never leaves the browser.
+`POST /api/devices` ties that key to the current sign-in, so call it once after every sign-in. It's safe to repeat. A signed-in browser can connect to every computer in the account, and signing out takes that away and ends its running sessions. A proof is valid for one server only and expires after two minutes.
+
+`GET /api/machines` lists the account's computers, each with its `id` and the `hostKey` to connect with. Show `device.fingerprint` to people, so they can compare it with the one the host lists for this browser.
 
 ## Pair a computer
 
-In a browser with a signed-in session, after registering the device key with the server:
+On the same kind of page, after `POST /api/devices`:
 
 ```ts
 import { openDevice } from "@opendesk/client/device";
@@ -173,7 +173,6 @@ const { machineId, hostKey } = await claimPairing({
   code: "ABCDE-01234-56789-FGHJK",
   issuer: { key: device.publicKey, kind: "device" },
 });
-await device.pinHostKey(machineId, hostKey);
 ```
 
 On a backend with its own project key, `authorization` is sent as the `Authorization` header:

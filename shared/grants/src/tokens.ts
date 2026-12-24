@@ -1,4 +1,4 @@
-import { Id, MachineName, PublicKey } from "@opendesk/protocol";
+import { Id, PublicKey } from "@opendesk/protocol";
 import { decodeJwt, decodeProtectedHeader, jwtVerify, SignJWT } from "jose";
 import * as v from "valibot";
 import { randomId } from "./encoding.ts";
@@ -21,18 +21,16 @@ export const GrantClaims = v.object({
   vk: PublicKey,
   perm: v.pipe(v.array(Permission), v.minLength(1), v.includes("view")),
 });
-export const EnrollmentClaims = v.object({ ...base, aud: Id, dk: PublicKey, label: MachineName });
 export const HostClaims = v.object({ ...base, aud: Origin, mid: Id });
 export const ProjectClaims = v.object({ ...base, aud: Origin, sub: Subject });
 export const KeyClaims = v.object({ ...base, aud: Origin });
 
 export type GrantClaims = v.InferOutput<typeof GrantClaims>;
-export type EnrollmentClaims = v.InferOutput<typeof EnrollmentClaims>;
 export type HostClaims = v.InferOutput<typeof HostClaims>;
 export type ProjectClaims = v.InferOutput<typeof ProjectClaims>;
 export type KeyClaims = v.InferOutput<typeof KeyClaims>;
 
-type TokenKind = "grant" | "enroll" | "host" | "project" | "key";
+type TokenKind = "grant" | "host" | "project" | "key";
 type Issued = "v" | "iss" | "iat" | "exp" | "jti";
 export type TokenTiming = { now?: Date; ttlSeconds?: number; id?: string };
 export type VerifyTiming = { now?: Date };
@@ -116,23 +114,6 @@ export function verifyGrant(
   timing?: VerifyTiming,
 ): Promise<GrantClaims | null> {
   return verify("grant", GrantClaims, token, issuerKey, machineId, timing);
-}
-
-export function signEnrollment(
-  key: SigningKey,
-  claims: Omit<EnrollmentClaims, Issued>,
-  timing?: TokenTiming,
-): Promise<string> {
-  return sign("enroll", key, claims, timing);
-}
-
-export function verifyEnrollment(
-  token: string,
-  recoveryKey: string,
-  machineId: string,
-  timing?: VerifyTiming,
-): Promise<EnrollmentClaims | null> {
-  return verify("enroll", EnrollmentClaims, token, recoveryKey, machineId, timing);
 }
 
 export function signHostToken(

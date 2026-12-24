@@ -1,8 +1,9 @@
 import type { ServerConfig } from "@opendesk/protocol";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { auth, expectAuth } from "./api/auth.ts";
 import { getServerConfig } from "./api/config.ts";
+import { setSessionCheck } from "./api/session-check.ts";
 import { Link } from "./components/link.tsx";
 import { ErrorNotice, Loading } from "./components/notice.tsx";
 import { CenteredCard, CenteredPage, Standalone } from "./components/page.tsx";
@@ -11,7 +12,6 @@ import { MachinesProvider, useMachines } from "./lib/machines.tsx";
 import { HOME, matchPage, navigate, type Page, usePathname } from "./lib/router.ts";
 import { useResource } from "./lib/use-resource.ts";
 import { useTask } from "./lib/use-task.ts";
-import { Authorize } from "./screens/authorize.tsx";
 import { Machines } from "./screens/machines/machines.tsx";
 import { Pair } from "./screens/pair.tsx";
 import { ResetPassword } from "./screens/reset-password.tsx";
@@ -19,6 +19,7 @@ import { Settings } from "./screens/settings/settings.tsx";
 import { SignIn } from "./screens/sign-in.tsx";
 import { VerifyEmail } from "./screens/verify-email.tsx";
 import { Viewer } from "./screens/viewer/viewer.tsx";
+import { type Login, registerBrowser } from "./sdk.ts";
 
 const TITLES: Record<Page["name"], string> = {
   machines: "Machines",
@@ -26,56 +27,70 @@ const TITLES: Record<Page["name"], string> = {
   settings: "Settings",
   "reset-password": "Choose a new password",
   "verify-email": "Confirm your email",
-  authorize: "Authorize this browser",
   viewer: "Remote screen",
   "not-found": "Page not found",
 };
 
 const OPEN_TO_EVERYONE: readonly Page["name"][] = ["reset-password", "verify-email"];
 
-type User = { id: string; email: string };
-type SignedInProps = { config: ServerConfig; user: User; onSignedOut: () => Promise<void> };
+type SignedInProps = {
+  config: ServerConfig;
+  user: { id: string; email: string };
+  sessionId: string;
+  onSignedOut: () => Promise<void>;
+};
 
-function PairScreen({ userId }: { userId: string }) {
+function PairScreen({ login }: { login: Login }) {
   const { reload } = useMachines();
-  return <Pair userId={userId} onPaired={() => void reload()} />;
+  return <Pair login={login} onPaired={() => void reload()} />;
 }
 
-function SignedIn({ config, user, onSignedOut }: SignedInProps) {
+function SignedIn({ config, user, sessionId, onSignedOut }: SignedInProps) {
   const pathname = usePathname();
   const page = matchPage(pathname);
-  const signOut = useTask();
-  const leave = () =>
-    void signOut.run(async () => {
-      await expectAuth(auth.signOut());
-      await onSignedOut();
-    });
+  const leaving = useTask();
+  const userId = user.id;
+  const login = useMemo(() => ({ sessionId, userId }), [sessionId, userId]);
+
+  useEffect(() => {
+    registerBrowser(login).catch(() => undefined);
+  }, [login]);
+
+  async function signOut() {
+    await expectAuth(auth.signOut());
+    await onSignedOut();
+  }
 
   if (page.name === "viewer") {
     return (
       <Viewer
         key={page.machineId}
         machineId={page.machineId}
-        userId={user.id}
+        login={login}
         routes={config.routes}
+        onSignOut={signOut}
       />
     );
   }
 
   return (
-    <MachinesProvider userId={user.id}>
-      <AppShell name={config.name} email={user.email} pathname={pathname} onSignOut={leave}>
-        {signOut.error ? (
+    <MachinesProvider>
+      <AppShell
+        name={config.name}
+        email={user.email}
+        pathname={pathname}
+        onSignOut={() => void leaving.run(signOut)}
+      >
+        {leaving.error ? (
           <div className="mx-auto w-full max-w-3xl px-4 pt-4">
-            <ErrorNotice message={signOut.error} />
+            <ErrorNotice message={leaving.error} />
           </div>
         ) : null}
-        {page.name === "machines" ? <Machines userId={user.id} /> : null}
-        {page.name === "pair" ? <PairScreen userId={user.id} /> : null}
-        {page.name === "authorize" ? (
-          <Authorize key={page.machineId} machineId={page.machineId} userId={user.id} />
+        {page.name === "machines" ? <Machines /> : null}
+        {page.name === "pair" ? <PairScreen login={login} /> : null}
+        {page.name === "settings" ? (
+          <Settings login={login} email={user.email} onSignOut={signOut} />
         ) : null}
-        {page.name === "settings" ? <Settings userId={user.id} email={user.email} /> : null}
         {page.name === "not-found" ? (
           <CenteredPage>
             <CenteredCard scene="horizon" title="Page not found">
@@ -96,6 +111,9 @@ export function App() {
   const config = useResource(getServerConfig);
   const page = matchPage(usePathname()).name;
   const name = config.data?.name ?? "OpenDesk";
+  const { refetch } = session;
+
+  useEffect(() => setSessionCheck(() => refetch()), [refetch]);
 
   useEffect(() => {
     const title = session.data || OPEN_TO_EVERYONE.includes(page) ? TITLES[page] : "Sign in";
@@ -139,7 +157,14 @@ export function App() {
     );
   }
   if (session.data) {
-    return <SignedIn config={config.data} user={session.data.user} onSignedOut={config.reload} />;
+    return (
+      <SignedIn
+        config={config.data}
+        user={session.data.user}
+        sessionId={session.data.session.id}
+        onSignedOut={config.reload}
+      />
+    );
   }
   return (
     <Standalone>

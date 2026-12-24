@@ -4,7 +4,6 @@ import {
   generateSigningKey,
   readIssuer,
   signGrant,
-  verifyEnrollment,
   verifyGrant,
   verifyHostToken,
   verifyKeyProof,
@@ -14,7 +13,7 @@ import {
 
 type Case = {
   name: string;
-  kind: "grant" | "enroll" | "host" | "project" | "key";
+  kind: "grant" | "host" | "project" | "key";
   issuerKey: string;
   audience: string;
   token: string;
@@ -27,7 +26,6 @@ const verifyKey = async (token: string, key: string, origin: string, timing?: Ve
   (await verifyKeyProof(token, origin, timing)) === key ? key : null;
 const verifiers = {
   grant: verifyGrant,
-  enroll: verifyEnrollment,
   host: verifyHostToken,
   project: verifyProjectToken,
   key: verifyKey,

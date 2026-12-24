@@ -63,7 +63,9 @@ func (m *Manager) Disconnect() {
 	})
 }
 
-func (m *Manager) RemoveAccess(issuer string) { m.post(func() { m.removeAccess(issuer) }) }
+func (m *Manager) RemoveAccess(issuer string) {
+	m.post(func() { m.accessChanged(m.config.Authority.Access.Remove(issuer, time.Now())) })
+}
 
 func (m *Manager) post(event func()) {
 	select {
@@ -77,10 +79,10 @@ func (m *Manager) receive(message protocol.Message) {
 	case protocol.ServerReady:
 		m.routeTimeout = time.Duration(message.RouteTimeoutMs) * time.Millisecond
 		if message.Issuers != nil {
-			m.accessChanged(m.config.Authority.Access.KeepOnly(message.Issuers, time.Now()))
+			m.accessChanged(m.config.Authority.Access.KeepOnly(message.Issuers))
 		}
 	case protocol.ServerRevoked:
-		m.removeAccess(message.Issuer)
+		m.accessChanged(m.config.Authority.Access.Drop(message.Issuer))
 	case protocol.ServerDisconnect:
 		for _, a := range m.attempts() {
 			a.log.Info("the server ended the session")
@@ -108,10 +110,6 @@ func (m *Manager) viewerEnded(message protocol.SessionEnd) {
 	}
 }
 
-func (m *Manager) removeAccess(issuer string) {
-	m.accessChanged(m.config.Authority.Access.Remove([]string{issuer}, time.Now()))
-}
-
 func (m *Manager) accessChanged(err error) {
 	for _, a := range m.attempts() {
 		if _, trusted := m.config.Authority.Access.Find(a.viewer.Issuer); !trusted {
@@ -128,15 +126,14 @@ func (m *Manager) request(request protocol.SessionRequest) {
 	if slices.ContainsFunc(existing, func(a *attempt) bool { return a.id.attempt >= request.Attempt }) {
 		return
 	}
-	admitted, enrolled, err := m.config.Authority.admit(request, time.Now())
+	admitted, added, err := m.config.Authority.admit(request, time.Now())
 	if err != nil {
 		m.config.Log.Warn("refused a session", "session", request.SessionID, "error", err)
 		m.reject(requested, protocol.RejectUnauthorized)
 		return
 	}
-	if enrolled != nil {
-		m.config.Log.Info("enrolled a device", "label", admitted.name)
-		m.send(*enrolled)
+	if added {
+		m.config.Log.Info("a signed-in browser got access", "label", admitted.name)
 		m.config.OnAccess(nil)
 	}
 	if !m.grants.allow(request.Grant, time.Now()) {

@@ -2,7 +2,7 @@
 
 Open-source remote desktop that runs in the browser. Control your own computers through Cloudflare Workers or your own server, or embed the viewer in your product.
 
-Video and input go over WebRTC, through a relay or straight between the two machines, and never through the OpenDesk server. The computer being controlled decides who gets in, so the server that introduces the two can't let anyone in by itself. Whoever serves the web page is a different matter, [because they can change its code](docs/architecture.md#known-limits).
+Video and input go over WebRTC, through a relay or straight between the two machines, and never through the OpenDesk server. Any browser signed in to your account can connect to your computers, so your password and your server are what protect them. [The architecture document](docs/architecture.md#who-is-trusted-with-what) says who is trusted with what.
 
 ## Status
 

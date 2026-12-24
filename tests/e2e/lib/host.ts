@@ -22,7 +22,6 @@ export type Host = {
   pairingCode: string;
   ready(): Promise<void>;
   statuses(): string[];
-  recoveryCode(): Promise<string>;
   events(): Promise<InjectedEvent[]>;
   stop(): Promise<void>;
   crash(): Promise<void>;
@@ -104,13 +103,6 @@ export async function startHost(server: string): Promise<Host> {
       current()
         .logs()
         .match(/(?<=^OPENDESK_STATUS=)\S+/gm) ?? [],
-    async recoveryCode() {
-      const [, code = ""] = await current().waitForLine(
-        /^OPENDESK_RECOVERY_CODE=(\S+)$/,
-        STARTUP_MS,
-      );
-      return code;
-    },
     events: () => readInputLog(folder),
     stop: () => current().stop(),
     crash: () => current().kill(),

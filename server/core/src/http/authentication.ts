@@ -2,7 +2,7 @@ import { readIssuer, verifyHostToken, verifyKeyProof, verifyProjectToken } from 
 import { Token } from "@opendesk/protocol";
 import type { Context, MiddlewareHandler } from "hono";
 import * as v from "valibot";
-import type { Auth } from "../auth/auth.ts";
+import type { Auth, SignedInUser } from "../auth/auth.ts";
 import type { Actor } from "../store/actor.ts";
 import { isProject } from "../store/projects.ts";
 import type { AppDependencies } from "./dependencies.ts";
@@ -55,11 +55,11 @@ async function authenticateUser(
   context: Context,
   auth: Auth,
   publicOrigin: string,
-): Promise<string> {
+): Promise<SignedInUser> {
   checkOrigin(context, publicOrigin);
-  const userId = await auth.sessionUser(context.req.raw.headers);
-  if (!userId) throw new ApiFailure("unauthorized", "sign in first");
-  return userId;
+  const user = await auth.signedInUser(context.req.raw.headers);
+  if (!user) throw new ApiFailure("unauthorized", "sign in first");
+  return user;
 }
 
 async function authenticateProject(
@@ -84,10 +84,12 @@ export function requireActor(
   const { publicOrigin } = dependencies.configuration;
   return async (context, next) => {
     const token = readBearer(context);
-    const actor: Actor = token
-      ? await authenticateProject(dependencies, token)
-      : { kind: "user", userId: await authenticateUser(context, auth, publicOrigin) };
-    context.set("actor", actor);
+    if (token) {
+      context.set("actor", await authenticateProject(dependencies, token));
+    } else {
+      const { userId } = await authenticateUser(context, auth, publicOrigin);
+      context.set("actor", { kind: "user", userId });
+    }
     await next();
   };
 }
@@ -98,7 +100,9 @@ export function requireUser(
 ): MiddlewareHandler<UserEnvironment> {
   const { publicOrigin } = dependencies.configuration;
   return async (context, next) => {
-    context.set("userId", await authenticateUser(context, auth, publicOrigin));
+    const { userId, sessionId } = await authenticateUser(context, auth, publicOrigin);
+    context.set("userId", userId);
+    context.set("sessionId", sessionId);
     await next();
   };
 }

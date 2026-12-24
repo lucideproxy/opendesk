@@ -20,11 +20,10 @@ export type MachineTask = "rename" | "details" | "disconnect" | "remove";
 
 type MachineCardProps = {
   machine: Machine;
-  authorized: boolean;
   onPick: (task: MachineTask) => void;
 };
 
-function MachineMenu({ machine, onPick }: Omit<MachineCardProps, "authorized">) {
+function MachineMenu({ machine, onPick }: MachineCardProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -57,7 +56,7 @@ function MachineMenu({ machine, onPick }: Omit<MachineCardProps, "authorized">) 
   );
 }
 
-export function MachineCard({ machine, authorized, onPick }: MachineCardProps) {
+export function MachineCard({ machine, onPick }: MachineCardProps) {
   return (
     <li>
       <Card className="gap-0 py-0">
@@ -77,7 +76,7 @@ export function MachineCard({ machine, authorized, onPick }: MachineCardProps) {
             </Status>
           </ItemContent>
           <ItemActions>
-            <ConnectAction machine={machine} authorized={authorized} />
+            <ConnectAction machine={machine} />
             <MachineMenu machine={machine} onPick={onPick} />
           </ItemActions>
         </div>

@@ -24,16 +24,15 @@ func (r *recorder) effects() effects {
 	record := func(name string) func() { return func() { r.events <- name } }
 	return effects{
 		actions: tray.Actions{
-			StartOver:           record("start over"),
-			Pair:                record("pair"),
-			Disconnect:          record("disconnect"),
-			DismissRecoveryCode: record("saved"),
-			RenewRecoveryCode:   record("renew"),
-			RemoveAccess:        func(id string) { r.events <- "remove " + id },
-			DismissNotice:       record("dismiss notice"),
-			SetStartAtLogin:     func(on bool) { r.events <- "start at login " + strconv.FormatBool(on) },
-			SetVirtualMonitor:   func(on bool) { r.events <- "virtual monitor " + strconv.FormatBool(on) },
-			Quit:                record("quit"),
+			StartOver:         record("start over"),
+			Pair:              record("pair"),
+			Unpair:            record("unpair"),
+			Disconnect:        record("disconnect"),
+			RemoveAccess:      func(id string) { r.events <- "remove " + id },
+			DismissNotice:     record("dismiss notice"),
+			SetStartAtLogin:   func(on bool) { r.events <- "start at login " + strconv.FormatBool(on) },
+			SetVirtualMonitor: func(on bool) { r.events <- "virtual monitor " + strconv.FormatBool(on) },
+			Quit:              record("quit"),
 		},
 		copy:    func(text string) { r.events <- "copy " + text },
 		openURL: func(url string) { r.events <- "open " + url },
@@ -108,6 +107,7 @@ func TestRemovingAccessNeedsConfirmation(t *testing.T) {
 	state := tray.State{Access: []tray.Access{
 		{ID: "keep", Name: "Mine", Fingerprint: "1111"},
 		{ID: "drop", Name: "Stranger", Fingerprint: "2222"},
+		{ID: "service", Name: "Paired service", Fingerprint: "3333", IsService: true},
 	}}
 	r := newRecorder()
 	r.answer = false
@@ -119,7 +119,14 @@ func TestRemovingAccessNeedsConfirmation(t *testing.T) {
 	r.expect(t, "remove drop")
 
 	asked := r.asked[len(r.asked)-1]
-	if !strings.Contains(asked.question, "Stranger") || !strings.Contains(asked.detail, "2222") {
+	if !strings.Contains(asked.question, "Stranger") ||
+		asked.detail != "Fingerprint 2222. It can't connect until it signs in again." {
+		t.Errorf("asked %+v", asked)
+	}
+
+	r.effects().perform(commandRemoveAccess, "service", state)
+	r.expect(t, "remove service")
+	if asked = r.asked[len(r.asked)-1]; !strings.Contains(asked.detail, "until you pair this Mac again") {
 		t.Errorf("asked %+v", asked)
 	}
 
@@ -142,16 +149,16 @@ func TestStartingOverNeedsConfirmation(t *testing.T) {
 	r.expect(t, "start over")
 }
 
-func TestANewRecoveryCodeNeedsConfirmation(t *testing.T) {
+func TestUnpairingNeedsConfirmation(t *testing.T) {
 	r := newRecorder()
 	r.answer = false
-	r.effects().perform(commandRenewRecoveryCode, "", tray.State{})
+	r.effects().perform(commandUnpair, "", tray.State{})
 	r.expect(t)
 
 	r.answer = true
-	r.effects().perform(commandRenewRecoveryCode, "", tray.State{})
-	r.expect(t, "renew")
-	if asked := r.asked[len(r.asked)-1]; !strings.Contains(asked.detail, "old recovery code stops working") {
+	r.effects().perform(commandUnpair, "", tray.State{})
+	r.expect(t, "unpair")
+	if asked := r.asked[len(r.asked)-1]; !strings.Contains(asked.detail, "until you pair it again") {
 		t.Errorf("asked %+v", asked)
 	}
 }
@@ -161,7 +168,7 @@ func TestCommandsWithoutAnActionDoNothing(t *testing.T) {
 	quiet.actions = tray.Actions{}
 	state := tray.State{Access: []tray.Access{{ID: "1"}}}
 	for _, chosen := range []command{
-		commandPair, commandStartOver, commandDisconnect, commandDismissRecoveryCode, commandRenewRecoveryCode,
+		commandPair, commandStartOver, commandUnpair, commandDisconnect,
 		commandRemoveAccess, commandDismissNotice, commandSetStartAtLogin, commandSetVirtualMonitor, commandQuit, commandNone,
 	} {
 		quiet.perform(chosen, "1", state)

@@ -68,7 +68,10 @@ func TestRequestLimits(t *testing.T) {
 		{`"a.b.c"`, `"` + strings.Repeat("a", 4096) + `.b.c"`},
 		{`"attempt":1`, `"attempt":1000001`},
 		{`"route"`, `"iceServers":[{"urls":["http://x"]}],"route"`},
-		{`"route"`, `"enrollment":null,"route"`},
+		{`"route"`, `"browser":null,"route"`},
+		{`"route"`, `"browser":{"label":"Phone"},"route"`},
+		{`"route"`, `"browser":{"label":" ","signedInAt":1},"route"`},
+		{`"route"`, `"browser":{"label":"Phone","signedInAt":-1},"route"`},
 	} {
 		if _, err := ParseToHost([]byte(strings.Replace(valid, change[0], change[1], 1))); err == nil {
 			t.Errorf("accepted %.60s", change[1])

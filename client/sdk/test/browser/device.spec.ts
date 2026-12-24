@@ -1,7 +1,7 @@
 import { expect, test } from "./harness.ts";
 
 const MACHINE_ID = "machine_0123456789AB";
-const HOST_KEY = "A".repeat(43);
+const openKey = async () => (await window.harness.openDevice("ada")).publicKey;
 
 test("keeps one unexportable device key per user across reloads", async ({ desk }) => {
   const { page } = desk;
@@ -32,25 +32,26 @@ test("keeps one unexportable device key per user across reloads", async ({ desk 
   expect(reopened).toEqual({ publicKey: created[0], isExtractable: false });
 });
 
-test("keeps pinned host keys per user and machine", async ({ desk }) => {
+test("keeps keys in a database that an earlier version made", async ({ desk }) => {
   const { page } = desk;
   await desk.open();
   await page.evaluate(
-    async ([machineId, hostKey]) => {
-      const device = await window.harness.openDevice("ada");
-      await device.pinHostKey(machineId, hostKey);
-    },
-    [MACHINE_ID, HOST_KEY] as const,
+    () =>
+      new Promise<void>((resolve) => {
+        const request = indexedDB.open("opendesk", 1);
+        request.addEventListener("upgradeneeded", () => {
+          request.result.createObjectStore("devices");
+          request.result.createObjectStore("hosts");
+        });
+        request.addEventListener("success", () => {
+          request.result.close();
+          resolve();
+        });
+      }),
   );
+  const created = await page.evaluate(openKey);
   await desk.open();
-  const pinned = await page.evaluate(async (machineId) => {
-    const ada = await window.harness.openDevice("ada");
-    const grace = await window.harness.openDevice("grace");
-    const before = [await ada.hostKey(machineId), await grace.hostKey(machineId)];
-    await ada.unpinHostKey(machineId);
-    return [...before, await ada.hostKey(machineId)];
-  }, MACHINE_ID);
-  expect(pinned).toEqual([HOST_KEY, null, null]);
+  expect(await page.evaluate(openKey)).toBe(created);
 });
 
 test("signs a grant with the stored key", async ({ desk }) => {

@@ -6,14 +6,6 @@ import { OpenDeskError } from "../errors.ts";
 const DATABASE = "opendesk";
 const VERSION = 1;
 const DEVICES = "devices";
-const HOSTS = "hosts";
-
-export interface DeviceStore {
-  loadOrSaveKey(userId: string, candidate: SigningKey): Promise<SigningKey>;
-  hostKey(userId: string, machineId: string): Promise<string | null>;
-  pinHostKey(userId: string, machineId: string, hostKey: string): Promise<void>;
-  unpinHostKey(userId: string, machineId: string): Promise<void>;
-}
 
 function storageError(cause: unknown): OpenDeskError {
   return new OpenDeskError("storage-unavailable", "This browser cannot store device keys", {
@@ -35,10 +27,7 @@ function isSigningKey(value: unknown): value is SigningKey {
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DATABASE, VERSION);
-    request.addEventListener("upgradeneeded", () => {
-      request.result.createObjectStore(DEVICES);
-      request.result.createObjectStore(HOSTS);
-    });
+    request.addEventListener("upgradeneeded", () => request.result.createObjectStore(DEVICES));
     request.addEventListener("success", () => {
       const database = request.result;
       database.addEventListener("versionchange", () => database.close());
@@ -48,69 +37,32 @@ function openDatabase(): Promise<IDBDatabase> {
   });
 }
 
-async function transact<Result>(
-  storeName: string,
-  mode: IDBTransactionMode,
-  work: (store: IDBObjectStore, finish: (result: Result) => void) => void,
-): Promise<Result> {
-  let database: IDBDatabase;
+async function openDeviceDatabase(): Promise<IDBDatabase> {
   try {
-    database = await openDatabase();
+    return await openDatabase();
   } catch (error) {
     throw error instanceof OpenDeskError ? error : storageError(error);
   }
+}
+
+export async function loadOrSaveKey(userId: string, candidate: SigningKey): Promise<SigningKey> {
+  const database = await openDeviceDatabase();
   try {
-    return await new Promise<Result>((resolve, reject) => {
-      const transaction = database.transaction(storeName, mode);
+    return await new Promise<SigningKey>((resolve, reject) => {
+      const transaction = database.transaction(DEVICES, "readwrite");
       const fail = () => reject(storageError(transaction.error));
       transaction.addEventListener("abort", fail);
       transaction.addEventListener("error", fail);
-      work(transaction.objectStore(storeName), (result) => {
-        transaction.addEventListener("complete", () => resolve(result));
+      const store = transaction.objectStore(DEVICES);
+      const request = store.get(userId);
+      request.addEventListener("success", () => {
+        const existing: unknown = request.result;
+        const key = isSigningKey(existing) ? existing : candidate;
+        if (key === candidate) store.put(candidate, userId);
+        transaction.addEventListener("complete", () => resolve(key));
       });
     });
   } finally {
     database.close();
-  }
-}
-
-export class IndexedDeviceStore implements DeviceStore {
-  loadOrSaveKey(userId: string, candidate: SigningKey): Promise<SigningKey> {
-    return transact(DEVICES, "readwrite", (store, finish) => {
-      const request = store.get(userId);
-      request.addEventListener("success", () => {
-        const existing: unknown = request.result;
-        if (isSigningKey(existing)) {
-          finish(existing);
-          return;
-        }
-        store.put(candidate, userId);
-        finish(candidate);
-      });
-    });
-  }
-
-  hostKey(userId: string, machineId: string): Promise<string | null> {
-    return transact(HOSTS, "readonly", (store, finish) => {
-      const request = store.get([userId, machineId]);
-      request.addEventListener("success", () => {
-        const pinned: unknown = request.result;
-        finish(is(PublicKey, pinned) ? pinned : null);
-      });
-    });
-  }
-
-  pinHostKey(userId: string, machineId: string, hostKey: string): Promise<void> {
-    return transact(HOSTS, "readwrite", (store, finish) => {
-      store.put(hostKey, [userId, machineId]);
-      finish();
-    });
-  }
-
-  unpinHostKey(userId: string, machineId: string): Promise<void> {
-    return transact(HOSTS, "readwrite", (store, finish) => {
-      store.delete([userId, machineId]);
-      finish();
-    });
   }
 }

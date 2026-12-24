@@ -12,13 +12,14 @@ import {
 import { Keyboard } from "lucide-react";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { confirmSession } from "../../api/session-check.ts";
 import type { StatusTone } from "../../components/status.tsx";
 import { ROUTE_NAMES } from "../../lib/routes.ts";
 import type { ViewerCredentials } from "../../sdk.ts";
 import { KeyRow } from "./key-row.tsx";
 import { SessionBanners } from "./session-banners.tsx";
 import { StatsPanel } from "./stats-panel.tsx";
-import { describeState } from "./status-copy.ts";
+import { describeState, mayBeSignedOut } from "./status-copy.ts";
 import { StatusOverlay } from "./status-overlay.tsx";
 import { toStreamSettings, useStreamChoices } from "./stream-choices.ts";
 import { Toolbar } from "./toolbar.tsx";
@@ -42,9 +43,11 @@ type RemoteSessionProps = {
   machine: Machine;
   credentials: ViewerCredentials;
   routes: readonly Route[];
+  onSignOut: () => Promise<void>;
 };
 
-export function RemoteSession({ machine, credentials, routes }: RemoteSessionProps) {
+export function RemoteSession(props: RemoteSessionProps) {
+  const { machine, credentials, routes, onSignOut } = props;
   const stage = useRef<HTMLElement>(null);
   const desktop = useRef<RemoteDesktopHandle>(null);
   const exit = useRef<HTMLSpanElement>(null);
@@ -76,7 +79,10 @@ export function RemoteSession({ machine, credentials, routes }: RemoteSessionPro
       return;
     }
     setSamples([]);
-    if (next.status === "closed") return;
+    if (next.status === "closed") {
+      if (mayBeSignedOut(next.reason)) void confirmSession();
+      return;
+    }
     const { route } = next;
     setAttempted((earlier) => {
       if (route === null) return [];
@@ -183,6 +189,7 @@ export function RemoteSession({ machine, credentials, routes }: RemoteSessionPro
           state={state}
           routes={routes}
           attempted={attempted}
+          onSignOut={onSignOut}
           onRetry={() => {
             setProblem(null);
             setNotice(null);

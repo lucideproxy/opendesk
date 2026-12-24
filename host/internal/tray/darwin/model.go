@@ -10,9 +10,8 @@ const (
 	commandNone command = iota
 	commandPair
 	commandStartOver
+	commandUnpair
 	commandDisconnect
-	commandDismissRecoveryCode
-	commandRenewRecoveryCode
 	commandRemoveAccess
 	commandDismissNotice
 	commandAllowScreenRecording

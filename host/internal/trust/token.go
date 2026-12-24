@@ -32,9 +32,8 @@ var (
 type tokenKind string
 
 const (
-	grantToken      tokenKind = "opendesk-grant+jwt"
-	enrollmentToken tokenKind = "opendesk-enroll+jwt"
-	hostToken       tokenKind = "opendesk-host+jwt"
+	grantToken tokenKind = "opendesk-grant+jwt"
+	hostToken  tokenKind = "opendesk-host+jwt"
 )
 
 type tokenHeader struct {

@@ -191,7 +191,6 @@ export class Peer {
         if (!message.hostOnline) this.loseHost();
         break;
       case "server.ready":
-      case "session.enrolled":
         break;
     }
   }
@@ -315,7 +314,7 @@ export class Peer {
       offer.signature,
     );
     if (!isGenuine) {
-      this.fail(new OpenDeskError("tampered", "The offer was not signed by the pinned host key"));
+      this.fail(new OpenDeskError("tampered", "The offer was not signed by the expected host key"));
       return;
     }
     const connection = await this.created.promise;

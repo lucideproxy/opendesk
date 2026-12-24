@@ -8,7 +8,6 @@ export function findSession(peer: ViewerPeer, id: string): ViewerSession | undef
 }
 
 export function concernsSession(session: ViewerSession, message: FromHost | FromViewer): boolean {
-  if (message.type === "session.enrolled") return true;
   if (message.type === "session.end" && message.code === "access-removed") return true;
   return message.attempt === session.attempt;
 }

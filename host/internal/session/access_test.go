@@ -1,6 +1,7 @@
 package session
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -11,8 +12,16 @@ import (
 func (h *testHost) trust(t *testing.T, kind protocol.IssuerKind) trust.SigningKey {
 	t.Helper()
 	key := trust.NewSigningKey()
-	must(t, h.access.Enroll(trust.Issuer{Key: key.PublicKey(), Kind: kind}))
+	must(t, h.access.Add(trust.Issuer{Key: key.PublicKey(), Kind: kind}))
 	return key
+}
+
+func (h *testHost) newSignedInViewer(t *testing.T, signedInAt time.Time) *testViewer {
+	t.Helper()
+	viewer := h.newViewer(t, "user-1")
+	viewer.issuer = trust.NewSigningKey()
+	viewer.browser = &protocol.SignedInBrowser{Label: "Laptop", SignedInAt: signedInAt.UnixMilli()}
+	return viewer
 }
 
 func (v *testViewer) expectEnd(code protocol.EndCode) {
@@ -94,23 +103,70 @@ func TestRemovalEndsAPendingAttempt(t *testing.T) {
 	v.expectEnd(protocol.EndAccessRemoved)
 }
 
-func TestReplayedEnrollmentIsRefusedAfterARemoval(t *testing.T) {
-	h := startHost(t)
-	device := trust.NewSigningKey()
-	enroll := func(issuedAt time.Time) string {
-		token, err := trust.Enrollment{MachineID: testMachine, DeviceKey: device.PublicKey(), Label: "Laptop"}.
-			Sign(h.recovery.SigningKey, trust.Validity{IssuedAt: issuedAt, Lifetime: time.Minute})
-		must(t, err)
-		return token
+func TestUnknownBrowsersAreRefused(t *testing.T) {
+	for name, item := range map[string]struct {
+		pairedWith protocol.IssuerKind
+		spoil      func(*testViewer)
+	}{
+		"the server does not vouch for it": {protocol.IssuerDevice, func(v *testViewer) { v.browser = nil }},
+		"the machine belongs to a project": {protocol.IssuerProject, func(*testViewer) {}},
+		"the grant is for another machine": {protocol.IssuerDevice, func(v *testViewer) { v.grant.MachineID = trust.RandomID() }},
+		"the grant is expired": {protocol.IssuerDevice, func(v *testViewer) {
+			v.validity.IssuedAt = time.Now().Add(-time.Hour)
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := startHostPairedWith(t, item.pairedWith)
+			v := h.newSignedInViewer(t, time.Now())
+			item.spoil(v)
+			v.request()
+			v.expectReject(protocol.RejectUnauthorized)
+			h.expectOnlyThePairedKey(t)
+		})
 	}
-	v := h.newViewer(t, "user-1")
-	v.issuer, v.enrollment = device, enroll(time.Now().Add(-time.Second))
+}
+
+func TestAGrantSignedBySomeoneElseAddsNothing(t *testing.T) {
+	h := startHost(t)
+	v := h.newSignedInViewer(t, time.Now())
+	token, err := v.grant.Sign(v.issuer, v.validity)
+	must(t, err)
+	forged, err := v.grant.Sign(trust.NewSigningKey(), v.validity)
+	must(t, err)
+	v.requestWith(token[:strings.LastIndex(token, ".")] + forged[strings.LastIndex(forged, "."):])
+	v.expectReject(protocol.RejectUnauthorized)
+	h.expectOnlyThePairedKey(t)
+}
+
+func (h *testHost) expectOnlyThePairedKey(t *testing.T) {
+	t.Helper()
+	if issuers := h.access.Issuers(); len(issuers) != 1 || issuers[0].Key != h.issuer.PublicKey() {
+		t.Fatalf("trusts %+v", issuers)
+	}
+	if len(h.changes) != 0 {
+		t.Fatal("reported a change although nothing was added")
+	}
+}
+
+func TestABrowserRemovedOnTheMacStaysOutUntilItSignsInAgain(t *testing.T) {
+	h := startHost(t)
+	v := h.newSignedInViewer(t, time.Now().Add(-time.Minute))
 	v.connect()
-	h.relay.toHost(protocol.ServerRevoked{Issuer: device.PublicKey()})
+	must(t, await(t, h.changes, "the new browser to be reported"))
+	h.manager.RemoveAccess(v.issuer.PublicKey())
 	v.expectEnd(protocol.EndAccessRemoved)
 	v.request()
 	v.expectReject(protocol.RejectUnauthorized)
-	v.enrollment = enroll(time.Now().Add(2 * time.Second))
+	v.browser.SignedInAt = time.Now().Add(time.Second).UnixMilli()
+	v.connect()
+}
+
+func TestABrowserRevokedByTheServerMayComeBack(t *testing.T) {
+	h := startHost(t)
+	v := h.newSignedInViewer(t, time.Now())
+	v.connect()
+	h.relay.toHost(protocol.ServerRevoked{Issuer: v.issuer.PublicKey()})
+	v.expectEnd(protocol.EndAccessRemoved)
 	v.connect()
 }
 

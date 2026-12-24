@@ -56,6 +56,7 @@ export async function buildSignalingFixtures() {
     challenge: ids.CHALLENGE,
     video,
   };
+  const browser = { label: "Chrome on Android", signedInAt: ids.NOW.getTime() };
   const candidate = {
     candidate: "candidate:1 1 udp 2130706431 192.0.2.1 50000 typ host",
     sdpMid: "0",
@@ -69,6 +70,7 @@ export async function buildSignalingFixtures() {
     { type: "server.error", code: "relay-limit", message: "relay limit reached", ...session },
     { ...request, iceServers },
     { ...request, iceServers: [{ urls: stunUrls(MAX_ICE_URLS) }] },
+    { ...request, iceServers, browser },
     { type: "session.answer", ...session, attempt: 1, sdp: ids.SDP, signature: answer },
     { type: "session.candidate", ...session, attempt: 1, candidate },
     { type: "session.end", ...session, attempt: 1, code: "viewer-left" },
@@ -84,7 +86,6 @@ export async function buildSignalingFixtures() {
       relayOnly: true,
       iceServers,
     },
-    { type: "session.enrolled", ...session, hostKey: ids.host.publicKey, proof: ids.CHALLENGE },
     {
       type: "session.offer",
       ...session,
@@ -137,6 +138,16 @@ export async function buildSignalingFixtures() {
         ...request,
         iceServers: Array.from({ length: MAX_ICE_URLS + 1 }, () => ({ urls: [] })),
       },
+    },
+    {
+      name: "signed-in browser without a label",
+      to: "host",
+      message: { ...request, browser: { signedInAt: browser.signedInAt } },
+    },
+    {
+      name: "signed-in browser with a fractional time",
+      to: "host",
+      message: { ...request, browser: { ...browser, signedInAt: 1.5 } },
     },
     { name: "malformed grant", to: "host", message: { ...request, grant: "nope" } },
     { name: "short challenge", to: "host", message: { ...request, challenge: "abc" } },

@@ -29,7 +29,7 @@ type testViewer struct {
 	codecs    []protocol.Codec
 	cursor    protocol.CursorPlacement
 
-	enrollment string
+	browser    *protocol.SignedInBrowser
 	route      protocol.Route
 	iceServers []protocol.IceServer
 	policy     webrtc.ICETransportPolicy
@@ -83,8 +83,8 @@ func (v *testViewer) requestWith(grant string) {
 	v.positions = make(chan protocol.AbsolutePointer, 1024)
 	v.host.relay.toHost(protocol.SessionRequest{
 		SessionID: v.session, Attempt: v.attempt, Route: v.route, Grant: grant, Challenge: v.challenge,
-		Video:      protocol.VideoRequest{Codecs: v.codecs, MaxWidth: 1920, MaxHeight: 1080, MaxFPS: 60, Cursor: v.cursor},
-		Enrollment: v.enrollment, IceServers: v.iceServers,
+		Video:   protocol.VideoRequest{Codecs: v.codecs, MaxWidth: 1920, MaxHeight: 1080, MaxFPS: 60, Cursor: v.cursor},
+		Browser: v.browser, IceServers: v.iceServers,
 	})
 }
 

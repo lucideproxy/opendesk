@@ -13,6 +13,7 @@ const (
 	maxCandidateLength = 2048
 	maxErrorLength     = 512
 	maxIceURLs         = 16
+	maxSafeInteger     = 1<<53 - 1
 )
 
 var (
@@ -33,7 +34,6 @@ var (
 		"server.presence":   parsePresence,
 		"server.error":      parseServerError,
 		"session.ice":       parseIce,
-		"session.enrolled":  parseEnrolled,
 		"session.offer":     parseOffer,
 		"session.candidate": parseCandidateMessage,
 		"session.reject":    parseReject,
@@ -85,11 +85,11 @@ func parseRequest(r *fields.Reader) Message {
 		Challenge: readDigest(r, "challenge"),
 		Video:     readVideo(r),
 	}
-	if r.Has("enrollment") {
-		message.Enrollment = readToken(r, "enrollment")
-	}
 	if r.Has("iceServers") {
 		message.IceServers = readIceServers(r)
+	}
+	if r.Has("browser") {
+		message.Browser = readBrowser(r)
 	}
 	return message
 }
@@ -101,14 +101,6 @@ func parseIce(r *fields.Reader) Message {
 		Route:      fields.OneOf(r, "route", routes...),
 		RelayOnly:  r.Bool("relayOnly"),
 		IceServers: readIceServers(r),
-	}
-}
-
-func parseEnrolled(r *fields.Reader) Message {
-	return SessionEnrolled{
-		SessionID: ReadID(r, "sessionId"),
-		HostKey:   ReadPublicKey(r, "hostKey"),
-		Proof:     readDigest(r, "proof"),
 	}
 }
 
@@ -185,6 +177,15 @@ func readVideo(r *fields.Reader) VideoRequest {
 
 func readMaxSize(r *fields.Reader) (width, height int) {
 	return int(r.Integer("maxWidth", 320, 7680)), int(r.Integer("maxHeight", 240, 4320))
+}
+
+func readBrowser(r *fields.Reader) *SignedInBrowser {
+	child := r.Object("browser")
+	browser := &SignedInBrowser{
+		Label: ReadMachineName(child, "label"), SignedInAt: child.Integer("signedInAt", 0, maxSafeInteger),
+	}
+	r.Adopt("browser", child)
+	return browser
 }
 
 func readIceServers(r *fields.Reader) []IceServer {

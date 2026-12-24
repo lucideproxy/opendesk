@@ -6,8 +6,10 @@ import type { Configuration } from "../configuration.ts";
 import type { Database } from "../database/database.ts";
 import * as schema from "../database/schema.ts";
 import type { Mailer } from "../mail/mailer.ts";
+import type { SignalingHub } from "../signaling/hub.ts";
 import { describeError, type Log, withoutQueryParameters } from "../support/log.ts";
 import { CONFIRMATION_LIFETIME_MINUTES, createAccountMail } from "./account-mail.ts";
+import { removeAccessOfSession } from "./browser-access.ts";
 import { RESET_LIFETIME_MINUTES } from "./password-reset.ts";
 import type { PasswordHasher } from "./passwords.ts";
 import { FIRST_ACCOUNT_ID, isSignupOpen } from "./signup.ts";
@@ -19,13 +21,15 @@ const MAIL_PATHS = ["/request-password-reset", "/send-verification-email"];
 export type AuthDependencies = {
   configuration: Configuration;
   database: Database;
+  hub: SignalingHub;
   passwords: PasswordHasher;
   mailer: Mailer | null;
   log: Log;
 };
+export type SignedInUser = { userId: string; sessionId: string };
 export type Auth = {
   handle(request: Request): Promise<Response>;
-  sessionUser(headers: Headers): Promise<string | null>;
+  signedInUser(headers: Headers): Promise<SignedInUser | null>;
 };
 
 export function createAuth(dependencies: AuthDependencies): Auth {
@@ -76,6 +80,16 @@ export function createAuth(dependencies: AuthDependencies): Auth {
             }),
         },
       },
+      session: {
+        delete: {
+          after: async (session) => {
+            await removeAccessOfSession(dependencies, session).catch((error: unknown) => {
+              const message = "removing a signed-out browser's access failed";
+              log({ level: "error", message, error: describeError(error) });
+            });
+          },
+        },
+      },
     },
     rateLimit: { enabled: false },
     telemetry: { enabled: false },
@@ -98,9 +112,9 @@ export function createAuth(dependencies: AuthDependencies): Auth {
   });
   return {
     handle: (request) => auth.handler(request),
-    async sessionUser(headers) {
-      const session = await auth.api.getSession({ headers });
-      return session?.user.id ?? null;
+    async signedInUser(headers) {
+      const found = await auth.api.getSession({ headers });
+      return found && { userId: found.user.id, sessionId: found.session.id };
     },
   };
 }

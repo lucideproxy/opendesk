@@ -1,5 +1,5 @@
 import { connect, type OpenDeskError, type Session, type SessionState } from "@opendesk/client";
-import { type Device, enrollDevice, openDevice, type Permission } from "@opendesk/client/device";
+import { type Device, openDevice, type Permission } from "@opendesk/client/device";
 import { claimPairing, type PairedMachine } from "@opendesk/client/pairing";
 
 export type ViewerLog = { states: SessionState[]; errors: string[] };
@@ -8,15 +8,14 @@ export type Viewer = {
   open(userId: string): Promise<string>;
   prove(): Promise<string>;
   claim(code: string): Promise<PairedMachine>;
-  enroll(machineId: string, recoveryCode: string): Promise<void>;
-  connect(options: ViewerConnection): Promise<void>;
+  connect(options: ViewerConnection): void;
   close(): void;
   log(): ViewerLog;
 };
 
 export type ViewerConnection = {
   machineId: string;
-  hostKey: string | null;
+  hostKey: string;
   permissions?: Permission[];
 };
 
@@ -50,31 +49,18 @@ window.opendeskViewer = {
     return device.publicKey;
   },
   prove: () => current().proveKey(location.origin),
-  async claim(code) {
+  claim(code) {
     const issuer = { key: current().publicKey, kind: "device" as const };
-    const machine = await claimPairing({ serverUrl: location.origin, code, issuer });
-    await current().pinHostKey(machine.machineId, machine.hostKey);
-    return machine;
+    return claimPairing({ serverUrl: location.origin, code, issuer });
   },
-  async enroll(machineId, recoveryCode) {
-    await enrollDevice({
-      device: current(),
-      serverUrl: location.origin,
-      machineId,
-      recoveryCode,
-      label: "End to end browser",
-    });
-  },
-  async connect({ machineId, hostKey, permissions }) {
+  connect({ machineId, hostKey, permissions }) {
     const viewer = current();
-    const pinned = hostKey ?? (await viewer.hostKey(machineId));
-    if (!pinned) throw new Error("no host key is pinned for this machine");
     seen.states.length = 0;
     seen.errors.length = 0;
     session = connect({
       serverUrl: location.origin,
       machineId,
-      hostKey: pinned,
+      hostKey,
       getGrant: ({ viewerKey }) => viewer.signGrant({ machineId, viewerKey, permissions }),
       video: element("video", "video"),
       input: element("surface", "div"),

@@ -30,8 +30,7 @@ export type SetupErrorCode =
   | "pairing-expired"
   | "pairing-claimed"
   | "proof-failed"
-  | "storage-unavailable"
-  | "timeout";
+  | "storage-unavailable";
 
 export type ErrorCode = SessionErrorCode | WarningCode | SetupErrorCode;
 

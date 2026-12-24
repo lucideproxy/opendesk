@@ -8,7 +8,6 @@ import { PendingButton } from "../../components/pending-button.tsx";
 import { TextField } from "../../components/text-field.tsx";
 import { formText } from "../../lib/form-text.ts";
 import { useTask } from "../../lib/use-task.ts";
-import { forgetMachine } from "../../sdk.ts";
 
 type DialogProps = { machine: Machine; onClose: () => void; onDone: () => Promise<void> };
 
@@ -51,8 +50,7 @@ export function RenameDialog({ machine, onClose, onDone }: DialogProps) {
   );
 }
 
-export function RemoveDialog(props: DialogProps & { userId: string }) {
-  const { machine, userId, onClose, onDone } = props;
+export function RemoveDialog({ machine, onClose, onDone }: DialogProps) {
   return (
     <ConfirmDialog
       title={`Remove ${machine.name}?`}
@@ -61,7 +59,6 @@ export function RemoveDialog(props: DialogProps & { userId: string }) {
       onClose={onClose}
       onConfirm={async () => {
         await removeMachine(machine.id);
-        await forgetMachine(userId, machine.id);
         await onDone();
       }}
     />

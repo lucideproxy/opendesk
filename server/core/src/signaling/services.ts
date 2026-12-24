@@ -33,7 +33,7 @@ export function createRoomServices(dependencies: RoomDependencies): RoomServices
       relayMinutesPerMonth === null
         ? null
         : createStoredRelayUsage(database, relayMinutesPerMonth * 60),
-    machineIssuers: (machineId) => listMachineIssuers(database, machineId),
+    machineIssuers: (machineId) => listMachineIssuers(database, machineId, clock.now()),
     machineSeen: (machineId, at) => recordMachineSeen(database, machineId, at),
   };
 }

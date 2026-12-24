@@ -48,8 +48,8 @@ func unpaired(code string) tray.State {
 	return tray.State{Server: server, CanChangeServer: true, PairingCode: code}
 }
 
-func paired(status tray.Status, recovery string) tray.State {
-	return tray.State{Status: status, Server: server, RecoveryCode: recovery}
+func paired(status tray.Status) tray.State {
+	return tray.State{Status: status, Server: server}
 }
 
 func TestOpeningTheAppShowsItsWindowOnce(t *testing.T) {
@@ -60,7 +60,7 @@ func TestOpeningTheAppShowsItsWindowOnce(t *testing.T) {
 	shown.expect(t, "show home")
 	g.review(unpaired("ONE"), allGranted)
 	g.review(unpaired("TWO"), allGranted)
-	g.review(paired(tray.StatusReady, ""), allGranted)
+	g.review(paired(tray.StatusReady), allGranted)
 	shown.expect(t)
 }
 
@@ -68,8 +68,8 @@ func TestStartingAtLoginStaysOutOfTheWayUnlessSetupIsNeeded(t *testing.T) {
 	g, shown := newRecordedGuide()
 	g.launch(true)
 	g.review(tray.State{}, allGranted)
-	g.review(paired(tray.StatusReady, ""), allGranted)
-	g.review(paired(tray.StatusConnected, ""), allGranted)
+	g.review(paired(tray.StatusReady), allGranted)
+	g.review(paired(tray.StatusConnected), allGranted)
 	shown.expect(t)
 
 	for _, state := range []tray.State{{NeedsServer: true}, {CanStartOver: true}, unpaired("ONE")} {
@@ -79,28 +79,6 @@ func TestStartingAtLoginStaysOutOfTheWayUnlessSetupIsNeeded(t *testing.T) {
 		g.review(state, allGranted)
 		shown.expect(t, "show home")
 	}
-}
-
-func TestEachNewRecoveryCodeBringsUpTheWindowOnce(t *testing.T) {
-	g, shown := newRecordedGuide()
-	g.review(paired(tray.StatusReady, "ONE"), allGranted)
-	g.review(paired(tray.StatusOffline, "ONE"), allGranted)
-	g.review(paired(tray.StatusConnected, ""), allGranted)
-	g.review(paired(tray.StatusReady, "ONE"), allGranted)
-	shown.expect(t, "show home")
-	g.review(paired(tray.StatusReady, "TWO"), allGranted)
-	shown.expect(t, "show home")
-}
-
-func TestARecoveryCodeMadeWhileSomeoneIsConnectedWaits(t *testing.T) {
-	g, shown := newRecordedGuide()
-	g.review(paired(tray.StatusConnected, "ONE"), allGranted)
-	shown.expect(t)
-	if slices.Contains(textsOf(shown.home), "ONE") {
-		t.Error("the viewer can read the code")
-	}
-	g.review(paired(tray.StatusReady, "ONE"), allGranted)
-	shown.expect(t, "show home")
 }
 
 func TestAnAcceptedAddressHidesTheOldCodeUntilTheNewOne(t *testing.T) {
@@ -148,7 +126,7 @@ func TestARefusedAddressCanBeCorrected(t *testing.T) {
 func TestTheServerFormClosesWhenTheServerCanNoLongerChange(t *testing.T) {
 	g, shown := newRecordedGuide()
 	g.editServer()
-	g.review(paired(tray.StatusReady, ""), allGranted)
+	g.review(paired(tray.StatusReady), allGranted)
 	if len(blocksOf(shown.home)) != 0 {
 		t.Errorf("page %+v", shown.home)
 	}

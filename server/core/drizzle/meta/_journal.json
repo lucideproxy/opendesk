@@ -15,6 +15,13 @@
       "when": 1797999447117,
       "tag": "0001_relay_leases",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798070487740,
+      "tag": "0002_signed_in_browsers",
+      "breakpoints": true
     }
   ]
 }

@@ -22,8 +22,8 @@ func (h *Host) setServer(address string) error {
 
 func (h *Host) changeServer(ctx context.Context, server string) error {
 	h.stopPairing()
-	if h.hasAccess() {
-		h.options.Log.Warn("kept the server because someone got access in the meantime")
+	if h.machine != nil {
+		h.options.Log.Warn("kept the server because this computer was paired in the meantime")
 		return nil
 	}
 	h.server = server

@@ -1,8 +1,6 @@
 import { SignJWT } from "jose";
 import {
-  deriveRecoveryKeys,
   type SigningKey,
-  signEnrollment,
   signGrant,
   signHostToken,
   signKeyProof,
@@ -47,7 +45,6 @@ export async function buildTokenFixtures() {
     perm: ["view" as const, "control" as const],
   };
   const grant = await signGrant(ids.device.key, claims, timing);
-  const recovery = await deriveRecoveryKeys(new Uint8Array(16).fill(9), ids.MACHINE_ID);
   const issuerKey = ids.device.publicKey;
   const audience = ids.MACHINE_ID;
   const grantCase = { kind: "grant", issuerKey, audience };
@@ -131,18 +128,6 @@ export async function buildTokenFixtures() {
         ...grantCase,
         token: await rawGrant(ids.device.key, "opendesk-grant+jwt", 120, ["control"]),
         valid: false,
-      },
-      {
-        name: "enrollment",
-        kind: "enroll",
-        issuerKey: recovery.signingKey.publicKey,
-        audience,
-        token: await signEnrollment(
-          recovery.signingKey,
-          { aud: ids.MACHINE_ID, dk: ids.device.publicKey, label: "Work laptop" },
-          timing,
-        ),
-        valid: true,
       },
       {
         name: "host token",

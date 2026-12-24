@@ -9,12 +9,10 @@ import (
 )
 
 const (
-	crockford          = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
-	lookupLength       = 5
-	pairingCodeLength  = 20
-	recoveryCodeLength = 26
-	codeGroupLength    = 5
-	RecoveryBytes      = 16
+	crockford         = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+	lookupLength      = 5
+	pairingCodeLength = 20
+	codeGroupLength   = 5
 
 	crockfordBits          = 5
 	fingerprintLength      = 12
@@ -47,14 +45,6 @@ func ParsePairingCode(input string) (PairingCode, error) {
 
 func (c PairingCode) Printed() string { return groupCode(c.Lookup+c.Secret, codeGroupLength) }
 
-func EncodeRecoveryCode(secret [RecoveryBytes]byte) string {
-	return encodeCrockford(new(big.Int).SetBytes(secret[:]), recoveryCodeLength)
-}
-
-func PrintRecoveryCode(secret [RecoveryBytes]byte) string {
-	return groupCode(EncodeRecoveryCode(secret), codeGroupLength)
-}
-
 func PrintFingerprint(digest []byte) string {
 	value := new(big.Int).SetBytes(digest)
 	value.Rsh(value, uint(len(digest)*8-fingerprintLength*crockfordBits))
@@ -69,24 +59,6 @@ func encodeCrockford(value *big.Int, length int) string {
 		code[index] = crockford[digit.Int64()]
 	}
 	return string(code)
-}
-
-func DecodeRecoveryCode(input string) ([RecoveryBytes]byte, error) {
-	var secret [RecoveryBytes]byte
-	code, err := readCode(input, recoveryCodeLength)
-	if err != nil {
-		return secret, err
-	}
-	value, base := new(big.Int), big.NewInt(int64(len(crockford)))
-	for _, character := range code {
-		value.Mul(value, base)
-		value.Add(value, big.NewInt(int64(strings.IndexRune(crockford, character))))
-	}
-	if value.BitLen() > RecoveryBytes*8 {
-		return secret, ErrCode
-	}
-	value.FillBytes(secret[:])
-	return secret, nil
 }
 
 func groupCode(code string, size int) string {

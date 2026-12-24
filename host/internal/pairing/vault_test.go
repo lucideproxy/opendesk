@@ -1,6 +1,7 @@
 package pairing
 
 import (
+	"bytes"
 	"errors"
 	"maps"
 	"os"
@@ -54,17 +55,17 @@ func newVault(t *testing.T) (*Vault, *fakeSecrets) {
 	return NewVault(config.Folder(t.TempDir()), secrets), secrets
 }
 
-func pairVault(t *testing.T, vault *Vault, issuer trust.Issuer) (*Machine, string) {
+func pairVault(t *testing.T, vault *Vault, issuer trust.Issuer) *Machine {
 	t.Helper()
 	candidate, err := vault.NewCandidate("Desk", protocol.PlatformLinux)
 	if err != nil {
 		t.Fatal(err)
 	}
-	machine, code, err := vault.Adopt(candidate, testServer, issuer)
+	machine, err := vault.Adopt(candidate, testServer, issuer)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return machine, code
+	return machine
 }
 
 func load(t *testing.T, vault *Vault) *Machine {
@@ -82,7 +83,7 @@ func TestPairingSurvivesARestart(t *testing.T) {
 		t.Fatalf("an empty folder loaded with %v", err)
 	}
 	issuer := newIssuer()
-	machine, code := pairVault(t, vault, issuer)
+	machine := pairVault(t, vault, issuer)
 	reloaded := load(t, vault)
 	if reloaded.ID != machine.ID || reloaded.Key.PublicKey() != machine.Key.PublicKey() ||
 		reloaded.Server != testServer || reloaded.Name != "Desk" {
@@ -91,24 +92,15 @@ func TestPairingSurvivesARestart(t *testing.T) {
 	if _, trusted := reloaded.Access.Find(issuer.Key); !trusted {
 		t.Fatal("the issuer was forgotten")
 	}
-	secret, err := protocol.DecodeRecoveryCode(code)
-	if err != nil {
-		t.Fatal(err)
-	}
-	keys, err := trust.RecoverySecret(secret).Derive(machine.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	recovery, exists := reloaded.Access.Recovery()
-	if !exists || recovery.PublicKey != keys.SigningKey.PublicKey() || !slices.Equal(recovery.MACKey, keys.MACKey) {
-		t.Fatal("the recovery code does not match what was saved")
+	if !reloaded.Access.BelongsToAccount() {
+		t.Fatal("the machine no longer belongs to an account")
 	}
 }
 
 func TestSecretsStayOutOfFiles(t *testing.T) {
-	vault, secrets := newVault(t)
+	vault, _ := newVault(t)
 	issuer := newIssuer()
-	machine, code := pairVault(t, vault, issuer)
+	machine := pairVault(t, vault, issuer)
 	paths, err := filepath.Glob(filepath.Join(string(vault.folder), "*"))
 	if err != nil || len(paths) != 1 {
 		t.Fatalf("found %v, %v", paths, err)
@@ -121,21 +113,16 @@ func TestSecretsStayOutOfFiles(t *testing.T) {
 		}
 		files.Write(data)
 	}
-	for _, secret := range []string{code, machine.ID, machine.Server, machine.Key.PublicKey(), issuer.Key} {
+	for _, secret := range []string{machine.ID, machine.Server, machine.Key.PublicKey(), issuer.Key} {
 		if strings.Contains(files.String(), secret) {
 			t.Fatal("something that decides who gets in was written to a file")
-		}
-	}
-	for _, value := range secrets.values {
-		if strings.Contains(string(value), code) {
-			t.Fatal("the recovery code was saved")
 		}
 	}
 }
 
 func TestUnreadableKeystoreKeepsThePairing(t *testing.T) {
 	vault, secrets := newVault(t)
-	machine, _ := pairVault(t, vault, newIssuer())
+	machine := pairVault(t, vault, newIssuer())
 	before := maps.Clone(secrets.values)
 	for _, failure := range []error{errors.New("keychain is locked"), errors.New("access denied after a rebuild")} {
 		secrets.getErr = failure
@@ -164,8 +151,8 @@ func TestLostKeyMeansUnpaired(t *testing.T) {
 func TestPairingAgainReplacesTheMachine(t *testing.T) {
 	vault, secrets := newVault(t)
 	oldIssuer, newOwner := newIssuer(), newIssuer()
-	first, _ := pairVault(t, vault, oldIssuer)
-	second, _ := pairVault(t, vault, newOwner)
+	first := pairVault(t, vault, oldIssuer)
+	second := pairVault(t, vault, newOwner)
 	if first.ID == second.ID || first.Key.PublicKey() == second.Key.PublicKey() {
 		t.Fatal("the identity was reused")
 	}
@@ -270,49 +257,67 @@ func TestPlantedFilesGrantNothing(t *testing.T) {
 	if _, err := vault.Load(); !errors.Is(err, ErrUnpaired) {
 		t.Fatalf("planted files paired the machine: %v", err)
 	}
-	machine, _ := pairVault(t, vault, newIssuer())
-	recovery, _ := machine.Access.Recovery()
+	machine := pairVault(t, vault, newIssuer())
 	plant(machine.ID)
 	reloaded := load(t, vault)
 	if _, trusted := reloaded.Access.Find(planted.Key); trusted || len(reloaded.Access.Issuers()) != 1 {
 		t.Fatal("a planted key is trusted")
 	}
-	if found, _ := reloaded.Access.Recovery(); found.PublicKey != recovery.PublicKey || reloaded.Server != testServer {
-		t.Fatal("a planted file changed the recovery key or the server")
+	if reloaded.Server != testServer {
+		t.Fatal("a planted file changed the server")
 	}
 }
 
-func TestOnlyDevicesGetARecoveryCode(t *testing.T) {
-	vault, _ := newVault(t)
-	project := trust.Issuer{Key: trust.NewSigningKey().PublicKey(), Kind: protocol.IssuerProject}
-	machine, code := pairVault(t, vault, project)
-	if _, exists := machine.Access.Recovery(); exists || code != "" {
-		t.Fatal("a project got a recovery code")
-	}
-	if machine.IsAbandoned() {
-		t.Fatal("a machine with access counts as abandoned")
-	}
-	if err := machine.Access.KeepOnly(nil, time.Now()); err != nil || !load(t, vault).IsAbandoned() {
-		t.Fatalf("a machine nobody can reach is not abandoned, %v", err)
+func TestAnAccountMachineStaysPairedWithoutBrowsers(t *testing.T) {
+	for kind, abandoned := range map[protocol.IssuerKind]bool{protocol.IssuerDevice: false, protocol.IssuerProject: true} {
+		vault, _ := newVault(t)
+		machine := pairVault(t, vault, trust.Issuer{Key: trust.NewSigningKey().PublicKey(), Kind: kind})
+		if machine.IsAbandoned() {
+			t.Fatalf("a %s machine with access counts as abandoned", kind)
+		}
+		if err := machine.Access.KeepOnly(nil); err != nil || load(t, vault).IsAbandoned() != abandoned {
+			t.Fatalf("a %s machine nobody can reach is abandoned: %v, %v", kind, !abandoned, err)
+		}
 	}
 }
 
-func TestRenewingReplacesTheRecoveryCode(t *testing.T) {
+func TestARemovalSurvivesARestart(t *testing.T) {
 	vault, _ := newVault(t)
 	issuer := newIssuer()
-	machine, oldCode := pairVault(t, vault, issuer)
-	old, _ := machine.Access.Recovery()
-	code, err := machine.RenewRecoveryCode()
-	if err != nil || code == oldCode {
-		t.Fatalf("renewed to the same code, %v", err)
+	if err := pairVault(t, vault, issuer).Access.Remove(issuer.Key, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	issuer.SignedInAt = time.Now().Add(-time.Hour).UnixMilli()
+	if err := load(t, vault).Access.Add(issuer); !errors.Is(err, trust.ErrRemoved) {
+		t.Fatalf("a removed browser came back: %v", err)
+	}
+	issuer.SignedInAt = time.Now().Add(time.Hour).UnixMilli()
+	if err := load(t, vault).Access.Add(issuer); err != nil {
+		t.Fatal(err)
+	}
+	if _, trusted := load(t, vault).Access.Find(issuer.Key); !trusted {
+		t.Fatal("the later sign-in was not saved")
+	}
+}
+
+func TestAPairingOfThePreviousVersionKeepsWorking(t *testing.T) {
+	vault, secrets := newVault(t)
+	machine := pairVault(t, vault, newIssuer())
+	name := vault.recordName()
+	secrets.values[name] = bytes.Replace(secrets.values[name], []byte(`"account":true`),
+		[]byte(`"recovery":{"publicKey":"x","macKey":"AAAA"}`), 1)
+	if saved := string(secrets.values[name]); !strings.Contains(saved, "recovery") || strings.Contains(saved, "account") {
+		t.Fatal("the test does not reproduce the previous version")
 	}
 	reloaded := load(t, vault)
-	renewed, exists := reloaded.Access.Recovery()
-	if !exists || renewed.PublicKey == old.PublicKey || slices.Equal(renewed.MACKey, old.MACKey) {
-		t.Fatal("the old recovery keys still work")
+	if reloaded.ID != machine.ID || !reloaded.Access.BelongsToAccount() || len(reloaded.Access.Issuers()) != 1 {
+		t.Fatalf("loaded %+v", reloaded)
 	}
-	if _, trusted := reloaded.Access.Find(issuer.Key); !trusted {
-		t.Fatal("renewing removed a browser")
+	if err := reloaded.Access.Add(newIssuer()); err != nil {
+		t.Fatal(err)
+	}
+	if saved := string(secrets.values[name]); strings.Contains(saved, "recovery") || !strings.Contains(saved, `"account":true`) {
+		t.Fatal("the recovery key was saved again")
 	}
 }
 
@@ -330,9 +335,9 @@ func TestDamagedPairingIsNotTreatedAsUnpaired(t *testing.T) {
 func TestAnOldPairingCannotOverwriteANewOne(t *testing.T) {
 	vault, _ := newVault(t)
 	oldIssuer := newIssuer()
-	old, _ := pairVault(t, vault, oldIssuer)
-	current, _ := pairVault(t, vault, newIssuer())
-	if err := old.Access.Remove([]string{oldIssuer.Key}, time.Now()); !errors.Is(err, ErrSuperseded) {
+	old := pairVault(t, vault, oldIssuer)
+	current := pairVault(t, vault, newIssuer())
+	if err := old.Access.Remove(oldIssuer.Key, time.Now()); !errors.Is(err, ErrSuperseded) {
 		t.Fatalf("saved over the new pairing: %v", err)
 	}
 	if load(t, vault).ID != current.ID {
@@ -341,12 +346,12 @@ func TestAnOldPairingCannotOverwriteANewOne(t *testing.T) {
 	if err := vault.Forget(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := current.RenewRecoveryCode(); !errors.Is(err, ErrUnpaired) {
+	if err := current.Access.Add(newIssuer()); !errors.Is(err, ErrUnpaired) {
 		t.Fatalf("a removed pairing came back: %v", err)
 	}
 }
 
-func TestPendingServerLastsUntilSomeoneHasAccess(t *testing.T) {
+func TestPendingServerLastsUntilPaired(t *testing.T) {
 	const next = "https://next.example.com"
 	vault, _ := newVault(t)
 	expect := func(want string) {
@@ -362,24 +367,14 @@ func TestPendingServerLastsUntilSomeoneHasAccess(t *testing.T) {
 		}
 		expect(next)
 	}
-	owner := trust.Issuer{Key: trust.NewSigningKey().PublicKey(), Kind: protocol.IssuerDevice}
 	remember()
 	if _, err := vault.Load(); !errors.Is(err, ErrUnpaired) {
 		t.Fatalf("a pending server counts as paired: %v", err)
 	}
-	machine, _ := pairVault(t, vault, owner)
+	machine := pairVault(t, vault, newIssuer())
 	expect("")
-
-	if err := machine.Access.Remove([]string{owner.Key}, time.Now()); err != nil {
-		t.Fatal(err)
-	}
 	remember()
-	if _, err := machine.RenewRecoveryCode(); err != nil {
-		t.Fatal(err)
-	}
-	expect(next)
-	owner.EnrolledAt = time.Now().Add(time.Minute).Unix()
-	if err := machine.Access.Enroll(owner); err != nil {
+	if err := machine.Access.Add(newIssuer()); err != nil {
 		t.Fatal(err)
 	}
 	expect("")

@@ -6,7 +6,6 @@ import {
   buildDescriptionFixtures,
   buildFingerprintFixtures,
   buildPairingFixtures,
-  buildRecoveryFixtures,
 } from "./fixtures/proofs.ts";
 import { buildTokenFixtures } from "./fixtures/tokens.ts";
 
@@ -19,7 +18,6 @@ export async function buildFixtures(): Promise<Record<string, unknown>> {
     "fingerprints.json": await buildFingerprintFixtures(),
     "pairing.json": await buildPairingFixtures(),
     "pointer.json": buildPointerFixtures(),
-    "recovery.json": await buildRecoveryFixtures(),
     "signaling.json": await buildSignalingFixtures(),
     "timing.json": buildTimingFixtures(),
     "tokens.json": await buildTokenFixtures(),

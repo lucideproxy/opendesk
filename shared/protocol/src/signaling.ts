@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import { EndCode, RejectCode, ServerErrorCode } from "./codes.ts";
-import { Digest, Id, MAX_MESSAGE_BYTES, PublicKey, Signature, Token } from "./ids.ts";
+import { Digest, Id, MachineName, MAX_MESSAGE_BYTES, PublicKey, Signature, Token } from "./ids.ts";
 import { MaxHeight, MaxWidth } from "./picture-size.ts";
 import { IceServers, Route } from "./routes.ts";
 
@@ -61,8 +61,18 @@ export const SessionRequest = v.object({
   grant: Token,
   challenge: Digest,
   video: VideoRequest,
-  enrollment: v.optional(Token),
+});
+
+export const SignedInBrowser = v.object({
+  label: MachineName,
+  signedInAt: v.pipe(v.number(), v.integer(), v.minValue(0)),
+});
+export type SignedInBrowser = v.InferOutput<typeof SignedInBrowser>;
+
+export const ForwardedSessionRequest = v.object({
+  ...SessionRequest.entries,
   iceServers: v.optional(IceServers),
+  browser: v.optional(SignedInBrowser),
 });
 
 export const SessionIce = v.object({
@@ -72,13 +82,6 @@ export const SessionIce = v.object({
   route: Route,
   relayOnly: v.boolean(),
   iceServers: IceServers,
-});
-
-export const SessionEnrolled = v.object({
-  type: v.literal("session.enrolled"),
-  sessionId: Id,
-  hostKey: PublicKey,
-  proof: Digest,
 });
 
 export const SessionOffer = v.object({
@@ -134,7 +137,6 @@ export const FromViewer = v.variant("type", [
   SessionEnd,
 ]);
 export const FromHost = v.variant("type", [
-  SessionEnrolled,
   SessionOffer,
   SessionCandidate,
   SessionReject,
@@ -152,7 +154,10 @@ export const ToHost = v.variant("type", [
   ServerRevoked,
   ServerDisconnect,
   ServerError,
-  FromViewer,
+  ForwardedSessionRequest,
+  SessionAnswer,
+  SessionCandidate,
+  SessionEnd,
 ]);
 
 export type FromServer = v.InferOutput<typeof FromServer>;
@@ -160,7 +165,7 @@ export type FromViewer = v.InferOutput<typeof FromViewer>;
 export type FromHost = v.InferOutput<typeof FromHost>;
 export type ToViewer = v.InferOutput<typeof ToViewer>;
 export type ToHost = v.InferOutput<typeof ToHost>;
-export type SignalingMessage = FromServer | FromViewer | FromHost;
+export type SignalingMessage = FromServer | ToHost | FromHost;
 
 const encoder = new TextEncoder();
 

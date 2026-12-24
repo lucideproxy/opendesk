@@ -99,7 +99,7 @@ export class RoomSessions {
   }
 
   async #offerRoute(
-    { id: viewerId, machineId, accountHash, userHash }: ViewerPeer,
+    { id: viewerId, machineId, accountHash, userHash, browser }: ViewerPeer,
     request: SessionRequest,
   ): Promise<ServerErrorCode | null> {
     const { sessionId, attempt, route } = request;
@@ -120,7 +120,7 @@ export class RoomSessions {
     const relayOnly = isRelayRoute(route);
     const offered = { sessionId, attempt, route, relayOnly, iceServers };
     send(viewer.connection, { type: "session.ice", ...offered });
-    send(host.connection, { ...request, iceServers });
+    send(host.connection, { ...request, iceServers, ...(browser && { browser }) });
     return null;
   }
 

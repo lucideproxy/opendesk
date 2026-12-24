@@ -12,8 +12,12 @@ export const devices = sqliteTable(
     key: text("key").notNull(),
     label: text("label").notNull(),
     createdAt: integer("created_at").notNull(),
+    sessionId: text("session_id"),
   },
-  (table) => [primaryKey({ columns: [table.userId, table.key] })],
+  (table) => [
+    primaryKey({ columns: [table.userId, table.key] }),
+    index("devices_session_id").on(table.sessionId),
+  ],
 );
 
 export const projects = sqliteTable(

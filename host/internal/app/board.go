@@ -8,6 +8,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/lucideproxy/opendesk/host/internal/protocol"
 	"github.com/lucideproxy/opendesk/host/internal/tray"
 	"github.com/lucideproxy/opendesk/host/internal/trust"
 )
@@ -36,9 +37,8 @@ type view struct {
 	connected    bool
 	viewerName   string
 	pairingCode  string
-	recoveryCode string
+	paired       bool
 	issuers      []trust.Issuer
-	recoverable  bool
 
 	canStartAtLogin bool
 	startAtLogin    bool
@@ -82,7 +82,7 @@ func (b *board) report(about topic, err error) {
 func (v *view) state() tray.State {
 	state := tray.State{
 		Status: v.status(), MachineName: v.machineName, ViewerName: v.viewerName,
-		Problem: v.problem(), Access: accessList(v.issuers), CanRenewRecoveryCode: v.recoverable,
+		Problem: v.problem(), Access: accessList(v.issuers),
 		CanStartAtLogin: v.canStartAtLogin, StartAtLogin: v.startAtLogin,
 		CanUseVirtualMonitor: v.canUseVirtualMonitor, VirtualMonitor: v.virtualMonitor,
 		Server: v.server, NeedsServer: v.started && v.server == "", CanChangeServer: v.canChangeServer(),
@@ -92,18 +92,18 @@ func (v *view) state() tray.State {
 		state.Notice = notice(issuer)
 	}
 	if !v.connected {
-		state.PairingCode, state.RecoveryCode = v.pairingCode, v.recoveryCode
+		state.PairingCode = v.pairingCode
 	}
 	return state
 }
 
-func (v *view) canChangeServer() bool { return v.started && len(v.issuers) == 0 }
+func (v *view) canChangeServer() bool { return v.started && !v.paired }
 
 func (v *view) status() tray.Status {
 	switch {
 	case v.connected:
 		return tray.StatusConnected
-	case len(v.issuers) == 0:
+	case !v.paired:
 		return tray.StatusUnpaired
 	case v.online:
 		return tray.StatusReady
@@ -132,6 +132,7 @@ func accessList(issuers []trust.Issuer) []tray.Access {
 	for _, issuer := range issuers {
 		entries = append(entries, tray.Access{
 			ID: issuer.Key, Name: issuer.Name(), Fingerprint: fingerprint(issuer), AddedAt: time.Unix(issuer.AddedAt, 0),
+			IsService: issuer.Kind == protocol.IssuerProject,
 		})
 	}
 	return entries
@@ -155,10 +156,10 @@ func unacknowledged(issuers []trust.Issuer) (trust.Issuer, bool) {
 }
 
 func notice(issuer trust.Issuer) string {
-	how := "by pairing"
-	if issuer.EnrolledAt > 0 {
-		how = "with the recovery code"
+	how, remedy := "by pairing", "remove its access"
+	if issuer.SignedInAt > 0 {
+		how, remedy = "by signing in to your account", "remove it and change your password"
 	}
-	return fmt.Sprintf("%s got access %s. Its key is %s. If this wasn't you, remove its access.",
-		issuer.Name(), how, fingerprint(issuer))
+	return fmt.Sprintf("%s got access %s. Its key is %s. If this wasn't you, %s.",
+		issuer.Name(), how, fingerprint(issuer), remedy)
 }

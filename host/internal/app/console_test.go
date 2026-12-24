@@ -32,16 +32,9 @@ func TestHeadlessHostPrintsItsCodes(t *testing.T) {
 	stop := rig.start(t)
 	code := rig.awaitLine(t, `OPENDESK_PAIRING_CODE=((?:[0-9A-Z]{5}-){3}[0-9A-Z]{5})`)
 	rig.server.claimWith(t, code, rig.trusted(protocol.IssuerDevice))
-	recovery := rig.awaitLine(t, `OPENDESK_RECOVERY_CODE=([0-9A-Z-]+)`)
-	if _, err := protocol.DecodeRecoveryCode(recovery); err != nil {
-		t.Fatal(err)
-	}
 	rig.awaitLine(t, `OPENDESK_NOTICE=.+`)
 	rig.awaitLine(t, `OPENDESK_STATUS=ready`)
 	must(t, stop())
-	if strings.Count(rig.output.String(), recovery) != 1 {
-		t.Fatal("the recovery code was printed twice")
-	}
 
 	must(t, Status(rig.options, rig.system))
 	machine, err := rig.vault().Load()
@@ -72,22 +65,18 @@ func TestPairCommandReplacesThePairing(t *testing.T) {
 	if id := rig.awaitLine(t, `OPENDESK_MACHINE_ID=(.+)`); id == old.ID {
 		t.Fatal("kept the old identity")
 	}
-	if strings.Contains(rig.output.String(), "RECOVERY_CODE") {
-		t.Fatal("a project got a recovery code")
-	}
 }
 
-func TestCodesAreHiddenWhileSomeoneIsConnected(t *testing.T) {
+func TestTheCodeIsHiddenWhileSomeoneIsConnected(t *testing.T) {
 	shown := view{
-		connected: true, viewerName: "Laptop", recoveryCode: "secret", pairingCode: "code",
-		issuers: []trust.Issuer{{Key: trust.NewSigningKey().PublicKey(), Kind: protocol.IssuerDevice}},
+		connected: true, viewerName: "Laptop", pairingCode: "code", paired: true,
 	}
 	state := shown.state()
-	if state.RecoveryCode != "" || state.PairingCode != "" || state.Status != tray.StatusConnected {
+	if state.PairingCode != "" || state.Status != tray.StatusConnected {
 		t.Fatalf("shows %+v", state)
 	}
 	shown.connected = false
-	if state := shown.state(); state.RecoveryCode != "secret" || state.Status != tray.StatusOffline {
+	if state := shown.state(); state.PairingCode != "code" || state.Status != tray.StatusOffline {
 		t.Fatalf("shows %+v", state)
 	}
 }
@@ -95,14 +84,16 @@ func TestCodesAreHiddenWhileSomeoneIsConnected(t *testing.T) {
 func TestEveryNewKeyIsAnnounced(t *testing.T) {
 	first := trust.Issuer{Key: trust.NewSigningKey().PublicKey(), Kind: protocol.IssuerDevice}
 	second := trust.Issuer{
-		Key: trust.NewSigningKey().PublicKey(), Kind: protocol.IssuerDevice, Label: "Laptop", EnrolledAt: 1,
+		Key: trust.NewSigningKey().PublicKey(), Kind: protocol.IssuerDevice, Label: "Laptop", SignedInAt: 1,
 	}
 	shown := view{issuers: []trust.Issuer{first, second}}
-	if text := shown.state().Notice; !strings.Contains(text, fingerprint(first)) {
+	if text := shown.state().Notice; text != "Paired browser got access by pairing. Its key is "+fingerprint(first)+
+		". If this wasn't you, remove its access." {
 		t.Fatalf("announces %q", text)
 	}
 	shown.issuers[0].Acknowledged = true
-	if text := shown.state().Notice; !strings.Contains(text, "Laptop got access with the recovery code") {
+	if text := shown.state().Notice; text != "Laptop got access by signing in to your account. Its key is "+
+		fingerprint(second)+". If this wasn't you, remove it and change your password." {
 		t.Fatalf("announces %q", text)
 	}
 	shown.issuers[1].Acknowledged = true

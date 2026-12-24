@@ -21,12 +21,12 @@ function PairLink() {
   );
 }
 
-export function Machines({ userId }: { userId: string }) {
-  const { data, error, reload } = useMachines();
+export function Machines() {
+  const { data: machines, error, reload } = useMachines();
   const [open, setOpen] = useState<OpenTask | null>(null);
   const close = () => setOpen(null);
 
-  if (data?.machines.length === 0 && !error) {
+  if (machines?.length === 0 && !error) {
     return (
       <CenteredPage>
         <NoMachines />
@@ -35,7 +35,7 @@ export function Machines({ userId }: { userId: string }) {
   }
 
   return (
-    <Page title="Machines" action={data ? <PairLink /> : null}>
+    <Page title="Machines" action={machines ? <PairLink /> : null}>
       {error ? (
         <ErrorNotice
           message={error}
@@ -46,14 +46,13 @@ export function Machines({ userId }: { userId: string }) {
           }
         />
       ) : null}
-      {!data && !error ? <Loading label="Loading your machines" /> : null}
-      {data?.machines.length ? (
+      {!machines && !error ? <Loading label="Loading your machines" /> : null}
+      {machines?.length ? (
         <ul className="grid grid-cols-1 gap-4 sm:has-[>:nth-child(2)]:grid-cols-2">
-          {data.machines.map((machine) => (
+          {machines.map((machine) => (
             <MachineCard
               key={machine.id}
               machine={machine}
-              authorized={data.authorized.has(machine.id)}
               onPick={(task) => setOpen({ task, machine })}
             />
           ))}
@@ -67,7 +66,7 @@ export function Machines({ userId }: { userId: string }) {
         <RenameDialog machine={open.machine} onClose={close} onDone={reload} />
       ) : null}
       {open?.task === "remove" ? (
-        <RemoveDialog machine={open.machine} userId={userId} onClose={close} onDone={reload} />
+        <RemoveDialog machine={open.machine} onClose={close} onDone={reload} />
       ) : null}
     </Page>
   );

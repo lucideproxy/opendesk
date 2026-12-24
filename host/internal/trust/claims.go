@@ -31,13 +31,6 @@ type Grant struct {
 
 func (g Grant) CanControl() bool { return slices.Contains(g.Permissions, PermissionControl) }
 
-type Enrollment struct {
-	MachineID string
-	DeviceKey string
-	Label     string
-	IssuedAt  int64
-}
-
 type HostClaim struct {
 	Origin    string
 	MachineID string
@@ -49,14 +42,6 @@ type grantClaims struct {
 	MachineID   string       `json:"aud"`
 	ViewerKey   string       `json:"vk"`
 	Permissions []Permission `json:"perm"`
-	issued
-}
-
-type enrollmentClaims struct {
-	Version   int    `json:"v"`
-	MachineID string `json:"aud"`
-	DeviceKey string `json:"dk"`
-	Label     string `json:"label"`
 	issued
 }
 
@@ -106,30 +91,6 @@ func VerifyGrant(token, issuerKey, machineID string, now time.Time) (Grant, erro
 		claims.Fail("perm", "lacks view")
 	}
 	return grant, wrapClaims("grant", claims.Err())
-}
-
-func (e Enrollment) Sign(key SigningKey, validity Validity) (string, error) {
-	stamp, err := validity.issue(key, RandomID())
-	if err != nil {
-		return "", err
-	}
-	return signToken(enrollmentToken, key, enrollmentClaims{
-		Version: tokenVersion, MachineID: e.MachineID, DeviceKey: e.DeviceKey, Label: e.Label, issued: stamp,
-	})
-}
-
-func VerifyEnrollment(token, recoveryKey, machineID string, now time.Time) (Enrollment, error) {
-	claims, err := openToken(enrollmentToken, token, recoveryKey, machineID, now)
-	if err != nil {
-		return Enrollment{}, err
-	}
-	enrollment := Enrollment{
-		MachineID: protocol.ReadID(claims, "aud"),
-		DeviceKey: protocol.ReadPublicKey(claims, "dk"),
-		Label:     protocol.ReadMachineName(claims, "label"),
-		IssuedAt:  claims.Integer("iat", 0, maxUnixSeconds),
-	}
-	return enrollment, wrapClaims("enrollment", claims.Err())
 }
 
 func (h HostClaim) Sign(key SigningKey, validity Validity) (string, error) {

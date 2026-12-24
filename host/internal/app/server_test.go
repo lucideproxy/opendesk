@@ -152,6 +152,13 @@ func (s *fakeServer) claimWith(t *testing.T, printedCode string, issuer trust.Is
 
 func (s *fakeServer) request(t *testing.T, machineID string, issuer trust.SigningKey) protocol.Message {
 	t.Helper()
+	return s.requestFrom(t, machineID, issuer, nil)
+}
+
+func (s *fakeServer) requestFrom(
+	t *testing.T, machineID string, issuer trust.SigningKey, browser *protocol.SignedInBrowser,
+) protocol.Message {
+	t.Helper()
 	viewer := trust.NewSigningKey()
 	grant, err := trust.Grant{
 		Subject: "user-1", MachineID: machineID, ViewerKey: viewer.PublicKey(),
@@ -163,6 +170,7 @@ func (s *fakeServer) request(t *testing.T, machineID string, issuer trust.Signin
 		Video: protocol.VideoRequest{
 			Codecs: []protocol.Codec{protocol.CodecH264High}, MaxWidth: 1280, MaxHeight: 720, MaxFPS: 60,
 		},
+		Browser: browser,
 	})
 	return s.next(t)
 }

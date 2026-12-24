@@ -3,44 +3,46 @@ import { useCallback } from "react";
 import { listDevices, removeDevice } from "../../api/devices.ts";
 import { ErrorNotice, Loading } from "../../components/notice.tsx";
 import { useResource } from "../../lib/use-resource.ts";
-import { keyFingerprint, loadDeviceKey } from "../../sdk.ts";
+import { keyFingerprint, type Login, registerBrowser } from "../../sdk.ts";
 import { KeyList } from "./key-list.tsx";
 import { Section } from "./section.tsx";
 
-async function loadDevices(userId: string) {
-  const [devices, currentKey] = await Promise.all([listDevices(), loadDeviceKey(userId)]);
+async function loadDevices(login: Login) {
+  const { publicKey } = await registerBrowser(login);
+  const devices = await listDevices();
   return Promise.all(
     devices.map(async (device) => ({
       key: device.key,
       name: device.label,
       fingerprint: await keyFingerprint(device.key),
       createdAt: device.createdAt,
-      current: device.key === currentKey,
+      current: device.key === publicKey,
     })),
   );
 }
 
-export function Devices({ userId }: { userId: string }) {
-  const load = useCallback(() => loadDevices(userId), [userId]);
+type DevicesProps = { login: Login; onSignOut: () => Promise<void> };
+
+export function Devices({ login, onSignOut }: DevicesProps) {
+  const load = useCallback(() => loadDevices(login), [login]);
   const { data, error, reload } = useResource(load);
 
   return (
-    <Section title="Authorized browsers">
+    <Section title="Signed-in browsers">
       {error ? <ErrorNotice message={error} /> : null}
       {!data && !error ? <Loading label="Loading browsers" /> : null}
-      {data?.length === 0 ? <p className="text-muted-foreground">None yet</p> : null}
       {data?.length ? (
         <KeyList
           entries={data}
           icon={Globe}
           removeWarning={(entry) =>
             entry.current
-              ? "This is the browser you're using. It loses access to every Mac, and you need each Mac's recovery code to connect again."
-              : "It loses access to every Mac. A Mac that's offline removes it when it reconnects."
+              ? "This signs you out here."
+              : "It's signed out and loses access to your Macs."
           }
           onRemove={async (entry) => {
             await removeDevice(entry.key);
-            await reload();
+            await (entry.current ? onSignOut() : reload());
           }}
         />
       ) : null}

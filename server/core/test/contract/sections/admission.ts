@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { generateSigningKey, randomId, signHostToken } from "@opendesk/grants";
 import {
+  addBrowser,
   addDevice,
   addProject,
   createDeviceUser,
@@ -19,7 +20,7 @@ export const admissionSection: Section = ({ describe, test }, server) => {
     test("accepts the host and trusted issuers with one subprotocol", async () => {
       const owner = await createDeviceUser(server());
       const { machineId, token } = await pairHost(server(), owner);
-      const second = await addDevice(owner.client);
+      const second = await addBrowser(server(), owner.client);
       const accepted = { status: 101, protocol: "opendesk.v1" };
       const hosted = await upgradeStatus(server(), machineId, "host", await token());
       assert.deepEqual(hosted, accepted);

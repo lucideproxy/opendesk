@@ -1,7 +1,7 @@
 import type { CloseReason, SessionState } from "@opendesk/react";
 import { ROUTE_PHRASES } from "../../lib/routes.ts";
 
-export type NextStep = "retry" | "authorize" | "reload" | "none";
+export type NextStep = "retry" | "sign-in" | "reload" | "none";
 
 export type StatusCopy = {
   title: string;
@@ -21,9 +21,10 @@ const ENDINGS: Record<CloseReason, (name: string) => Ending> = {
     retryLabel: "Connect again",
   }),
   "access-removed": (name) => ({
-    title: "Your session was ended",
-    detail: `This browser was disconnected from ${name}, and its access may have been removed. If so, enter the recovery code again.`,
-    next: "authorize",
+    title: "You were disconnected",
+    detail: `Someone ended your session with ${name}.`,
+    next: "retry",
+    retryLabel: "Reconnect",
   }),
   "host-offline": (name) => ({
     title: `${name} is offline`,
@@ -47,9 +48,9 @@ const ENDINGS: Record<CloseReason, (name: string) => Ending> = {
     next: "retry",
   }),
   unauthorized: (name) => ({
-    title: "This browser isn't authorized",
-    detail: `${name} or the server refused this browser's key.`,
-    next: "authorize",
+    title: "This browser lost access",
+    detail: `Sign in again to connect to ${name}.`,
+    next: "sign-in",
   }),
   busy: (name) => ({
     title: `${name} is in use`,
@@ -109,6 +110,16 @@ const ENDINGS: Record<CloseReason, (name: string) => Ending> = {
     next: "retry",
   }),
 };
+
+const MAY_BE_SIGNED_OUT: readonly CloseReason[] = [
+  "access-removed",
+  "server-unreachable",
+  "unauthorized",
+];
+
+export function mayBeSignedOut(reason: CloseReason): boolean {
+  return MAY_BE_SIGNED_OUT.includes(reason);
+}
 
 export function describeState(state: SessionState, name: string): StatusCopy | null {
   switch (state.status) {

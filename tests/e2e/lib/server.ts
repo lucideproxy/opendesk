@@ -15,6 +15,7 @@ export type ServerOptions = {
   coturn?: TurnRelay;
   cloudflare?: FakeCloudflare;
   dashboard?: string;
+  openSignup?: boolean;
 };
 
 export type ServerLaunch = {
@@ -30,13 +31,14 @@ export type RunningServer = { origin: string; logs(): string; stop(): Promise<vo
 const UNUSED_STUN = "stun:127.0.0.1:9";
 
 function environment(origin: string, options: ServerOptions): Record<string, string> {
-  const { routes, routeTimeoutMs, coturn, cloudflare } = options;
+  const { routes, routeTimeoutMs, coturn, cloudflare, openSignup } = options;
   return {
     SERVER_NAME: "OpenDesk end to end",
     PUBLIC_ORIGIN: origin,
     AUTH_SECRET: randomBytes(32).toString("base64url"),
     ROUTES: routes.join(","),
     STUN_URLS: UNUSED_STUN,
+    ...(openSignup && { SIGNUP: "open" }),
     ...(routeTimeoutMs && { ROUTE_TIMEOUT_MS: String(routeTimeoutMs) }),
     ...(coturn && { COTURN_URLS: coturn.url, COTURN_SECRET: coturn.secret }),
     ...(cloudflare && { TURN_KEY_ID: "e2e-key", TURN_KEY_API_TOKEN: "e2e-not-a-real-token" }),

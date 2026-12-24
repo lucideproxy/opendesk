@@ -1,12 +1,5 @@
-import {
-  DEVICE_FINGERPRINT,
-  DEVICE_KEY,
-  enrollment,
-  pinned,
-  resetSdk,
-} from "./support/fake-sdk.ts";
+import { resetSdk } from "./support/fake-sdk.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { OpenDeskError } from "@opendesk/client";
 import { json, serve } from "./support/fake-server.ts";
 import {
   button,
@@ -19,14 +12,11 @@ import {
   see,
   text,
   type,
-  settle,
   until,
 } from "./support/ui.tsx";
-import type { ReactNode } from "react";
 
 const { Machines } = await import("../src/screens/machines/machines.tsx");
 const { MachinesProvider } = await import("../src/lib/machines.tsx");
-const { Authorize } = await import("../src/screens/authorize.tsx");
 
 const HOST_KEY = "H".repeat(42) + "A";
 const studio = {
@@ -46,32 +36,24 @@ const attic = {
   lastSeenAt: Date.now() - 3 * 86_400_000,
 };
 
-const registered = () => json([{ key: DEVICE_KEY, label: "Chrome", createdAt: 0 }]);
-
-function machinesServer(machines: unknown[], devices = registered) {
+function machinesServer(machines: unknown[]) {
   return serve({
     "GET /api/machines": () => json(machines),
-    "GET /api/devices": devices,
-    "POST /api/devices": () => json({}, 201),
     [`PATCH /api/machines/${studio.id}`]: () => json(studio),
     [`DELETE /api/machines/${studio.id}`]: () => new Response(null, { status: 204 }),
     [`DELETE /api/machines/${studio.id}/sessions`]: () => new Response(null, { status: 204 }),
   });
 }
 
-function renderSignedIn(screen: ReactNode): Promise<void> {
-  return render(<MachinesProvider userId="user-1">{screen}</MachinesProvider>);
-}
-
 function renderMachines(): Promise<void> {
-  return renderSignedIn(<Machines userId="user-1" />);
+  return render(
+    <MachinesProvider>
+      <Machines />
+    </MachinesProvider>,
+  );
 }
 
-beforeEach(() => {
-  resetSdk();
-  pinned.set(studio.id, HOST_KEY);
-  pinned.set(attic.id, HOST_KEY);
-});
+beforeEach(resetSdk);
 afterEach(cleanup);
 
 describe("machine list", () => {
@@ -113,25 +95,6 @@ describe("machine list", () => {
     expect(text()).not.toContain("Disconnect everyone");
   });
 
-  test("asks for authorization when this browser has no pinned key", async () => {
-    pinned.delete(studio.id);
-    machinesServer([studio]);
-    await renderMachines();
-    await see("Authorize");
-  });
-
-  test("does not trust a host key that differs from the pinned one", async () => {
-    machinesServer([{ ...studio, hostKey: "X".repeat(42) + "A" }]);
-    await renderMachines();
-    await see("Authorize");
-  });
-
-  test("asks for authorization after this browser was removed from the account", async () => {
-    machinesServer([studio], () => json([]));
-    await renderMachines();
-    await see("Authorize");
-  });
-
   test("renames a machine", async () => {
     const calls = machinesServer([studio]);
     await renderMachines();
@@ -157,10 +120,9 @@ describe("machine list", () => {
     expect(calls.find((call) => call.method === "DELETE")?.path).toBe(
       `/api/machines/${studio.id}/sessions`,
     );
-    expect(pinned.has(studio.id)).toBe(true);
   });
 
-  test("removes a machine only after confirmation, then forgets its key", async () => {
+  test("removes a machine only after confirmation", async () => {
     const calls = machinesServer([studio]);
     await renderMachines();
     await see("Studio Mac");
@@ -168,46 +130,7 @@ describe("machine list", () => {
     await see("Remove Studio Mac?");
     expect(calls.some((call) => call.method === "DELETE")).toBe(false);
     await click(button("Remove"));
-    await until(() => !pinned.has(studio.id), "the key to be forgotten");
-    expect(calls.some((call) => call.method === "DELETE")).toBe(true);
-  });
-});
-
-async function submitRecoveryCode(code: string): Promise<void> {
-  await see("Recovery code");
-  await type(field("Recovery code"), code);
-  await click(button("Authorize"));
-}
-
-describe("authorizing a browser", () => {
-  const RECOVERY = "0123456789ABCDEFGHJKMNPQRS";
-
-  test("registers this browser, then enrolls it with the host", async () => {
-    const calls = machinesServer([studio]);
-    await renderSignedIn(<Authorize machineId={studio.id} userId="user-1" />);
-    await submitRecoveryCode(RECOVERY.toLowerCase());
-    await see("This browser can now connect to Studio Mac.");
-    expect(text()).toContain(DEVICE_FINGERPRINT);
-    expect(calls.some((call) => call.path === "/api/devices" && call.method === "POST")).toBe(true);
-    expect(enrollment.calls[0]?.machineId).toBe(studio.id);
-    expect(enrollment.calls[0]?.recoveryCode.replaceAll("-", "")).toBe(RECOVERY);
-    expect(JSON.stringify(calls)).not.toContain("01234");
-  });
-
-  test("says the code does not match when the host refuses it", async () => {
-    machinesServer([studio]);
-    enrollment.error = new OpenDeskError("unauthorized", "refused");
-    await renderSignedIn(<Authorize machineId={studio.id} userId="user-1" />);
-    await submitRecoveryCode(RECOVERY);
-    await see("That recovery code doesn't match Studio Mac");
-  });
-
-  test("says when the machine has to be switched on", async () => {
-    machinesServer([studio]);
-    enrollment.error = new OpenDeskError("host-offline", "offline");
-    await renderSignedIn(<Authorize machineId={studio.id} userId="user-1" />);
-    await submitRecoveryCode(RECOVERY);
-    await see("Studio Mac is offline");
-    await settle();
+    await until(() => calls.some((call) => call.method === "DELETE"), "the request");
+    expect(calls.find((call) => call.method === "DELETE")?.path).toBe(`/api/machines/${studio.id}`);
   });
 });

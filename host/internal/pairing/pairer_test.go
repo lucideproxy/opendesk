@@ -62,9 +62,9 @@ func TestBadProofStartsOverWithANewMachine(t *testing.T) {
 		claimed(host.MachineID, issuer, prover.ProveClaim(host, issuer))(w, r)
 	})
 	startedAt := time.Now()
-	machine, recovery, err := pairer.Run(t.Context())
-	if err != nil || recovery == "" {
-		t.Fatalf("paired with %q, %v", recovery, err)
+	machine, err := pairer.Run(t.Context())
+	if err != nil {
+		t.Fatal(err)
 	}
 	if elapsed := time.Since(startedAt); elapsed < 60*time.Millisecond {
 		t.Fatalf("two forged claims only took %s", elapsed)
@@ -91,7 +91,7 @@ func TestVanishingPairingsDoNotLoop(t *testing.T) {
 	server.onPoll(respond(http.StatusNotFound, failure("not-found")))
 	ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
 	defer cancel()
-	if _, _, err := pairer.Run(ctx); !errors.Is(err, context.DeadlineExceeded) {
+	if _, err := pairer.Run(ctx); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("stopped with %v", err)
 	}
 	if created := len(server.requests()); created != 1 {
@@ -109,7 +109,7 @@ func TestRetryAfterIsHonoured(t *testing.T) {
 	pairer.restart = signaling.Backoff{Base: time.Millisecond, Limit: time.Millisecond}
 	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
 	defer cancel()
-	if _, _, err := pairer.Run(ctx); !errors.Is(err, context.DeadlineExceeded) {
+	if _, err := pairer.Run(ctx); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("stopped with %v", err)
 	}
 	if created := len(server.requests()); created != 1 {

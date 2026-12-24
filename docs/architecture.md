@@ -1,6 +1,6 @@
 # Architecture
 
-OpenDesk is a host app on the computer being controlled, a viewer in the browser, and a small server that introduces the two. Video and input travel over WebRTC and never pass through that server. The server is assumed to be something that could be broken into, so the decision about who gets in is made on the host. The exact formats are in [the protocol](protocol.md).
+OpenDesk is a host app on the computer being controlled, a viewer in the browser, and a small server that introduces the two. Video and input travel over WebRTC and never pass through that server. The host makes the final decision about who gets in. For a computer paired from the dashboard it believes the server about who is signed in to your account, and for one paired by an embedding site it believes nobody but that site. The exact formats are in [the protocol](protocol.md).
 
 ```
 Browser (viewer SDK) ── WebSocket ──▶ Server ◀── WebSocket ── Host app
@@ -27,9 +27,9 @@ Both servers are the same code with different plumbing, and one contract test su
 ## Connecting
 
 1. **The host waits.** It keeps a WebSocket open to the server, signed in with its own key.
-2. **The viewer gets a grant.** The dashboard signs one with a key stored in the browser, and an embedding site asks its backend for one.
+2. **The viewer gets a grant.** The dashboard signs one with a key that the browser made when you signed in, and an embedding site asks its backend for one.
 3. **The server introduces them.** It checks the grant well enough to turn away unwanted traffic, hands both sides relay credentials, and passes their messages along.
-4. **The host decides.** It checks the grant against the keys it has pinned, and both sides sign their session descriptions so that neither can be swapped out in transit.
+4. **The host decides.** It checks that the grant comes from a key it trusts, and both sides sign their session descriptions so that neither can be swapped out in transit.
 5. **Media flows.** The host offers one video track and two data channels, one reliable for keys and clicks and one lossy for mouse movement, because a late pointer position is worth less than the next one.
 
 The server hands out an ordered list of routes: a direct connection, Cloudflare TURN, or your own coturn. The viewer gives each a few seconds and remembers for ten minutes what worked. Direct comes first by default because it has the least delay and costs no relay traffic, and the relays take over on networks that block it, after about four seconds. Both sides learn the other's IP address that way. Listing a relay first keeps the viewer's address from the controlled computer, at the price of some delay, but not the other way round, because the computer still offers the viewer every address it has. coturn is the relay you can run yourself, serving TURN over TLS on your own domain.
@@ -38,22 +38,25 @@ The video plays in an ordinary `<video>` element with the jitter buffer turned a
 
 ## Who is trusted with what
 
-The host keeps a list of **issuers**, the public keys allowed to sign grants for it. An issuer is either a browser belonging to a dashboard user, or a **project** key held by a backend that embeds OpenDesk. Nothing else can start a session.
+The host keeps a list of **issuers**, the public keys allowed to sign grants for it. An issuer is either a browser belonging to a dashboard user, or a **project** key held by a backend that embeds OpenDesk. Nothing else can start a session. How a key gets onto the list depends on who paired the computer.
 
 - **Pairing puts the first issuer there.** The host shows a 20 character code. The first 5 characters let the server find the pairing and the other 15 never reach it. Both the person claiming the code and the host prove they know the secret part, so the server can't substitute its own key for either of theirs.
-- **The viewer pins the host.** A dashboard browser stores the host key it proved during pairing or recovery, and an embedding site gets it from its own pairing call. An offer that isn't signed by that key is refused as tampered.
+- **On a computer paired from the dashboard, signing in is enough.** Every browser makes its own key and registers it when you sign in. The server tells the host which grants come from a browser signed in to the account that owns the computer, and the host adds that key to its list. Your password is therefore what protects the computer.
+- **On a computer paired by a project, only the project's key counts.** The host ignores what the server says about anyone else, so breaking into the OpenDesk server doesn't open that computer.
+- **The viewer knows the host's key.** The dashboard gets it from your account, and an embedding site from its own pairing call. An offer that isn't signed by that key is refused as tampered, which keeps relays and anyone on the network out of the connection.
 - **Grants are narrow.** Each names one computer, one viewer session key and the permissions, and lives for at most five minutes. Stealing one isn't enough, because the viewer also has to sign with the session key.
 - **View-only is enforced on the host**, which ignores input from a grant without `control`.
-- **New browsers use a recovery code**, shown once on a computer paired from the dashboard. It never goes to the server. Computers paired by a project have none.
 - **The people at the computer can see.** The host names who has access with a key fingerprint, announces new ones, and shows when someone is connected.
 
-Removing access reaches the host as well as the server. It drops an issuer when someone removes it in its settings, when the server says the device was removed, or when the server's list of admitted keys no longer includes it, and it forgets everything when the server says the computer itself was removed. The host only ever uses that list to remove keys. A dishonest server can therefore lock people out, which it could do anyway by going offline, but it can't let anyone in that way. A server that also serves the dashboard can change the page instead, which is the first limit below.
+A browser's access ends with its sign-in. Signing out, removing the browser in the dashboard, or resetting the password ends the sign-in, and the server tells the host to drop the key and cut its sessions. A host that was offline catches up when it reconnects, because the server then lists the keys that are still signed in. Removing a browser on the computer itself works without the server, and the host refuses that browser until it signs in again.
 
 Access can stay while sessions end. A site whose user stops paying refuses to sign new grants and asks the server to disconnect the computer, which reaches the host because a direct connection doesn't depend on the viewer staying connected to the server.
 
 ## Known limits
 
-**Whoever serves the web page can change its code.** The signatures protect you from a compromised signaling server or relay, and they do nothing against a compromised dashboard or embedding site. A changed page can use the keys your browser holds, ask for grants as you, watch the screen and type. Self-hosting moves that trust to you. The dashboard sends a strict Content-Security-Policy and loads no third-party scripts, which lowers the chance of this but doesn't remove it.
+**Whoever controls your account or your server controls the computers paired from the dashboard.** A stolen password is enough to get in, and so is a break-in at the server, because the host believes it about who is signed in. The host names every new browser, but by then it has access. Self-hosting moves that trust to you, and computers paired by a project trust its backend instead.
+
+**Whoever serves the web page can change its code.** The signatures protect you from a compromised relay, and they do nothing against a compromised dashboard or embedding site. A changed page can use the keys your browser holds, ask for grants as you, watch the screen and type. Self-hosting moves that trust to you. The dashboard sends a strict Content-Security-Policy and loads no third-party scripts, which lowers the chance of this but doesn't remove it.
 
 - **An embedding backend can reach every computer paired with it.** It holds the project key and supplies each host key to its pages, so its users trust it completely.
 - **The server sees metadata.** It knows accounts, computer names, who connects to what and from where, and it can refuse service. A relay sees encrypted traffic and IP addresses, a direct connection shows each side the other's address, and even through a relay the viewer is told the computer's addresses.

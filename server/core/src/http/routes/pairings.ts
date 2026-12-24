@@ -13,7 +13,7 @@ import type { Auth } from "../../auth/auth.ts";
 import type { Database } from "../../database/database.ts";
 import { PAIRING_LIFETIME_MS } from "../../pairing-lifetime.ts";
 import type { Actor } from "../../store/actor.ts";
-import { isDeviceOf } from "../../store/devices.ts";
+import { findSignedInBrowser } from "../../store/devices.ts";
 import { claimMachine, findMachine } from "../../store/machines.ts";
 import { findOpenPairing, findPairing, insertPairing } from "../../store/pairings.ts";
 import { matchesDigest, randomBase64Url, sha256 } from "../../support/secrets.ts";
@@ -30,11 +30,13 @@ async function checkIssuer(
   database: Database,
   actor: Actor,
   { issuerKey, issuerKind }: ClaimPairingRequest,
+  now: Date,
 ): Promise<void> {
   const allowed =
     actor.kind === "project"
       ? issuerKind === "project" && issuerKey === actor.projectKey
-      : issuerKind === "device" && (await isDeviceOf(database, actor.userId, issuerKey));
+      : issuerKind === "device" &&
+        (await findSignedInBrowser(database, { userId: actor.userId, key: issuerKey }, now));
   if (!allowed) throw new ApiFailure("forbidden", "the issuer key does not belong to the caller");
 }
 
@@ -101,7 +103,7 @@ export function pairingRoutes(dependencies: AppDependencies, auth: Auth) {
     const actor = context.get("actor");
     const pairingId = context.req.param("id");
     const request = await readBody(context, ClaimPairingSchema);
-    await checkIssuer(database, actor, request);
+    await checkIssuer(database, actor, request, clock.now());
     const now = clock.now().getTime();
     const machineId = await claimMachine(database, { pairingId, actor, request, now });
     if (!machineId) throw await explainFailedClaim(database, pairingId, now);

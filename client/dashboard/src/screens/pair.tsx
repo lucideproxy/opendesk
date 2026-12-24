@@ -9,7 +9,13 @@ import { CenteredCard, CenteredPage } from "../components/page.tsx";
 import { PendingButton } from "../components/pending-button.tsx";
 import { codeProblem, formatCodeInput } from "../lib/code-input.ts";
 import { useTask } from "../lib/use-task.ts";
-import { type PairedMachine, type Pairing, pairMachine, previewPairing } from "../sdk.ts";
+import {
+  type Login,
+  type PairedMachine,
+  type Pairing,
+  pairMachine,
+  previewPairing,
+} from "../sdk.ts";
 
 type Step =
   { name: "enter" } | { name: "confirm"; machine: PairedMachine } | ({ name: "done" } & Pairing);
@@ -19,7 +25,7 @@ function codeFromFragment(): string {
   return formatCodeInput(fragment, fragment.length).value;
 }
 
-export function Pair({ userId, onPaired }: { userId: string; onPaired: () => void }) {
+export function Pair({ login, onPaired }: { login: Login; onPaired: () => void }) {
   const [code, setCode] = useState(codeFromFragment);
   const [step, setStep] = useState<Step>({ name: "enter" });
   const task = useTask();
@@ -43,7 +49,7 @@ export function Pair({ userId, onPaired }: { userId: string; onPaired: () => voi
 
   function pair() {
     void task.run(async () => {
-      const pairing = await pairMachine(userId, code);
+      const pairing = await pairMachine(login, code);
       setStep({ name: "done", ...pairing });
       onPaired();
     });
@@ -69,7 +75,7 @@ export function Pair({ userId, onPaired }: { userId: string; onPaired: () => voi
           focusTitle
           scene="doorway"
           title={`${step.machine.name} is paired`}
-          description="Save the recovery code your Mac is showing now. You need it to connect from another browser, and it won't be shown again."
+          description="Sign in on any browser or phone to connect."
         >
           <FingerprintField fingerprint={step.fingerprint} />
           <Link href={`/connect/${step.machine.machineId}`} className={buttonVariants()}>

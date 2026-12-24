@@ -139,8 +139,6 @@ func (r *relay) register(viewer *testViewer) {
 
 func sessionOf(message protocol.Message) string {
 	switch message := message.(type) {
-	case protocol.SessionEnrolled:
-		return message.SessionID
 	case protocol.SessionOffer:
 		return message.SessionID
 	case protocol.SessionCandidate:

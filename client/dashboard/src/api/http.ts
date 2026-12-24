@@ -1,5 +1,6 @@
 import type { ApiErrorCode } from "@opendesk/protocol";
 import { UserFacingError } from "../lib/errors.ts";
+import { confirmSession } from "./session-check.ts";
 
 export type RequestErrorCode = ApiErrorCode | "network";
 
@@ -32,7 +33,11 @@ export async function request<T>(method: string, path: string, body?: unknown): 
   const response = await fetch(path, init).catch(() => {
     throw new RequestError("network", "Can't reach the server. Check your connection and retry.");
   });
-  if (!response.ok) throw await errorFrom(response);
+  if (!response.ok) {
+    const error = await errorFrom(response);
+    if (error.code === "unauthorized") await confirmSession();
+    throw error;
+  }
   const text = await response.text();
   return (text ? JSON.parse(text) : undefined) as T;
 }

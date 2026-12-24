@@ -2,22 +2,24 @@ import { type BrowserContextOptions, devices, expect, type Page } from "@playwri
 import { newCredentials } from "../lib/account.ts";
 import { artifacts } from "../lib/build.ts";
 import type { Host } from "../lib/host.ts";
+import type { RunningServer } from "../lib/server.ts";
 import { expectMovingPicture } from "../lib/viewer.ts";
 import { type Lab, test } from "./lab.ts";
 
-type Session = { host: Host; page: Page };
+type Credentials = ReturnType<typeof newCredentials>;
+type Session = { host: Host; page: Page; server: RunningServer; credentials: Credentials };
 
 async function controlFromDashboard(lab: Lab, options?: BrowserContextOptions): Promise<Session> {
   const server = await lab.server({ routes: ["direct"], dashboard: artifacts().dashboard });
   const host = await lab.host(server);
   const page = await lab.browserPage(server, options);
-  const { email, password } = newCredentials();
+  const credentials = newCredentials();
 
   await page.goto(server.origin);
   await page.getByRole("button", { name: "Create an account" }).click();
   await page.getByLabel("Name").fill("End to end");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Email").fill(credentials.email);
+  await page.getByLabel("Password").fill(credentials.password);
   await page.getByRole("button", { name: "Create account" }).click();
   await page.getByRole("main").getByRole("link", { name: "Pair a machine" }).click();
   await page.getByLabel("Pairing code").fill(host.pairingCode);
@@ -26,7 +28,7 @@ async function controlFromDashboard(lab: Lab, options?: BrowserContextOptions): 
   await host.ready();
   await page.getByRole("link", { name: "Connect" }).click();
   await expectMovingPicture(page);
-  return { host, page };
+  return { host, page, server, credentials };
 }
 
 test("a new user signs up, pairs a machine and controls it from the dashboard", async ({ lab }) => {
@@ -35,6 +37,26 @@ test("a new user signs up, pairs a machine and controls it from the dashboard", 
   await page.keyboard.press("KeyQ");
 
   await expect.poll(() => host.events()).toContainEqual(expect.objectContaining({ code: "KeyQ" }));
+});
+
+test("a phone connects right after signing in, until it is removed", async ({ lab }) => {
+  const { page, server, credentials } = await controlFromDashboard(lab);
+  const phone = await lab.browserPage(server, devices["Pixel 7"]);
+  await phone.goto(server.origin);
+  await phone.getByLabel("Email").fill(credentials.email);
+  await phone.getByLabel("Password").fill(credentials.password);
+  await phone.getByRole("button", { name: "Sign in" }).click();
+  await phone.getByRole("link", { name: "Connect" }).click();
+  await expectMovingPicture(phone);
+
+  await page.goto(`${server.origin}/settings`);
+  await page.getByRole("button", { name: /^Remove .*Android/ }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
+  await expect(phone.getByLabel("Password")).toBeVisible();
+  await phone.getByLabel("Email").fill(credentials.email);
+  await phone.getByLabel("Password").fill(credentials.password);
+  await phone.getByRole("button", { name: "Sign in" }).click();
+  await expectMovingPicture(phone);
 });
 
 test("resolution and frame rate change while connected and are remembered", async ({ lab }) => {

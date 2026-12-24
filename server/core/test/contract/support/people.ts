@@ -19,6 +19,7 @@ import {
   Project,
   randomPairingCode,
 } from "@opendesk/protocol";
+import * as v from "valibot";
 import { ApiClient, expectBody, type Reply } from "./client.ts";
 import { type ContractServer, PUBLIC_ORIGIN } from "./server.ts";
 
@@ -48,6 +49,23 @@ export async function addDevice(client: ApiClient): Promise<Issuer> {
   const body = { proof: await proofOf(key), label: "Laptop" };
   expectBody(await client.post("/api/devices", body), 201, Device);
   return { client, key, kind: "device" };
+}
+
+export async function signInElsewhere(
+  server: ContractServer,
+  client: ApiClient,
+): Promise<ApiClient> {
+  const Session = v.object({ user: v.object({ email: v.string() }) });
+  const { user } = expectBody(await client.get("/api/auth/get-session"), 200, Session);
+  const elsewhere = new ApiClient(server);
+  const account = { email: user.email, password: PASSWORD };
+  const reply = await elsewhere.post("/api/auth/sign-in/email", account);
+  assert.equal(reply.status, 200, JSON.stringify(reply.body));
+  return elsewhere;
+}
+
+export async function addBrowser(server: ContractServer, client: ApiClient): Promise<Issuer> {
+  return addDevice(await signInElsewhere(server, client));
 }
 
 export async function createDeviceUser(server: ContractServer): Promise<Issuer> {

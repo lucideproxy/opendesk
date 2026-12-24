@@ -1,4 +1,4 @@
-import { resetSdk, DEVICE_FINGERPRINT, DEVICE_KEY, pinned } from "./support/fake-sdk.ts";
+import { DEVICE_FINGERPRINT, DEVICE_KEY, newLogin, resetSdk } from "./support/fake-sdk.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { proveHost, verifyClaimProof } from "@opendesk/grants";
 import { parsePairingCode } from "@opendesk/protocol";
@@ -40,24 +40,29 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("pairing", () => {
-  test("confirms the machine name before claiming, then pins the host key", async () => {
+  test("confirms the machine name, then registers this browser and claims", async () => {
     const calls = await pairingServer();
-    await render(<Pair userId="user-1" onPaired={() => undefined} />);
+    await render(<Pair login={newLogin()} onPaired={() => undefined} />);
     await findMachine("7kq2m abcde fghjk mnpqr");
     await see("Pair Studio Mac?");
     expect(calls.map((call) => call.path)).toEqual(["/api/pairings/lookup"]);
     expect(calls[0]?.body).toEqual({ lookup: "7KQ2M" });
-    expect(pinned.size).toBe(0);
 
     await click(button("Pair"));
     await see("Studio Mac is paired");
-    expect(pinned.get(machine.machineId)).toBe(machine.hostKey);
+    expect(text()).toContain("Sign in on any browser or phone to connect.");
     expect(text()).toContain(DEVICE_FINGERPRINT);
     expect(text()).toContain("should show the same one");
 
-    const registered = calls.find((call) => call.path === "/api/devices");
+    expect(calls.map((call) => call.path)).toEqual([
+      "/api/pairings/lookup",
+      "/api/devices",
+      "/api/pairings/lookup",
+      "/api/pairings/pairing-00000001/claim",
+    ]);
+    const registered = calls[1];
     expect(registered?.body).toMatchObject({ proof: "proof-for:https://desk.example.com" });
-    const claimed = calls.find((call) => call.path.endsWith("/claim"));
+    const claimed = calls.at(-1);
     const body = claimed?.body as { issuerKey: string; claimProof: string };
     expect(body.issuerKey).toBe(DEVICE_KEY);
     const code = parsePairingCode(CODE);
@@ -68,14 +73,14 @@ describe("pairing", () => {
   test("takes the code from the URL fragment and removes it from the address bar", async () => {
     await pairingServer();
     window.history.replaceState(null, "", `/pair#${CODE.toLowerCase()}`);
-    await render(<Pair userId="user-1" onPaired={() => undefined} />);
+    await render(<Pair login={newLogin()} onPaired={() => undefined} />);
     await see("Pair Studio Mac?");
     expect(window.location.hash).toBe("");
   });
 
   test("never sends the secret part of the code", async () => {
     const calls = await pairingServer();
-    await render(<Pair userId="user-1" onPaired={() => undefined} />);
+    await render(<Pair login={newLogin()} onPaired={() => undefined} />);
     await findMachine(CODE);
     await see("Pair Studio Mac?");
     await click(button("Pair"));
@@ -85,7 +90,7 @@ describe("pairing", () => {
 
   test("says a mistyped secret is wrong and shows no machine", async () => {
     await pairingServer();
-    await render(<Pair userId="user-1" onPaired={() => undefined} />);
+    await render(<Pair login={newLogin()} onPaired={() => undefined} />);
     await findMachine("7KQ2M-ABCDE-FGHJK-MNPQS");
     await see("That code is wrong");
     expect(text()).not.toContain("Studio Mac");
@@ -93,7 +98,7 @@ describe("pairing", () => {
 
   test("explains that an unknown code may be expired or used", async () => {
     serve({ "POST /api/pairings/lookup": () => refusal(404, "not-found") });
-    await render(<Pair userId="user-1" onPaired={() => undefined} />);
+    await render(<Pair login={newLogin()} onPaired={() => undefined} />);
     await findMachine(CODE);
     await see("Codes work once and expire after 5 minutes");
   });
@@ -107,17 +112,17 @@ describe("pairing", () => {
     [410, "expired", "This code has expired"],
   ])("reports a claim refused with %i", async (status, code, message) => {
     await pairingServer(() => refusal(status, code));
-    await render(<Pair userId="user-1" onPaired={() => undefined} />);
+    await render(<Pair login={newLogin()} onPaired={() => undefined} />);
     await findMachine(CODE);
     await see("Pair Studio Mac?");
     await click(button("Pair"));
     await see(message);
-    expect(pinned.size).toBe(0);
+    expect(text()).not.toContain("is paired");
   });
 
   test("does not call the server for an incomplete code", async () => {
     const calls = await pairingServer();
-    await render(<Pair userId="user-1" onPaired={() => undefined} />);
+    await render(<Pair login={newLogin()} onPaired={() => undefined} />);
     await findMachine("7KQ2M");
     await see("15 are missing");
     expect(calls).toEqual([]);

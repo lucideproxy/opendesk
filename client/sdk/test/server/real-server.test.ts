@@ -1,17 +1,16 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "bun:test";
 import {
-  deriveRecoveryKeys,
   generateSigningKey,
-  proveEnrolled,
   randomChallenge,
   signDescription,
   signGrant,
   signProjectToken,
-  verifyEnrollment,
 } from "@opendesk/grants";
-import { encodeRecoveryCode, type FromViewer, type ToHost } from "@opendesk/protocol";
+import type { ToHost } from "@opendesk/protocol";
 import { contractEnvironment } from "../../../../server/core/test/contract/index.ts";
+import { ApiClient } from "../../../../server/core/test/contract/support/client.ts";
 import {
+  addDevice,
   addProject,
   createDeviceUser,
   createHost,
@@ -19,6 +18,8 @@ import {
   type Issuer,
   openPairing,
   pairHost,
+  PASSWORD,
+  randomEmail,
   signUp,
 } from "../../../../server/core/test/contract/support/people.ts";
 import {
@@ -30,17 +31,14 @@ import {
   type SignalingSocket,
 } from "../../../../server/core/test/contract/support/socket.ts";
 import { startBunServer } from "../../../../server/core/test/support/bun-server.ts";
-import { StoredDevice } from "../../src/device/device.ts";
-import { enrollDevice } from "../../src/device/enrollment.ts";
 import { claimPairing } from "../../src/pairing/index.ts";
 import { ViewerSession } from "../../src/session/viewer-session.ts";
 import { DEFAULT_TIMING } from "../../src/timing.ts";
 import { FakePeerConnection } from "../unit/support/fake-peer.ts";
-import { MemoryStore } from "../unit/support/memory-store.ts";
 import { defineValue, openPage, type Page } from "../unit/support/page.ts";
 import { useCodecs, Viewer } from "../unit/support/viewer.ts";
 
-type Request = Extract<FromViewer, { type: "session.request" }>;
+type Request = Extract<ToHost, { type: "session.request" }>;
 
 const SDP = "v=0\r\na=fingerprint:sha-256 HOST\r\n";
 
@@ -183,38 +181,23 @@ test("a viewer hears that the host is offline", async () => {
   expect((await view(host, issuer).reaches("closed")).reason).toBe("host-offline");
 });
 
-test("a new browser enrolls with the recovery code", async () => {
-  const owner = await createDeviceUser(server);
-  const host = await pairHost(server, owner);
+test("a browser that only signed in connects until it signs out", async () => {
+  const credentials = { email: randomEmail(), password: PASSWORD };
+  const first = new ApiClient(server);
+  const account = { name: "Ada", ...credentials };
+  expect((await first.post("/api/auth/sign-up/email", account)).status).toBe(200);
+  const host = await pairHost(server, await addDevice(first));
   const hostSocket = await connectHost(host);
-  const { machineId } = host;
-  const secret = crypto.getRandomValues(new Uint8Array(16));
-  const recovery = await deriveRecoveryKeys(secret, machineId);
-  const device = await StoredDevice.create("ada", await generateSigningKey(), new MemoryStore());
-  const registration = { proof: await device.proveKey(PUBLIC_ORIGIN), label: "Laptop" };
-  expect(await owner.client.post("/api/devices", registration)).toMatchObject({
-    status: 201,
-    body: { key: device.publicKey },
-  });
-  const enrolling = enrollDevice({
-    device,
-    serverUrl: server.baseUrl,
-    machineId,
-    recoveryCode: encodeRecoveryCode(secret),
-    label: "Laptop",
-  });
-  const { sessionId, enrollment = "" } = await nextOf(hostSocket, "session.request");
-  const claims = await verifyEnrollment(enrollment, recovery.signingKey.publicKey, machineId);
-  expect(claims?.dk).toBe(device.publicKey);
-  const hostKey = host.key.publicKey;
-  const proof = await proveEnrolled(recovery.macKey, {
-    machineId,
-    hostKey,
-    deviceKey: device.publicKey,
-  });
-  hostSocket.send({ type: "session.enrolled", sessionId, hostKey, proof });
-  expect(await enrolling).toEqual({ hostKey });
-  expect(await nextOf(hostSocket, "session.end")).toMatchObject({ code: "viewer-left" });
+
+  const second = new ApiClient(server);
+  expect((await second.post("/api/auth/sign-in/email", credentials)).status).toBe(200);
+  const viewer = view(host, await addDevice(second));
+  const { browser } = await answerRequest(host, hostSocket);
+  expect(browser?.label).toBe("Laptop");
+  await viewer.reaches("connected");
+
+  expect((await second.post("/api/auth/sign-out", {})).status).toBe(200);
+  expect(await viewer.reaches("closed")).toEqual({ status: "closed", reason: "access-removed" });
   await hostSocket.close();
 });
 

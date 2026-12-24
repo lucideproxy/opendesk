@@ -61,7 +61,7 @@ export async function pairMachine(
 
 That secret passes through your page and your backend, so don't log pairing codes. The server also allows 20 code lookups a minute for your whole project, which means you should limit your own pairing route per user before one person can use up everyone's allowance.
 
-Machines paired by a project have no recovery code. Your backend signs every grant, so there's nothing for a new browser to recover.
+Your backend signs every grant, so a user can connect from any browser that's signed in to your app. Machines paired by a project trust nothing but its key, not even the OpenDesk server.
 
 ## Sign grants
 

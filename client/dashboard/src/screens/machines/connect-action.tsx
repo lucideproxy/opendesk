@@ -2,18 +2,7 @@ import type { Machine } from "@opendesk/protocol";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Link } from "../../components/link.tsx";
 
-export function ConnectAction({ machine, authorized }: { machine: Machine; authorized: boolean }) {
-  if (!authorized) {
-    return (
-      <Link
-        href={`/authorize/${machine.id}`}
-        className={buttonVariants({ variant: "outline" })}
-        aria-label={`Authorize this browser for ${machine.name}`}
-      >
-        Authorize
-      </Link>
-    );
-  }
+export function ConnectAction({ machine }: { machine: Machine }) {
   if (!machine.online) {
     return <Button disabled>Connect</Button>;
   }

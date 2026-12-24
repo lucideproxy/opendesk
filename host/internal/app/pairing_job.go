@@ -10,9 +10,8 @@ import (
 )
 
 type pairingResult struct {
-	machine      *pairing.Machine
-	recoveryCode string
-	err          error
+	machine *pairing.Machine
+	err     error
 }
 
 type pairingJob struct {
@@ -39,8 +38,8 @@ func (h *Host) startPairing(ctx context.Context) error {
 		OnCode: h.showPairingCode, OnProblem: h.showPairingProblem,
 	}
 	go func() {
-		machine, recoveryCode, err := pairer.Run(ctx)
-		job.done <- pairingResult{machine: machine, recoveryCode: recoveryCode, err: err}
+		machine, err := pairer.Run(ctx)
+		job.done <- pairingResult{machine: machine, err: err}
 	}()
 	h.job = job
 	return nil
@@ -69,7 +68,7 @@ func (h *Host) stopPairing() {
 	h.job = nil
 	h.board.change(func(v *view) { v.pairingCode = "" })
 	if result.machine != nil {
-		h.adopt(result)
+		h.adopt(result.machine)
 	}
 }
 
@@ -84,14 +83,14 @@ func (h *Host) finishPairing(result pairingResult) error {
 		}
 		return result.err
 	}
-	h.adopt(result)
+	h.adopt(result.machine)
 	return nil
 }
 
-func (h *Host) adopt(result pairingResult) {
+func (h *Host) adopt(machine *pairing.Machine) {
 	h.outdated = false
-	h.serve(result.machine)
-	h.board.change(func(v *view) { v.recoveryCode, v.problems[topicPairing] = result.recoveryCode, nil })
+	h.serve(machine)
+	h.board.report(topicPairing, nil)
 	h.enableStartAtLoginOnce()
 }
 

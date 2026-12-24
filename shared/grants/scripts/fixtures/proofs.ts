@@ -1,13 +1,10 @@
-import { encodeRecoveryCode, groupCode, type PairingCode } from "@opendesk/protocol";
+import { groupCode, type PairingCode } from "@opendesk/protocol";
 import {
-  deriveRecoveryKeys,
   fingerprint,
   proveClaim,
-  proveEnrolled,
   proveHost,
   type SignedDescription,
   signDescription,
-  toBase64Url,
 } from "../../src/index.ts";
 import * as ids from "./identities.ts";
 
@@ -33,25 +30,6 @@ export async function buildPairingFixtures() {
     hostProof: await proveHost(code, host),
     claim,
     claimProof: await proveClaim(code, claim),
-  };
-}
-
-export async function buildRecoveryFixtures() {
-  const secret = Uint8Array.from({ length: 16 }, (_, index) => index * 17);
-  const keys = await deriveRecoveryKeys(secret, ids.MACHINE_ID);
-  const enrolled = {
-    machineId: ids.MACHINE_ID,
-    hostKey: ids.host.publicKey,
-    deviceKey: ids.device.publicKey,
-  };
-  return {
-    secret: toBase64Url(secret),
-    code: groupCode(encodeRecoveryCode(secret)),
-    machineId: ids.MACHINE_ID,
-    publicKey: keys.signingKey.publicKey,
-    macKey: toBase64Url(keys.macKey),
-    enrolled,
-    enrolledProof: await proveEnrolled(keys.macKey, enrolled),
   };
 }
 

@@ -47,12 +47,10 @@ func (e effects) perform(chosen command, payload string, state tray.State) {
 		start(e.actions.Pair)
 	case commandStartOver:
 		e.startOver()
+	case commandUnpair:
+		e.unpair()
 	case commandDisconnect:
 		start(e.actions.Disconnect)
-	case commandDismissRecoveryCode:
-		start(e.actions.DismissRecoveryCode)
-	case commandRenewRecoveryCode:
-		e.renewRecoveryCode()
 	case commandRemoveAccess:
 		e.removeAccess(payload, state.Access)
 	case commandDismissNotice:
@@ -96,13 +94,13 @@ func (e effects) startOver() {
 	}
 }
 
-func (e effects) renewRecoveryCode() {
+func (e effects) unpair() {
 	if e.confirm(confirmation{
-		question: "Make a new recovery code?",
-		detail:   "The old recovery code stops working. Save the new one when it appears.",
-		action:   "Make New Code",
+		question: "Unpair this Mac?",
+		detail:   "Nobody can connect until you pair it again. Remove the old entry in your dashboard too.",
+		action:   "Unpair",
 	}) {
-		start(e.actions.RenewRecoveryCode)
+		start(e.actions.Unpair)
 	}
 }
 
@@ -111,11 +109,14 @@ func (e effects) removeAccess(id string, list []tray.Access) {
 	if index < 0 {
 		return
 	}
+	entry, consequence := list[index], "It can't connect until it signs in again."
+	if entry.IsService {
+		consequence = "It can't connect until you pair this Mac again."
+	}
 	if e.confirm(confirmation{
-		question: "Remove access for “" + displayName(list[index].Name) + "”?",
-		detail: "Fingerprint " + printable(list[index].Fingerprint) +
-			". It will no longer be able to connect to this Mac.",
-		action: "Remove Access",
+		question: "Remove access for “" + displayName(entry.Name) + "”?",
+		detail:   "Fingerprint " + printable(entry.Fingerprint) + ". " + consequence,
+		action:   "Remove Access",
 	}) {
 		startWith(e.actions.RemoveAccess, id)
 	}

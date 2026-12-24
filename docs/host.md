@@ -56,7 +56,16 @@ Each operating system implements the interfaces in `host/internal/media`, `host/
 - `keystore.ErrNotFound` means the secret was never saved. A locked or unreachable store must return a different error, because the host creates a new identity when it sees `ErrNotFound` and would lose its pairing. The host shows the problem and tries again every 10 seconds.
 - `keystore.ErrOtherBuild` means another build of the app saved the secret. macOS ties a secret to the build that saved it when the app has no Developer ID, so a rebuilt app can delete the old pairing but never read it. The host then sets `CanStartOver`, and `StartOver` erases that pairing only if it still can't be read.
 - A removal that can't be saved still ends that access at once. The host keeps the problem visible and tries to save it again until it works.
-- Everything that decides who gets in lives in the key store and never in a plain file: the host key, trusted issuers, recent removals, the recovery public key and MAC key, and the server address. Otherwise any program running as the user could add its own key and borrow the host's screen and input permissions.
+- Everything that decides who gets in lives in the key store and never in a plain file: the host key, whether an account paired it, trusted issuers, remembered removals, and the server address. Otherwise any program running as the user could add its own key and borrow the host's screen and input permissions.
+
+## Who gets in
+
+- A computer paired from a signed-in browser belongs to that account. Any browser signed in to the account gets in without another code: the server adds `browser` to its `session.request`, and the host checks the grant's signature, saves the key and shows a notice. The key is trusted only once it's saved.
+- Without `browser`, an unknown key is refused. A computer paired by a project trusts only that project's key, even when the server sends `browser`.
+- Removing a browser in the app is remembered, also across restarts, for the newest 64 removals. It stays out until it signs in again after the removal.
+- When the server revokes a key, or leaves it out of `server.ready`, the host drops it without remembering, because the server stops vouching for it.
+- A computer that belongs to an account stays paired when nobody is on its list. One paired by a project starts over when it loses that key.
+- Pairings saved by versions that had a recovery code belong to an account, so they don't need pairing again.
 
 ## Window and menu
 
@@ -64,9 +73,10 @@ Each operating system implements the interfaces in `host/internal/media`, `host/
 - Opening the app shows the main window. Started at login, it stays closed unless the computer still has to be set up. Closing the window leaves the host running, and the Dock icon or the menu brings it back.
 - Quitting calls `Stop`, which ends the session and waits up to three seconds for the host to finish.
 
-- `Access` lists everyone who can connect. Removing an entry works while the server is unreachable.
-- `Notice` reports a new pairing or enrollment until someone dismisses it. It can't be dismissed while a viewer is connected, because the notice may be about that viewer. The recovery code can't be replaced then either.
-- Pairing and recovery codes never show while a viewer is connected.
+- `Access` lists every key the host trusts. Another browser signed in to the account joins the list when it first connects. Removing an entry works while the server is unreachable.
+- `Notice` reports a browser that got in by pairing or by signing in until someone dismisses it. It can't be dismissed while a viewer is connected, because the notice may be about that viewer.
+- The pairing code never shows while a viewer is connected.
+- `Unpair` ends the session, forgets the pairing and shows a new pairing code. The settings window offers it only while the computer is paired and nobody is connected. The server isn't told, so the old entry stays in the dashboard until someone removes it.
 - `NeedsServer` makes the main window ask for the server address, because an app started from Finder has no command line. `SetServer` checks the address and returns an error the window shows, without waiting for the network. An address without a scheme gets `https://`, and plain `http` works only for this computer itself.
-- `CanChangeServer` is true only while nobody has access. A paired host never moves to another server.
+- `CanChangeServer` is true only while the computer isn't paired. A paired host never moves to another server.
 - The window and the menu read the system permissions themselves, so `Problem` leaves them out.

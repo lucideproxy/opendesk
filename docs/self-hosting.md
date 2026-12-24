@@ -138,7 +138,7 @@ Run this on the server, and open the link it prints within 30 minutes to choose 
 docker compose exec server opendesk reset-password
 ```
 
-With several accounts, add the email of the one to reset. The new password signs that account out everywhere. Its computers stay paired, and browsers that had access keep it.
+With several accounts, add the email of the one to reset. The new password signs that account out everywhere, which also ends any running sessions. Its computers stay paired, so signing in again is all it takes to connect.
 
 ## Backups
 

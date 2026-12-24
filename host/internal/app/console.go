@@ -45,9 +45,6 @@ func (c *console) Run(ctx context.Context, actions tray.Actions) error {
 			if err := c.print(state); err != nil {
 				return err
 			}
-			if state.RecoveryCode != "" {
-				actions.DismissRecoveryCode()
-			}
 			if state.Notice != "" {
 				actions.DismissNotice()
 			}
@@ -72,7 +69,6 @@ func (c *console) print(state tray.State) error {
 	for _, line := range []struct{ name, value string }{
 		{"STATUS", statusWords[state.Status]},
 		{"PAIRING_CODE", state.PairingCode},
-		{"RECOVERY_CODE", state.RecoveryCode},
 		{"NOTICE", state.Notice},
 		{"PROBLEM", state.Problem},
 	} {

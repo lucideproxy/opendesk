@@ -40,10 +40,6 @@ func verifiers(now time.Time) map[string]func(token, key, audience string) error
 			_, err := VerifyGrant(token, key, audience, now)
 			return err
 		},
-		"enroll": func(token, key, audience string) error {
-			_, err := VerifyEnrollment(token, key, audience, now)
-			return err
-		},
 		"host": func(token, key, audience string) error {
 			_, err := VerifyHostToken(token, key, audience, now)
 			return err
@@ -84,12 +80,6 @@ func TestVerifiedClaimsAreRead(t *testing.T) {
 			grant, err := VerifyGrant(item.Token, item.IssuerKey, item.Audience, now)
 			if err != nil || grant.CanControl() {
 				t.Errorf("view only grant allows control: %v", err)
-			}
-		case "enrollment":
-			enrollment, err := VerifyEnrollment(item.Token, item.IssuerKey, item.Audience, now)
-			if err != nil || enrollment.Label != "Work laptop" ||
-				enrollment.DeviceKey != fixture.Identities["device"].PublicKey {
-				t.Errorf("read %+v, %v", enrollment, err)
 			}
 		}
 	}

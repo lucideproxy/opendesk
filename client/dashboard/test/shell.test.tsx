@@ -1,4 +1,4 @@
-import { pinned, resetSdk } from "./support/fake-sdk.ts";
+import { resetSdk } from "./support/fake-sdk.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { json, serve } from "./support/fake-server.ts";
 import { cleanup, render, see, settle, text, type } from "./support/ui.tsx";
@@ -23,7 +23,7 @@ function press(target: EventTarget, key: string, ctrlKey = false): Promise<void>
 
 async function openSwitcher(): Promise<HTMLInputElement> {
   await render(
-    <MachinesProvider userId="user-1">
+    <MachinesProvider>
       <AppShell
         name="OpenDesk"
         email="a@example.com"
@@ -43,7 +43,6 @@ async function openSwitcher(): Promise<HTMLInputElement> {
 
 beforeEach(() => {
   resetSdk();
-  pinned.clear();
   window.history.replaceState(null, "", "/settings");
   serve({
     "GET /api/machines": () =>
@@ -51,7 +50,6 @@ beforeEach(() => {
         machine("machine-0000000001", "Studio Mac", true),
         machine("machine-0000000002", "Attic Mac", false),
       ]),
-    "GET /api/devices": () => json([]),
   });
 });
 afterEach(cleanup);

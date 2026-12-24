@@ -1,3 +1,5 @@
+import type { SignedInBrowser } from "@opendesk/protocol";
+
 export type ViewerSession = { id: string; attempt: number; leaseId: string | null };
 
 type PeerBase = { id: string; machineId: string; ready: boolean };
@@ -10,6 +12,7 @@ export type HostPeer = PeerBase & {
 export type ViewerPeer = PeerBase & {
   role: "viewer";
   issuer: string;
+  browser: SignedInBrowser | null;
   userHash: string;
   accountHash: string;
   sessions: ViewerSession[];

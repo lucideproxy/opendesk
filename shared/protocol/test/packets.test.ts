@@ -3,10 +3,8 @@ import pointer from "../../fixtures/pointer.json";
 import timing from "../../fixtures/timing.json";
 import {
   decodePointer,
-  decodeRecoveryCode,
   decodeTimingBits,
   encodePointer,
-  encodeRecoveryCode,
   encodeTimingBits,
   isNewer,
   type PointerPacket,
@@ -41,7 +39,4 @@ test("timing codes detect a flipped bit", () => {
 test("codes round trip", () => {
   const code = randomPairingCode();
   expect(parsePairingCode(`${code.lookup}${code.secret}`)).toEqual(code);
-  const secret = crypto.getRandomValues(new Uint8Array(16));
-  expect(decodeRecoveryCode(encodeRecoveryCode(secret))).toEqual(secret);
-  expect(decodeRecoveryCode("Z".repeat(26))).toBeNull();
 });

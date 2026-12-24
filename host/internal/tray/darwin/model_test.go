@@ -67,7 +67,7 @@ func TestTheMenuPointsAtTheMostImportantThing(t *testing.T) {
 
 func TestTheMenuNeverHoldsACode(t *testing.T) {
 	for _, status := range []tray.Status{tray.StatusUnpaired, tray.StatusReady, tray.StatusConnected} {
-		state := tray.State{Status: status, PairingCode: "SECRET", RecoveryCode: "SECRET"}
+		state := tray.State{Status: status, PairingCode: "SECRET"}
 		if strings.Contains(strings.Join(titles(menu(state, allGranted)), " "), "SECRET") {
 			t.Errorf("status %d: %q", status, titles(menu(state, allGranted)))
 		}

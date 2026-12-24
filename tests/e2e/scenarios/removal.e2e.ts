@@ -1,8 +1,10 @@
 import { expect, type Page } from "@playwright/test";
-import { onlineMachines, registerDevice, removeDevice } from "../lib/account.ts";
+import type { PairedMachine } from "@opendesk/client/pairing";
+import { onlineMachines, registerDevice, removeDevice, signIn } from "../lib/account.ts";
+import type { RunningServer } from "../lib/server.ts";
 import { expectStatus, viewerLog } from "../lib/viewer.ts";
 import { expectHostToEndTheSession, ignoreServerClose } from "./deaf-viewer.ts";
-import { proveKey, test } from "./lab.ts";
+import { proveKey, test, type ViewerHandle } from "./lab.ts";
 import { connect, connectAndWatch, pairedSession } from "./session.ts";
 
 const QUIET_MS = 5000;
@@ -18,6 +20,20 @@ async function expectPictureToFreeze(page: Page): Promise<void> {
   expect(await lastFrame(page)).toBe(stopped);
 }
 
+async function expectToNeedSignIn(
+  viewer: ViewerHandle,
+  machine: PairedMachine,
+  server: RunningServer,
+): Promise<void> {
+  await connect(viewer, machine);
+  const refused = await expectStatus(viewer.page, "closed");
+  expect(refused).toMatchObject({ reason: "server-unreachable" });
+
+  await signIn(viewer.page, server.origin, viewer.account);
+  await registerDevice(viewer.page, server.origin, await proveKey(viewer.page));
+  await connectAndWatch(viewer, machine);
+}
+
 test("removing a watching device stops its picture and it does not come back", async ({ lab }) => {
   const server = await lab.server({ routes: ["direct"] });
   const { viewer, machine } = await pairedSession(lab, server);
@@ -31,9 +47,7 @@ test("removing a watching device stops its picture and it does not come back", a
   await expectPictureToFreeze(viewer.page);
   expect((await viewerLog(viewer.page)).states).toHaveLength(states);
 
-  await registerDevice(viewer.page, server.origin, await proveKey(viewer.page));
-  await connect(viewer, machine);
-  expect(await expectStatus(viewer.page, "closed")).toMatchObject({ reason: "unauthorized" });
+  await expectToNeedSignIn(viewer, machine, server);
 });
 
 test("the host ends a removed device's session even if the viewer ignores the server", async ({
@@ -52,7 +66,7 @@ test("the host ends a removed device's session even if the viewer ignores the se
   await expectPictureToFreeze(viewer.page);
 });
 
-test("the host refuses a device that was removed while it was offline", async ({ lab }) => {
+test("a device removed while the host was offline has to sign in again", async ({ lab }) => {
   const server = await lab.server({ routes: ["direct"] });
   const { host, viewer, machine } = await pairedSession(lab, server);
   const owner = await lab.viewer(server, viewer.account);
@@ -63,8 +77,6 @@ test("the host refuses a device that was removed while it was offline", async ({
   await removeDevice(owner.page, server.origin, viewer.deviceKey);
   await host.start();
   await expect.poll(() => onlineMachines(owner.page, server.origin)).toContain(machine.machineId);
-  await registerDevice(viewer.page, server.origin, await proveKey(viewer.page));
-  await connect(viewer, machine);
 
-  expect(await expectStatus(viewer.page, "closed")).toMatchObject({ reason: "unauthorized" });
+  await expectToNeedSignIn(viewer, machine, server);
 });

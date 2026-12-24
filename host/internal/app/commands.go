@@ -32,14 +32,9 @@ func Pair(ctx context.Context, options Options, system platform.Platform) (err e
 			logFailure(options.Log, printLine(options.Output, "PROBLEM", sentence(problem)))
 		},
 	}
-	machine, recoveryCode, err := pairer.Run(ctx)
+	machine, err := pairer.Run(ctx)
 	if err != nil {
 		return err
-	}
-	if recoveryCode != "" {
-		if err := printLine(options.Output, "RECOVERY_CODE", recoveryCode); err != nil {
-			return err
-		}
 	}
 	return printMachine(options.Output, machine)
 }

@@ -114,10 +114,7 @@ func TestSettingUpTakesOneStepAtATime(t *testing.T) {
 		{"another build", tray.State{CanStartOver: true, Problem: "x"}, []string{"Pair this Mac again"}},
 		{"no server", tray.State{NeedsServer: true, CanChangeServer: true}, []string{"Connect to your server"}},
 		{"unpaired", tray.State{Server: server, PairingCode: "CODE"}, []string{"Pair this Mac"}},
-		{"just paired", tray.State{
-			Status: tray.StatusReady, Server: server, RecoveryCode: "CODE", Notice: "x",
-		}, []string{"Save your recovery code", "Someone new has access"}},
-		{"code saved", tray.State{Status: tray.StatusReady, Server: server, Notice: "x"}, []string{"Someone new has access"}},
+		{"just paired", tray.State{Status: tray.StatusReady, Server: server, Notice: "x"}, []string{"Someone new has access"}},
 	} {
 		if got := headings(home(test.state)); !slices.Equal(got, test.want) {
 			t.Errorf("%s: %q", test.name, got)
@@ -180,29 +177,23 @@ func TestTheServerFormShowsItsProgress(t *testing.T) {
 }
 
 func TestNoCodeAppearsWhileSomeoneIsConnected(t *testing.T) {
-	const pairing, recovery = "PAIRING-CODE", "RECOVERY-CODE"
-	for _, state := range []tray.State{
-		{PairingCode: pairing},
-		{RecoveryCode: recovery},
-		{PairingCode: pairing, RecoveryCode: recovery, CanRenewRecoveryCode: true, NeedsServer: true, Notice: "x"},
-	} {
+	const pairing = "PAIRING-CODE"
+	for _, state := range []tray.State{{PairingCode: pairing}, {PairingCode: pairing, NeedsServer: true, Notice: "x"}} {
 		state.Status = tray.StatusConnected
 		for _, content := range []page{home(state), homePage(state, access{}, serverForm{editing: true}), settingsPage(state)} {
 			for _, press := range buttonsOf(content) {
-				if press.Payload == pairing || press.Payload == recovery ||
-					slices.Contains([]command{
-						commandCopy, commandDismissRecoveryCode, commandRenewRecoveryCode, commandDismissNotice,
-					}, press.Command) {
+				if press.Payload == pairing ||
+					slices.Contains([]command{commandCopy, commandUnpair, commandDismissNotice}, press.Command) {
 					t.Errorf("a connected viewer is offered %+v", press)
 				}
 			}
 			for _, text := range textsOf(content) {
-				if strings.Contains(text, pairing) || strings.Contains(text, recovery) {
+				if strings.Contains(text, pairing) {
 					t.Errorf("a connected viewer can read %q", text)
 				}
 			}
 		}
-		if !slices.Contains(textsOf(home(state)), "Codes are hidden while someone is connected.") {
+		if !slices.Contains(textsOf(home(state)), "The code is hidden while someone is connected.") {
 			t.Errorf("page %q", textsOf(home(state)))
 		}
 	}
@@ -222,7 +213,7 @@ func TestANoticeCanBeReviewedAndDismissed(t *testing.T) {
 
 func TestANoticeStaysWhileSomeoneIsConnected(t *testing.T) {
 	const notice = "Chrome got access by pairing."
-	content := home(tray.State{Status: tray.StatusConnected, Notice: notice, RecoveryCode: "CODE"})
+	content := home(tray.State{Status: tray.StatusConnected, Notice: notice})
 	if !slices.Contains(textsOf(content), notice) || buttonTitled(t, content, "See Who Has Access").Command != commandShowSettings {
 		t.Errorf("page %+v", content)
 	}
@@ -259,22 +250,42 @@ func TestSettingsListEveryoneWithAccess(t *testing.T) {
 		{Kind: blockRow, Text: "Sam’s Laptop", Detail: "AB12 CD34\nAdded 22 December 2026", Buttons: remove("first")},
 		{Kind: blockRow, Text: "lucide", Detail: "EF56 7890", Buttons: remove("second")},
 	}
-	if len(got.Cards) != 2 || !reflect.DeepEqual(got.Cards[1], want) {
+	if len(got.Cards) != 3 || !reflect.DeepEqual(got.Cards[1], want) {
 		t.Errorf("cards %+v", got.Cards)
 	}
-	if empty := settingsPage(tray.State{}); !slices.Contains(textsOf(empty), "Nobody yet. Pair this Mac to add your browser.") {
-		t.Errorf("empty %q", textsOf(empty))
+}
+
+func TestSettingsSayHowToGetAccess(t *testing.T) {
+	for status, want := range map[tray.Status]string{
+		tray.StatusUnpaired: "Nobody yet. Pair this Mac to add your browser.",
+		tray.StatusOffline:  "Nobody yet. Sign in at desk.example.com to add your browser.",
+		tray.StatusReady:    "Nobody yet. Sign in at desk.example.com to add your browser.",
+	} {
+		if empty := settingsPage(tray.State{Status: status, Server: server}); !slices.Contains(textsOf(empty), want) {
+			t.Errorf("status %d: %q", status, textsOf(empty))
+		}
+	}
+}
+
+func TestOnlyAPairedMacNobodyUsesCanBeUnpaired(t *testing.T) {
+	for status, want := range map[tray.Status]bool{
+		tray.StatusUnpaired: false, tray.StatusOffline: true, tray.StatusReady: true, tray.StatusConnected: false,
+	} {
+		offered := slices.ContainsFunc(buttonsOf(settingsPage(tray.State{Status: status, Server: server})),
+			func(press button) bool { return press.Command == commandUnpair })
+		if offered != want {
+			t.Errorf("status %d: offered %v", status, offered)
+		}
 	}
 }
 
 func TestSettingsOfferOnlyWhatIsPossible(t *testing.T) {
 	fixed := settingsPage(tray.State{Status: tray.StatusReady, Server: "https://desk.example.com:8443"})
-	if len(buttonsOf(fixed)) != 0 || !slices.Contains(textsOf(fixed), "desk.example.com") {
+	if len(buttonsOf(fixed)) != 1 || buttonTitled(t, fixed, "Unpair…").Command != commandUnpair || !slices.Contains(textsOf(fixed), "desk.example.com") {
 		t.Errorf("fixed %+v", fixed)
 	}
-	open := settingsPage(tray.State{Server: server, CanChangeServer: true, CanRenewRecoveryCode: true})
-	if buttonTitled(t, open, "Change…").Command != commandAskServer ||
-		buttonTitled(t, open, "New Code…").Command != commandRenewRecoveryCode {
+	open := settingsPage(tray.State{Server: server, CanChangeServer: true})
+	if buttonTitled(t, open, "Change…").Command != commandAskServer {
 		t.Errorf("open %+v", open)
 	}
 	for enabled, payload := range map[bool]string{true: "false", false: "true"} {

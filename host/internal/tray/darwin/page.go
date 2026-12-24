@@ -178,16 +178,14 @@ func problemCard(state tray.State) card {
 func setupCard(state tray.State, form serverForm) card {
 	switch {
 	case state.Status == tray.StatusConnected:
-		if state.PairingCode != "" || state.RecoveryCode != "" {
-			return card{{Kind: blockNote, Text: "Codes are hidden while someone is connected."}}
+		if state.PairingCode != "" {
+			return card{{Kind: blockNote, Text: "The code is hidden while someone is connected."}}
 		}
 		return nil
 	case starting(state):
 		return nil
 	case state.NeedsServer || form.editing || form.checking:
 		return serverCard(state, form)
-	case state.RecoveryCode != "":
-		return recoveryCard(state.RecoveryCode)
 	case state.Status == tray.StatusUnpaired:
 		return pairingCard(state)
 	default:
@@ -241,18 +239,6 @@ func pairingCard(state tray.State) card {
 	}
 }
 
-func recoveryCard(code string) card {
-	return card{
-		{Kind: blockHeading, Text: "Save your recovery code"},
-		{Kind: blockText, Text: "You need it to add another browser later. It's shown only once, so keep it somewhere private."},
-		{Kind: blockCode, Text: code},
-		{Kind: blockButtons, Buttons: []button{
-			{Title: "I've Saved It", Command: commandDismissRecoveryCode, Style: stylePlain},
-			{Title: "Copy Code", Command: commandCopy, Payload: code, Style: stylePrimary, Feedback: "Copied"},
-		}},
-	}
-}
-
 func permissionCard(granted access) card {
 	var content card
 	if !granted.screenRecording {
@@ -276,10 +262,10 @@ func settingsPage(state tray.State) page {
 	shown := page{Tone: toneIdle}
 	shown.add(generalCard(state))
 	shown.add(accessCard(state))
-	if state.CanRenewRecoveryCode && state.Status != tray.StatusConnected {
+	if state.Status == tray.StatusReady || state.Status == tray.StatusOffline {
 		shown.add(card{{
-			Kind: blockRow, Text: "Recovery code", Detail: "Lets you add another browser.",
-			Buttons: []button{{Title: "New Code…", Command: commandRenewRecoveryCode, Style: stylePlain}},
+			Kind: blockRow, Text: "Unpair this Mac", Detail: "Nobody can connect until you pair it again.",
+			Buttons: []button{{Title: "Unpair…", Command: commandUnpair, Style: styleDanger}},
 		}})
 	}
 	return shown
@@ -323,9 +309,16 @@ func accessCard(state tray.State) card {
 		})
 	}
 	if len(state.Access) == 0 {
-		content = append(content, block{Kind: blockNote, Text: "Nobody yet. Pair this Mac to add your browser."})
+		content = append(content, block{Kind: blockNote, Text: "Nobody yet. " + howToGetAccess(state)})
 	}
 	return content
+}
+
+func howToGetAccess(state tray.State) string {
+	if state.Status == tray.StatusUnpaired {
+		return "Pair this Mac to add your browser."
+	}
+	return "Sign in at " + withoutScheme(state.Server) + " to add your browser."
 }
 
 func viewerName(state tray.State) string {

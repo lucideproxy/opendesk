@@ -94,30 +94,21 @@ func (v *Vault) NewCandidate(name string, platform protocol.Platform) (Candidate
 	}}, nil
 }
 
-func (v *Vault) Adopt(candidate Candidate, server string, issuer trust.Issuer) (machine *Machine, recoveryCode string, err error) {
+func (v *Vault) Adopt(candidate Candidate, server string, issuer trust.Issuer) (*Machine, error) {
 	next := record{
 		MachineID: candidate.MachineID, Server: server, HostSeed: candidate.Key.Seed(),
-		Access: trust.AccessRecord{Issuers: []trust.Issuer{issuer}},
-	}
-	if issuer.Kind == protocol.IssuerDevice {
-		secret := trust.NewRecoverySecret()
-		keys, err := secret.Derive(candidate.MachineID)
-		if err != nil {
-			return nil, "", err
-		}
-		next.Access.Recovery, recoveryCode = new(keys.Access()), secret.Printed()
+		Access: trust.AccessRecord{Account: issuer.Kind == protocol.IssuerDevice, Issuers: []trust.Issuer{issuer}},
 	}
 	if err := v.changeSettings(func(settings *config.State) { settings.Name = candidate.Name }); err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	v.saving.Lock()
-	err = v.write(next)
+	err := v.write(next)
 	v.saving.Unlock()
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
-	machine, err = v.open(next, candidate.Name)
-	return machine, recoveryCode, err
+	return v.open(next, candidate.Name)
 }
 
 func (v *Vault) Forget() error {
@@ -223,9 +214,6 @@ func (v *Vault) replace(next record) error {
 		return ErrSuperseded
 	}
 	next.PendingServer = ""
-	if len(next.Access.Issuers) == 0 {
-		next.PendingServer = current.PendingServer
-	}
 	return v.write(next)
 }
 

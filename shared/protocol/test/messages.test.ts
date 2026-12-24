@@ -4,6 +4,7 @@ import signaling from "../../fixtures/signaling.json";
 import {
   ControlFromHost,
   ControlFromViewer,
+  FromViewer,
   MAX_MESSAGE_BYTES,
   parseMessage,
   readSignalingToken,
@@ -28,6 +29,14 @@ describe("signaling fixtures", () => {
       expect(parseMessage(schema, JSON.stringify(item.message))).toBeNull();
     });
   }
+
+  test("a viewer can't claim to be a signed-in browser or bring its own ICE servers", () => {
+    const forwarded = signaling.toHost.find((message) => "browser" in message);
+    const { browser, iceServers, ...request } = forwarded as Record<string, unknown>;
+    expect(browser).toBeDefined();
+    expect(iceServers).toBeDefined();
+    expect(parseMessage(FromViewer, JSON.stringify(forwarded))).toEqual(request as never);
+  });
 
   test("rejects broken and oversized text", () => {
     expect(parseMessage(ToHost, "{")).toBeNull();

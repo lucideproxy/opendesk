@@ -67,41 +67,6 @@ func TestPairingFixture(t *testing.T) {
 	}
 }
 
-func TestRecoveryFixture(t *testing.T) {
-	var fixture struct {
-		Secret    string `json:"secret"`
-		Code      string `json:"code"`
-		MachineID string `json:"machineId"`
-		PublicKey string `json:"publicKey"`
-		MACKey    string `json:"macKey"`
-		Enrolled  struct {
-			HostKey   string `json:"hostKey"`
-			DeviceKey string `json:"deviceKey"`
-		} `json:"enrolled"`
-		Proof string `json:"enrolledProof"`
-	}
-	readFixture(t, "recovery.json", &fixture)
-	secret := RecoverySecret(decodeText(t, fixture.Secret))
-	if secret.Printed() != fixture.Code {
-		t.Fatalf("printed as %s", secret.Printed())
-	}
-	keys, err := secret.Derive(fixture.MachineID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if keys.SigningKey.PublicKey() != fixture.PublicKey || base64url.EncodeToString(keys.MACKey) != fixture.MACKey {
-		t.Fatal("derived other keys")
-	}
-	hostKey, deviceKey := fixture.Enrolled.HostKey, fixture.Enrolled.DeviceKey
-	if proof := ProveEnrolled(keys.MACKey, fixture.MachineID, hostKey, deviceKey); proof != fixture.Proof {
-		t.Fatalf("enrolled proof is %s", proof)
-	}
-	if !VerifyEnrolled(keys.MACKey, fixture.MachineID, hostKey, deviceKey, fixture.Proof) ||
-		VerifyEnrolled(keys.MACKey, fixture.MachineID, deviceKey, hostKey, fixture.Proof) {
-		t.Fatal("enrolled proof does not bind its keys")
-	}
-}
-
 func TestDescriptionFixtures(t *testing.T) {
 	var cases []struct {
 		Name        string `json:"name"`

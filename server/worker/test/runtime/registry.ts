@@ -14,6 +14,8 @@ import { drizzle } from "drizzle-orm/d1";
 
 export const database = drizzle(env.DB, { schema });
 
+const SIGN_IN_LIFETIME_MS = 86_400_000;
+
 export type RegisteredMachine = { machineId: string; hostKey: SigningKey; deviceKey: SigningKey };
 
 export async function migrateDatabase(): Promise<void> {
@@ -28,7 +30,17 @@ export async function registerMachine(): Promise<RegisteredMachine> {
   const createdAt = now.getTime();
   const account = { name: "Ada", email: `${userId}@example.com`, createdAt: now, updatedAt: now };
   await database.insert(schema.user).values({ id: userId, ...account });
-  const device = { userId, key: deviceKey.publicKey, label: "Laptop", createdAt };
+  const sessionId = randomId();
+  const expiresAt = new Date(createdAt + SIGN_IN_LIFETIME_MS);
+  await database.insert(schema.session).values({
+    id: sessionId,
+    token: sessionId,
+    userId,
+    expiresAt,
+    createdAt: now,
+    updatedAt: now,
+  });
+  const device = { userId, key: deviceKey.publicKey, label: "Laptop", createdAt, sessionId };
   await database.insert(schema.devices).values(device);
   await database.insert(schema.machines).values({
     id: machineId,

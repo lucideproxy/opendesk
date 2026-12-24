@@ -84,7 +84,7 @@ func (r *testRig) pairBefore(t *testing.T, kind protocol.IssuerKind) *pairing.Ma
 	t.Helper()
 	candidate, err := r.vault().NewCandidate("Desk", protocol.PlatformMacOS)
 	must(t, err)
-	machine, _, err := r.vault().Adopt(candidate, r.server.URL, r.trusted(kind))
+	machine, err := r.vault().Adopt(candidate, r.server.URL, r.trusted(kind))
 	must(t, err)
 	return machine
 }
@@ -122,6 +122,10 @@ func isReady(state tray.State) bool { return state.Status == tray.StatusReady }
 
 func hasCode(state tray.State) bool { return state.PairingCode != "" }
 
+func signedIn(label string) *protocol.SignedInBrowser {
+	return &protocol.SignedInBrowser{Label: label, SignedInAt: time.Now().UnixMilli()}
+}
+
 func TestFirstRunPairsAndGoesOnline(t *testing.T) {
 	rig := newRig(t)
 	stop := rig.start(t)
@@ -135,8 +139,7 @@ func TestFirstRunPairsAndGoesOnline(t *testing.T) {
 	state := menu.await(t, "start at login", func(state tray.State) bool { return state.StartAtLogin })
 	fingerprint, err := trust.Fingerprint(rig.issuer.PublicKey())
 	must(t, err)
-	if state.RecoveryCode == "" || state.PairingCode != "" || state.Problem != "" || !state.CanRenewRecoveryCode ||
-		!strings.Contains(state.Notice, fingerprint) {
+	if state.PairingCode != "" || state.Problem != "" || !strings.Contains(state.Notice, fingerprint) {
 		t.Fatalf("shows %+v", state)
 	}
 	if len(state.Access) != 1 || state.Access[0].Fingerprint != fingerprint || state.Access[0].Name == "" ||
@@ -145,13 +148,7 @@ func TestFirstRunPairsAndGoesOnline(t *testing.T) {
 	}
 
 	menu.actions.DismissNotice()
-	menu.actions.DismissRecoveryCode()
-	menu.await(t, "both to disappear", func(state tray.State) bool { return state.Notice == "" && state.RecoveryCode == "" })
-	menu.actions.RenewRecoveryCode()
-	renewed := menu.await(t, "a new recovery code", func(state tray.State) bool { return state.RecoveryCode != "" })
-	if renewed.RecoveryCode == state.RecoveryCode {
-		t.Fatal("the recovery code did not change")
-	}
+	menu.await(t, "the notice to disappear", func(state tray.State) bool { return state.Notice == "" })
 
 	machine, err := rig.vault().Load()
 	must(t, err)
@@ -165,9 +162,7 @@ func TestFirstRunPairsAndGoesOnline(t *testing.T) {
 	if rig.system.setting.changed() != 1 {
 		t.Fatalf("changed start at login %d times", rig.system.setting.changed())
 	}
-	for _, secret := range []string{
-		code.PairingCode, state.RecoveryCode, renewed.RecoveryCode, rig.issuer.PublicKey(), "v=0", "eyJ",
-	} {
+	for _, secret := range []string{code.PairingCode, rig.issuer.PublicKey(), "v=0", "eyJ"} {
 		if strings.Contains(rig.log.String(), secret) {
 			t.Fatalf("the log contains %.8s", secret)
 		}
@@ -175,7 +170,7 @@ func TestFirstRunPairsAndGoesOnline(t *testing.T) {
 
 	rig.start(t)
 	again := rig.system.tray.await(t, "the host to be ready again", isReady)
-	if again.Notice != "" || again.RecoveryCode != "" || len(rig.server.pairings()) != 1 {
+	if again.Notice != "" || len(rig.server.pairings()) != 1 {
 		t.Fatalf("restarted with %+v", again)
 	}
 }
@@ -416,7 +411,7 @@ func TestRemovedMachineForgetsEverythingAndPairsAgain(t *testing.T) {
 	rig.system.tray.await(t, "the host to be ready", isReady)
 	rig.server.change(func(s *fakeServer) { _ = s.conn.Close(closeRemoved, "") })
 	state := rig.system.tray.await(t, "a new code", hasCode)
-	if len(state.Access) != 0 || state.Status != tray.StatusUnpaired || state.CanRenewRecoveryCode ||
+	if len(state.Access) != 0 || state.Status != tray.StatusUnpaired ||
 		!strings.Contains(state.Problem, "removed") {
 		t.Fatalf("shows %+v", state)
 	}
@@ -444,36 +439,94 @@ func TestUnknownMachineRemovesNothing(t *testing.T) {
 	rig.system.tray.await(t, "the entry to go", func(state tray.State) bool { return len(state.Access) == 0 })
 }
 
-func TestRemovalWhileOfflineOffersPairingAgain(t *testing.T) {
+func TestAnAccountMachineStaysPairedWithoutBrowsers(t *testing.T) {
 	rig := newRig(t)
 	rig.server.admitted = []string{}
 	machine := rig.pairBefore(t, protocol.IssuerDevice)
-	rig.start(t)
+	stop := rig.start(t)
 	menu := rig.system.tray
-	state := menu.await(t, "access to be removed", func(state tray.State) bool {
-		return len(state.Access) == 0 && state.MachineName != "" && state.Status == tray.StatusUnpaired && state.CanRenewRecoveryCode
-	})
-	if hasCode(state) {
-		t.Fatal("paired again without being asked")
+	isEmpty := func(state tray.State) bool { return isReady(state) && len(state.Access) == 0 }
+	if state := menu.await(t, "access to be removed", isEmpty); state.CanChangeServer || state.Notice != "" {
+		t.Fatalf("shows %+v", state)
 	}
 	if _, ok := rig.server.request(t, machine.ID, rig.issuer).(protocol.SessionReject); !ok {
 		t.Fatal("a removed browser got a session")
 	}
 	menu.actions.Pair()
-	first := menu.await(t, "a code", hasCode)
-	menu.actions.Pair()
-	second := menu.await(t, "another code", func(state tray.State) bool {
-		return hasCode(state) && state.PairingCode != first.PairingCode
-	})
-	rig.server.change(func(s *fakeServer) { s.admitted = nil })
-	owner := trust.Issuer{Key: trust.NewSigningKey().PublicKey(), Kind: protocol.IssuerDevice}
-	rig.server.claimWith(t, second.PairingCode, owner)
-	ready := menu.await(t, "the host to be ready", isReady)
-	if len(ready.Access) != 1 || ready.Access[0].ID != owner.Key {
-		t.Fatalf("lists %+v", ready.Access)
+	must(t, stop())
+	rig.start(t)
+	menu = rig.system.tray
+	menu.await(t, "the host to be ready again", isEmpty)
+	if len(rig.server.pairings()) != 0 {
+		t.Fatal("paired again without being asked")
 	}
-	if paired, err := rig.vault().Load(); err != nil || paired.ID == machine.ID {
-		t.Fatalf("kept the old identity, %v", err)
+
+	if _, ok := rig.server.requestFrom(t, machine.ID, rig.issuer, signedIn("Chrome on Android")).(protocol.SessionOffer); !ok {
+		t.Fatal("a signed-in browser was refused")
+	}
+	state := menu.await(t, "the browser to be listed", func(state tray.State) bool { return len(state.Access) == 1 })
+	if state.Access[0].Name != "Chrome on Android" || state.Access[0].IsService ||
+		!strings.Contains(state.Notice, "Chrome on Android got access by signing in to your account.") {
+		t.Fatalf("shows %+v", state)
+	}
+	if saved, err := rig.vault().Load(); err != nil || len(saved.Access.Issuers()) != 1 {
+		t.Fatalf("the browser was not saved: %v", err)
+	}
+}
+
+func TestABrowserRemovedInTheAppStaysOutAfterARestart(t *testing.T) {
+	rig := newRig(t)
+	machine := rig.pairBefore(t, protocol.IssuerDevice)
+	before := signedIn("Laptop")
+	stop := rig.start(t)
+	menu := rig.system.tray
+	menu.actions.RemoveAccess(menu.await(t, "the host to be ready", isReady).Access[0].ID)
+	menu.await(t, "access to go", func(state tray.State) bool { return isReady(state) && len(state.Access) == 0 })
+	must(t, stop())
+
+	rig.start(t)
+	rig.system.tray.await(t, "the host to be ready again", isReady)
+	if _, ok := rig.server.requestFrom(t, machine.ID, rig.issuer, before).(protocol.SessionReject); !ok {
+		t.Fatal("a removed browser came back")
+	}
+	later := signedIn("Laptop")
+	later.SignedInAt += time.Minute.Milliseconds()
+	if _, ok := rig.server.requestFrom(t, machine.ID, rig.issuer, later).(protocol.SessionOffer); !ok {
+		t.Fatal("a later sign-in was refused")
+	}
+}
+
+func TestUnpairingEndsSessionsAndStartsOver(t *testing.T) {
+	for _, kind := range []protocol.IssuerKind{protocol.IssuerDevice, protocol.IssuerProject} {
+		t.Run(string(kind), func(t *testing.T) {
+			rig := newRig(t)
+			rig.options.Server = ""
+			machine := rig.pairBefore(t, kind)
+			rig.start(t)
+			menu := rig.system.tray
+			menu.await(t, "the host to be ready", isReady)
+			if _, ok := rig.server.request(t, machine.ID, rig.issuer).(protocol.SessionOffer); !ok {
+				t.Fatal("the owner was refused")
+			}
+			menu.actions.Unpair()
+			if end, ok := rig.server.next(t).(protocol.SessionEnd); !ok || end.Code != protocol.EndHostStopped {
+				t.Fatalf("ended with %+v", end)
+			}
+			state := menu.await(t, "a new code", hasCode)
+			if state.Status != tray.StatusUnpaired || len(state.Access) != 0 || state.Problem != "" ||
+				!state.CanChangeServer || state.Server != rig.server.URL {
+				t.Fatalf("shows %+v", state)
+			}
+			if _, err := rig.vault().Load(); !errors.Is(err, pairing.ErrUnpaired) {
+				t.Fatalf("the old pairing is still saved: %v", err)
+			}
+			menu.actions.Unpair()
+			rig.server.claimWith(t, state.PairingCode, rig.trusted(protocol.IssuerDevice))
+			menu.await(t, "the host to be ready again", isReady)
+			if again, err := rig.vault().Load(); err != nil || again.ID == machine.ID {
+				t.Fatalf("kept the old identity, %v", err)
+			}
+		})
 	}
 }
 
@@ -483,12 +536,11 @@ func TestProjectMachineWithoutAccessPairsAgain(t *testing.T) {
 	rig.start(t)
 	menu := rig.system.tray
 	state := menu.await(t, "the host to be ready", isReady)
-	menu.actions.RenewRecoveryCode()
-	if state.CanRenewRecoveryCode {
-		t.Fatal("a project can renew a recovery code")
+	if !state.Access[0].IsService {
+		t.Fatalf("lists %+v", state.Access)
 	}
 	menu.actions.RemoveAccess(state.Access[0].ID)
-	if again := menu.await(t, "a code", hasCode); again.RecoveryCode != "" || len(again.Access) != 0 {
+	if again := menu.await(t, "a code", hasCode); len(again.Access) != 0 {
 		t.Fatalf("shows %+v", again)
 	}
 }
@@ -596,29 +648,28 @@ func TestHeadlessHostNeedsAServer(t *testing.T) {
 	}
 }
 
-func TestServerCanChangeOnceNobodyHasAccess(t *testing.T) {
+func TestServerCanChangeOnceUnpaired(t *testing.T) {
 	rig := newRig(t)
 	rig.options.Server = ""
 	old := rig.pairBefore(t, protocol.IssuerDevice)
 	next := newFakeServer(t)
 	stop := rig.start(t)
 	menu := rig.system.tray
-	state := menu.await(t, "the host to be ready", isReady)
-	menu.actions.RemoveAccess(state.Access[0].ID)
-	menu.await(t, "access to go", func(state tray.State) bool { return state.CanChangeServer })
+	menu.await(t, "the host to be ready", isReady)
+	if err := menu.actions.SetServer(next.URL); !errors.Is(err, ErrServerInUse) {
+		t.Fatalf("moved a paired host: %v", err)
+	}
+	menu.actions.Unpair()
+	first := menu.await(t, "a code", hasCode)
 	must(t, menu.actions.SetServer(next.URL))
-	menu.await(t, "a code", hasCode)
-	if len(next.pairings()) == 0 || len(rig.server.pairings()) != 0 {
-		t.Fatal("paired with the old server")
-	}
+	menu.await(t, "a code of the next server", func(state tray.State) bool {
+		return hasCode(state) && state.PairingCode != first.PairingCode && state.Server == next.URL
+	})
 	must(t, stop())
-	if machine, err := rig.vault().Load(); err != nil || machine.ID != old.ID {
-		t.Fatalf("lost the recoverable pairing before the new one finished: %v", err)
-	}
 
 	rig.start(t)
 	menu = rig.system.tray
-	state = menu.await(t, "a code after the restart", hasCode)
+	state := menu.await(t, "a code after the restart", hasCode)
 	if state.Server != next.URL {
 		t.Fatalf("went back to %s", state.Server)
 	}

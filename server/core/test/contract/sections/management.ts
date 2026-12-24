@@ -4,7 +4,7 @@ import { Device, Machine, Project } from "@opendesk/protocol";
 import * as v from "valibot";
 import { expectBody, expectError } from "../support/client.ts";
 import {
-  addDevice,
+  addBrowser,
   addProject,
   claimPairing,
   createDeviceUser,
@@ -14,6 +14,7 @@ import {
   pairHost,
   projectClient,
   proofOf,
+  signInElsewhere,
   signUp,
 } from "../support/people.ts";
 import { PUBLIC_ORIGIN, type Section } from "../support/server.ts";
@@ -62,8 +63,9 @@ export const managementSection: Section = ({ describe, test }, server) => {
       );
       const path = `/api/devices/${key.publicKey}`;
       expectError(await stranger.delete(path), 404, "not-found");
+      const elsewhere = await signInElsewhere(server(), client);
       assert.equal((await client.delete(path)).status, 204);
-      assert.deepEqual((await client.get("/api/devices")).body, []);
+      assert.deepEqual((await elsewhere.get("/api/devices")).body, []);
     });
 
     test("keeps a project key with the account that registered it", async () => {
@@ -180,11 +182,12 @@ export const managementSection: Section = ({ describe, test }, server) => {
     });
 
     test("caps devices and projects per account, even for simultaneous requests", async () => {
-      const client = await signUp(server());
+      const owner = await signUp(server());
       for (const [path, field] of [
         ["/api/devices", "label"],
         ["/api/projects", "name"],
       ] as const) {
+        const client = await signInElsewhere(server(), owner);
         const keys = await Promise.all(
           Array.from({ length: LIMIT + 5 }, () => generateSigningKey()),
         );
@@ -205,16 +208,16 @@ export const managementSection: Section = ({ describe, test }, server) => {
         assert.equal(relabelled.status, 201);
         assert.equal((await client.delete(`${path}/${key.publicKey}`)).status, 204);
         const proof = await proofOf(await generateSigningKey());
-        const next = await client.post(path, { proof, [field]: "Next" });
+        const next = await owner.post(path, { proof, [field]: "Next" });
         assert.equal(next.status, 201);
       }
     });
 
     test("keeps other devices when one is removed", async () => {
       const first = await createDeviceUser(server());
-      const second = await addDevice(first.client);
-      await first.client.delete(`/api/devices/${first.key.publicKey}`);
-      const devices = expectBody(await first.client.get("/api/devices"), 200, v.array(Device));
+      const second = await addBrowser(server(), first.client);
+      await second.client.delete(`/api/devices/${first.key.publicKey}`);
+      const devices = expectBody(await second.client.get("/api/devices"), 200, v.array(Device));
       assert.deepEqual(
         devices.map(({ key }) => key),
         [second.key.publicKey],

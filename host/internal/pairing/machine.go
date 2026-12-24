@@ -18,18 +18,5 @@ type Machine struct {
 }
 
 func (m *Machine) IsAbandoned() bool {
-	_, recoverable := m.Access.Recovery()
-	return !recoverable && len(m.Access.Issuers()) == 0
-}
-
-func (m *Machine) RenewRecoveryCode() (string, error) {
-	secret := trust.NewRecoverySecret()
-	keys, err := secret.Derive(m.ID)
-	if err != nil {
-		return "", err
-	}
-	if err := m.Access.ReplaceRecovery(keys.Access()); err != nil {
-		return "", err
-	}
-	return secret.Printed(), nil
+	return !m.Access.BelongsToAccount() && len(m.Access.Issuers()) == 0
 }

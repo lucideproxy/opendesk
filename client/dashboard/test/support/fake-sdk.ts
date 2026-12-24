@@ -5,11 +5,12 @@ import * as deviceModule from "@opendesk/client/device";
 export const DEVICE_KEY = "D".repeat(42) + "A";
 export const DEVICE_FINGERPRINT = "ABCD-EFGH-JKMN";
 
-export const pinned = new Map<string, string>();
-export const enrollment: { error: Error | null; calls: deviceModule.EnrollOptions[] } = {
-  error: null,
-  calls: [],
-};
+let logins = 0;
+
+export function newLogin(): { sessionId: string; userId: string } {
+  logins += 1;
+  return { sessionId: `session-${logins}`, userId: "user-1" };
+}
 
 const device: deviceModule.Device = {
   userId: "user-1",
@@ -17,15 +18,6 @@ const device: deviceModule.Device = {
   fingerprint: DEVICE_FINGERPRINT,
   proveKey: (serverUrl) => Promise.resolve(`proof-for:${String(serverUrl)}`),
   signGrant: ({ machineId, viewerKey }) => Promise.resolve(`grant:${machineId}:${viewerKey}`),
-  hostKey: (machineId) => Promise.resolve(pinned.get(machineId) ?? null),
-  pinHostKey: (machineId, hostKey) => {
-    pinned.set(machineId, hostKey);
-    return Promise.resolve();
-  },
-  unpinHostKey: (machineId) => {
-    pinned.delete(machineId);
-    return Promise.resolve();
-  },
 };
 
 type Listener = (value: never) => void;
@@ -93,9 +85,6 @@ export const sessions: FakeSession[] = [];
 
 export function resetSdk(): void {
   sessions.length = 0;
-  pinned.clear();
-  enrollment.error = null;
-  enrollment.calls.length = 0;
 }
 
 void mock.module("@opendesk/client", () => ({
@@ -110,10 +99,4 @@ void mock.module("@opendesk/client", () => ({
 void mock.module("@opendesk/client/device", () => ({
   ...deviceModule,
   openDevice: () => Promise.resolve(device),
-  enrollDevice: (options: deviceModule.EnrollOptions) => {
-    enrollment.calls.push(options);
-    return enrollment.error
-      ? Promise.reject(enrollment.error)
-      : Promise.resolve({ hostKey: "H".repeat(42) + "A" });
-  },
 }));

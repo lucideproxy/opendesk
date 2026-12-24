@@ -1,5 +1,5 @@
-import { DEVICE_KEY, resetSdk } from "./support/fake-sdk.ts";
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { DEVICE_KEY, newLogin, resetSdk } from "./support/fake-sdk.ts";
+import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { fingerprint, generateSigningKey, signKeyProof } from "@opendesk/grants";
 import { json, refusal, serve } from "./support/fake-server.ts";
 import { button, cleanup, click, field, render, see, text, type, until } from "./support/ui.tsx";
@@ -12,13 +12,22 @@ const OTHER_KEY = "E".repeat(42) + "A";
 
 function devicesServer() {
   return serve({
+    "POST /api/devices": () => json({}, 201),
     "GET /api/devices": () =>
       json([
         { key: DEVICE_KEY, label: "Chrome on macOS", createdAt: 0 },
         { key: OTHER_KEY, label: "Safari on iPad", createdAt: 0 },
       ]),
+    [`DELETE /api/devices/${DEVICE_KEY}`]: () => new Response(null, { status: 204 }),
     [`DELETE /api/devices/${OTHER_KEY}`]: () => new Response(null, { status: 204 }),
   });
+}
+
+async function renderDevices() {
+  const signOut = mock(() => Promise.resolve());
+  await render(<Devices login={newLogin()} onSignOut={signOut} />);
+  await see("Safari on iPad");
+  return signOut;
 }
 
 beforeEach(resetSdk);
@@ -26,25 +35,39 @@ afterEach(cleanup);
 
 const PROJECT = { key: OTHER_KEY, name: "Support portal", createdAt: 0 };
 
-describe("authorized browsers", () => {
-  test("shows the fingerprint of each key", async () => {
-    devicesServer();
-    await render(<Devices userId="user-1" />);
-    await see("Safari on iPad");
+describe("signed-in browsers", () => {
+  test("registers this browser before listing, and shows each fingerprint", async () => {
+    const calls = devicesServer();
+    await renderDevices();
+    expect(calls[0]?.method).toBe("POST");
+    expect(calls.filter(({ method }) => method === "POST")).toHaveLength(1);
+    expect(text()).toContain("Signed-in browsers");
+    expect(text()).toContain("Chrome on macOSThis browser");
     expect(text()).toContain(await fingerprint(OTHER_KEY));
     expect(text()).toContain(await fingerprint(DEVICE_KEY));
   });
 
-  test("warns that removing reaches every Mac, then removes after confirmation", async () => {
+  test("signs another browser out after confirmation", async () => {
     const calls = devicesServer();
-    await render(<Devices userId="user-1" />);
-    await see("Safari on iPad");
+    const signOut = await renderDevices();
     await click(button("Remove Safari on iPad"));
-    await see("It loses access to every Mac");
-    expect(text()).toContain("A Mac that's offline removes it when it reconnects");
+    await see("It's signed out and loses access to your Macs.");
     expect(calls.some((call) => call.method === "DELETE")).toBe(false);
     await click(button("Remove"));
-    await until(() => calls.some((call) => call.method === "DELETE"), "the removal");
+    await until(() => !text().includes("Remove Safari on iPad?"), "the dialog to close");
+    expect(calls.slice(-2).map(({ method }) => method)).toEqual(["DELETE", "GET"]);
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
+  test("signs out here when this browser is removed", async () => {
+    const calls = devicesServer();
+    const signOut = await renderDevices();
+    await click(button("Remove Chrome on macOS"));
+    await see("This signs you out here.");
+    expect(signOut).not.toHaveBeenCalled();
+    await click(button("Remove"));
+    await until(() => signOut.mock.calls.length === 1, "the sign-out");
+    expect(calls.at(-1)?.path).toBe(`/api/devices/${DEVICE_KEY}`);
   });
 });
 

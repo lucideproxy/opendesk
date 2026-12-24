@@ -18,14 +18,13 @@ This is the contract between the viewer SDK, the server and the host app. The sc
 | `typ`                  | Signed by                 | Claims                                                                                                                               |
 | ---------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `opendesk-grant+jwt`   | An issuer the host trusts | `v: 1`, `iss`, `sub` (user id), `aud` (machineId), `vk` (viewer session public key), `perm` (`view`, `control`), `iat`, `exp`, `jti` |
-| `opendesk-enroll+jwt`  | The recovery key          | `v: 1`, `iss`, `aud` (machineId), `dk` (device public key), `label`, `iat`, `exp`, `jti`                                             |
 | `opendesk-host+jwt`    | The host key              | `v: 1`, `iss`, `aud` (server origin), `mid` (machineId), `iat`, `exp`, `jti`                                                         |
 | `opendesk-project+jwt` | A project key             | `v: 1`, `iss`, `aud` (server origin), `sub` (the project's own user id), `iat`, `exp`, `jti`                                         |
 | `opendesk-key+jwt`     | A device or project key   | `v: 1`, `iss`, `aud` (server origin), `iat`, `exp`, `jti`                                                                            |
 
 A token may live for at most 300 seconds. Verifiers reject a longer `exp - iat`.
 
-An issuer is either a `device` (a browser key owned by a dashboard user) or a `project` (a backend that embeds OpenDesk). The host keeps its own list of trusted issuers. The server also checks grants, but only to turn away unwanted traffic. The host's decision is the one that counts.
+An issuer is either a `device` (a browser key owned by a dashboard user) or a `project` (a backend that embeds OpenDesk). The host keeps its own list of trusted issuers. The server checks grants too, to turn away unwanted traffic, but the host's decision is the one that counts.
 
 People compare keys by their fingerprint: the first 60 bits of the SHA-256 of the raw public key, written as 12 Crockford characters in groups of 4, like `ABCD-EFGH-JKMN`.
 
@@ -52,38 +51,25 @@ A pairing lasts 5 minutes and can be claimed once. If someone else claims a code
 
 `POST /api/devices` takes `proof` and `label`, and `POST /api/projects` takes `proof` and `name`. The proof is an `opendesk-key+jwt` signed by the key itself, and the server reads the key from it. A bad or expired proof answers 400. Without that, anyone could register someone else's project key first and lock its owner out. A backend prints its proof with a script, and its owner pastes it into the dashboard within 5 minutes.
 
-## Recovery
+## Signed-in browsers
 
-After pairing with a `device`, the host creates 16 random bytes and shows them once as 26 Crockford characters. The code never goes to the server. A machine paired by a `project` has no recovery code, because its backend signs every grant.
+A dashboard browser makes its key once and registers it after every sign-in. The registration belongs to that sign-in: the server admits the key while the sign-in lasts, and `GET /api/devices` lists only browsers that are signed in.
 
-```
-seed   = HKDF-SHA256(ikm = 16 bytes, salt = "opendesk.recovery.v1", info = "sign\n" + machineId, 32 bytes)
-macKey = HKDF-SHA256(ikm = 16 bytes, salt = "opendesk.recovery.v1", info = "mac\n" + machineId, 32 bytes)
-```
+When such a browser asks for a session, the server adds `browser` to the `session.request` it passes to the host, with the browser's `label` and `signedInAt`, the time of the sign-in in Unix milliseconds. A viewer can't add it itself, because the server drops fields that a viewer isn't allowed to send.
 
-`seed` is an Ed25519 private seed. The host stores only its public key and `macKey`.
-
-A new browser signs an enrollment token with that key and sends it in `session.request`. The host adds the device key to its trusted issuers and answers with `session.enrolled`:
-
-```
-proof = HMAC-SHA256(macKey, "enrolled\n" + machineId + "\n" + hostKey + "\n" + deviceKey)
-```
-
-The browser checks the proof before it pins the host key. The host announces every enrollment to the person using it.
-
-The host can replace the recovery code at any time. The old code stops working, and browsers that already have access keep it.
+A host paired by a `device` admits a grant from a key it doesn't know yet when the request carries `browser` and the grant's signature is valid. It adds the key to its trusted issuers and announces it to the person using the computer. A host paired by a `project` never does this, so there the server can't let anyone in.
 
 ## Removing access
+
+A sign-in ends when the browser signs out, when `DELETE /api/devices/:key` removes it, or when the account's password is reset. The server deletes the registration, closes that key's viewer sockets with 4001 and sends `server.revoked` to every host of the account.
 
 The host drops an issuer in three cases, ends that issuer's sessions with `access-removed` and forgets its key:
 
 - Someone removes it in the host's own settings.
-- `server.revoked` names it, because its device was removed on the server.
-- It's missing from `issuers` in `server.ready`, which lists every key the server would admit for this machine. This covers removals that happened while the host was offline.
+- `server.revoked` names it.
+- It's missing from `issuers` in `server.ready`, which lists every key the server would admit for this machine. This covers sign-ins that ended while the host was offline.
 
-The host only ever uses `issuers` to remove keys, never to add them. A dishonest server can therefore lock people out, which it could do anyway, but it can't let anyone in.
-
-A removed key can come back only through a new pairing, or an enrollment token whose `iat` is later than the removal. The host remembers removals for 10 minutes, which outlasts any enrollment token.
+The host remembers a key that was removed in its own settings, and refuses it until a request arrives whose `signedInAt` is later than the removal. A host that was paired by a `device` stays paired when its last issuer is gone, because its owner can always sign in again.
 
 `DELETE /api/machines/:id/sessions` ends whatever is running on a machine without removing anyone's access. The server sends the host `server.disconnect` and closes the viewers' sockets with 4001. The host ends its session with `access-removed` and keeps its issuers. A site uses this when someone's subscription ends, together with refusing to sign new grants. It has to go through the host, because a direct connection keeps working without a viewer's signaling socket.
 
@@ -97,21 +83,20 @@ Either side may send the text `ping`, and the server answers `pong`. Hosts ping 
 
 A viewer keeps its socket open for the whole session. When it closes, the server revokes that viewer's Cloudflare relay credentials, which can end a relayed connection. coturn has no way to revoke, so its credentials stop accepting new connections after 10 minutes instead.
 
-| Message             | From   | To     | Fields                                                                                                                                |
-| ------------------- | ------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `server.ready`      | server | both   | `role`, `machineId`, `hostOnline`, `routes`, `routeTimeoutMs`, and `issuers` for hosts                                                |
-| `server.presence`   | server | viewer | `hostOnline`                                                                                                                          |
-| `server.revoked`    | server | host   | `issuer`                                                                                                                              |
-| `server.disconnect` | server | host   |                                                                                                                                       |
-| `server.error`      | server | both   | `code`, `message`, optional `sessionId`                                                                                               |
-| `session.request`   | viewer | host   | `sessionId`, `attempt`, `route`, `grant`, `challenge`, `video`, optional `enrollment`. The server adds `iceServers` before forwarding |
-| `session.ice`       | server | viewer | `sessionId`, `attempt`, `route`, `relayOnly`, `iceServers`                                                                            |
-| `session.enrolled`  | host   | viewer | `sessionId`, `hostKey`, `proof`                                                                                                       |
-| `session.offer`     | host   | viewer | `sessionId`, `attempt`, `sdp`, `challenge`, `signature`                                                                               |
-| `session.answer`    | viewer | host   | `sessionId`, `attempt`, `sdp`, `signature`                                                                                            |
-| `session.candidate` | both   | both   | `sessionId`, `attempt`, `candidate` or `null`                                                                                         |
-| `session.reject`    | host   | viewer | `sessionId`, `attempt`, `code`                                                                                                        |
-| `session.end`       | both   | both   | `sessionId`, `attempt`, `code`                                                                                                        |
+| Message             | From   | To     | Fields                                                                                                                              |
+| ------------------- | ------ | ------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `server.ready`      | server | both   | `role`, `machineId`, `hostOnline`, `routes`, `routeTimeoutMs`, and `issuers` for hosts                                              |
+| `server.presence`   | server | viewer | `hostOnline`                                                                                                                        |
+| `server.revoked`    | server | host   | `issuer`                                                                                                                            |
+| `server.disconnect` | server | host   |                                                                                                                                     |
+| `server.error`      | server | both   | `code`, `message`, optional `sessionId`                                                                                             |
+| `session.request`   | viewer | host   | `sessionId`, `attempt`, `route`, `grant`, `challenge`, `video`. The server adds `iceServers`, and `browser` for a signed-in browser |
+| `session.ice`       | server | viewer | `sessionId`, `attempt`, `route`, `relayOnly`, `iceServers`                                                                          |
+| `session.offer`     | host   | viewer | `sessionId`, `attempt`, `sdp`, `challenge`, `signature`                                                                             |
+| `session.answer`    | viewer | host   | `sessionId`, `attempt`, `sdp`, `signature`                                                                                          |
+| `session.candidate` | both   | both   | `sessionId`, `attempt`, `candidate` or `null`                                                                                       |
+| `session.reject`    | host   | viewer | `sessionId`, `attempt`, `code`                                                                                                      |
+| `session.end`       | both   | both   | `sessionId`, `attempt`, `code`                                                                                                      |
 
 `iceServers` holds at most 16 addresses in total, because the host opens sockets for each of them. A host starts at most 30 sessions a minute with the same grant and rejects more with `internal`.
 

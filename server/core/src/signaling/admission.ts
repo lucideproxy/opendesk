@@ -1,9 +1,9 @@
 import { randomId, readIssuer, verifyGrant, verifyHostToken } from "@opendesk/grants";
-import { Id } from "@opendesk/protocol";
+import { Id, type SignedInBrowser } from "@opendesk/protocol";
 import * as v from "valibot";
 import type { Database } from "../database/database.ts";
 import { ApiFailure } from "../http/failure.ts";
-import { isDeviceOf } from "../store/devices.ts";
+import { findSignedInBrowser } from "../store/devices.ts";
 import { findMachine, type MachineRecord } from "../store/machines.ts";
 import { findProjectOwner } from "../store/projects.ts";
 import type { Clock } from "../support/clock.ts";
@@ -15,6 +15,7 @@ export type AdmissionRequest = {
   role: string | undefined;
   token: string | null;
 };
+type TrustedUser = { user: string; accountId: string; browser: SignedInBrowser | null };
 type AdmissionServices = { database: Database; clock: Clock; publicOrigin: string };
 
 export async function admit(
@@ -60,7 +61,7 @@ async function admitViewer(
   const issuer = readIssuer(token);
   const claims = issuer ? await verifyGrant(token, issuer, machine.id, { now }) : null;
   if (!issuer || !claims) throw new ApiFailure("unauthorized", "invalid grant");
-  const trusted = await findTrustedUser(database, machine, issuer, claims.sub);
+  const trusted = await findTrustedUser(database, machine, { issuer, subject: claims.sub, now });
   if (!trusted) throw new ApiFailure("forbidden", "this machine does not trust the grant's issuer");
   return {
     role: "viewer",
@@ -68,6 +69,7 @@ async function admitViewer(
     machineId: machine.id,
     ready: false,
     issuer,
+    browser: trusted.browser,
     userHash: await sha256(trusted.user),
     accountHash: await sha256(`user\n${trusted.accountId}`),
     sessions: [],
@@ -77,13 +79,14 @@ async function admitViewer(
 async function findTrustedUser(
   database: Database,
   { ownerId, projectKey }: MachineRecord,
-  issuer: string,
-  subject: string,
-): Promise<{ user: string; accountId: string } | null> {
+  { issuer, subject, now }: { issuer: string; subject: string; now: Date },
+): Promise<TrustedUser | null> {
   if (projectKey !== null) {
     const accountId = projectKey === issuer ? await findProjectOwner(database, issuer) : null;
-    return accountId === null ? null : { user: `project\n${issuer}\n${subject}`, accountId };
+    if (accountId === null) return null;
+    return { user: `project\n${issuer}\n${subject}`, accountId, browser: null };
   }
-  if (ownerId === null || !(await isDeviceOf(database, ownerId, issuer))) return null;
-  return { user: `user\n${ownerId}`, accountId: ownerId };
+  if (ownerId === null) return null;
+  const browser = await findSignedInBrowser(database, { userId: ownerId, key: issuer }, now);
+  return browser && { user: `user\n${ownerId}`, accountId: ownerId, browser };
 }

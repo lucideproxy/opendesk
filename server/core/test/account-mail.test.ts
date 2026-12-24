@@ -2,6 +2,8 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import type { Mail } from "../src/mail/mailer.ts";
 import { contractEnvironment, type ContractServer } from "./contract/index.ts";
 import { ApiClient } from "./contract/support/client.ts";
+import { addDevice, pairHost } from "./contract/support/people.ts";
+import { openHost, openViewer } from "./contract/support/rooms.ts";
 import { startBunServerWith } from "./support/bun-server.ts";
 
 const EMAIL = "ada@example.com";
@@ -23,10 +25,10 @@ beforeEach(() => {
 });
 afterAll(() => server.stop());
 
-function tokenFor(page: string): string {
+function tokenFor(page: string, email = EMAIL): string {
   const [mail, ...others] = outbox;
   expect(others).toEqual([]);
-  expect(mail?.to).toBe(EMAIL);
+  expect(mail?.to).toBe(email);
   const link = new RegExp(`https?://[^/\\s]+/${page}#(\\S+)`);
   const token = link.exec(mail?.text ?? "")?.[1];
   if (!token) throw new Error(`no link to ${page}`);
@@ -60,6 +62,30 @@ test("a reset link arrives by email and strangers learn nothing", async () => {
   const reset = { token: tokenFor("reset-password"), newPassword: CHOSEN };
   expect((await client.post("/api/auth/reset-password", reset)).status).toBe(200);
   expect((await client.post(SIGN_IN, { email: EMAIL, password: CHOSEN })).status).toBe(200);
+});
+
+test("a reset signs every browser out and takes its access away", async () => {
+  const email = "cy@example.com";
+  const thief = new ApiClient(server);
+  await thief.post("/api/auth/sign-up/email", { name: "Cy", email, password: PASSWORD });
+  await thief.get(`/api/auth/verify-email?token=${tokenFor("verify-email", email)}`);
+  const issuer = await addDevice(thief);
+  const machine = await pairHost(server, issuer);
+  const { socket: host, ready } = await openHost(server, machine);
+  const { socket: viewer } = await openViewer(server, machine, issuer);
+  expect(ready.issuers).toEqual([issuer.key.publicKey]);
+
+  outbox = [];
+  const owner = new ApiClient(server);
+  await owner.post("/api/auth/request-password-reset", { email });
+  const body = { token: tokenFor("reset-password", email), newPassword: CHOSEN };
+  const reset = await owner.post("/api/auth/reset-password", body);
+  expect(reset.status).toBe(200);
+  expect((await host.next("server.revoked")).issuer).toBe(issuer.key.publicKey);
+  expect(await viewer.closeCode()).toBe(4001);
+  expect((await thief.get("/api/machines")).status).toBe(401);
+  await host.close();
+  expect((await openHost(server, machine)).ready.issuers).toEqual([]);
 });
 
 test("a reset confirms the address, because the link reached its owner", async () => {

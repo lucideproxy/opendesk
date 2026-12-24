@@ -20,10 +20,9 @@ type guide struct {
 	windows windows
 	form    serverForm
 
-	staleCode     string
-	launched      bool
-	introduced    bool
-	shownRecovery string
+	staleCode  string
+	launched   bool
+	introduced bool
 }
 
 func newGuide(shown windows) *guide { return &guide{windows: shown} }
@@ -71,7 +70,6 @@ func (g *guide) review(state tray.State, granted access) {
 	}
 	g.windows.fill(homePage(state, granted, g.form), settingsPage(state))
 	g.introduceSetup(state)
-	g.introduceRecoveryCode(state)
 }
 
 func (g *guide) introduceSetup(state tray.State) {
@@ -80,14 +78,6 @@ func (g *guide) introduceSetup(state tray.State) {
 		g.introduced = true
 		g.windows.showHome(true)
 	}
-}
-
-func (g *guide) introduceRecoveryCode(state tray.State) {
-	if state.Status == tray.StatusConnected || state.RecoveryCode == "" || state.RecoveryCode == g.shownRecovery {
-		return
-	}
-	g.shownRecovery = state.RecoveryCode
-	g.windows.showHome(true)
 }
 
 func sentence(err error) string {

@@ -1,13 +1,16 @@
 import { Page } from "../../components/page.tsx";
+import type { Login } from "../../sdk.ts";
 import { Account } from "./account.tsx";
 import { Devices } from "./devices.tsx";
 import { Projects } from "./projects.tsx";
 
-export function Settings({ userId, email }: { userId: string; email: string }) {
+type SettingsProps = { login: Login; email: string; onSignOut: () => Promise<void> };
+
+export function Settings({ login, email, onSignOut }: SettingsProps) {
   return (
     <Page title="Settings">
       <Account email={email} />
-      <Devices userId={userId} />
+      <Devices login={login} onSignOut={onSignOut} />
       <Projects />
     </Page>
   );

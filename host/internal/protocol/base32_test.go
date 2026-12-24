@@ -1,7 +1,6 @@
 package protocol
 
 import (
-	"encoding/base64"
 	"strings"
 	"testing"
 )
@@ -33,11 +32,6 @@ func TestMalformedCodesAreRefused(t *testing.T) {
 			t.Errorf("accepted %q", text)
 		}
 	}
-	for _, text := range []string{strings.Repeat("Z", 26), strings.Repeat("0", 25)} {
-		if _, err := DecodeRecoveryCode(text); err == nil {
-			t.Errorf("accepted %q", text)
-		}
-	}
 }
 
 func TestNewPairingCodesAreValidAndDistinct(t *testing.T) {
@@ -47,24 +41,5 @@ func TestNewPairingCodesAreValidAndDistinct(t *testing.T) {
 	}
 	if parsed, err := ParsePairingCode(first.Printed()); err != nil || parsed != first {
 		t.Fatalf("%+v %v", parsed, err)
-	}
-}
-
-func TestRecoveryCodeFixture(t *testing.T) {
-	var fixture struct {
-		Secret string `json:"secret"`
-		Code   string `json:"code"`
-	}
-	readFixture(t, "recovery.json", &fixture)
-	bytes, err := base64.RawURLEncoding.DecodeString(fixture.Secret)
-	if err != nil {
-		t.Fatal(err)
-	}
-	secret := [RecoveryBytes]byte(bytes)
-	if code := PrintRecoveryCode(secret); code != fixture.Code {
-		t.Fatalf("encoded as %s", code)
-	}
-	if decoded, err := DecodeRecoveryCode(fixture.Code); err != nil || decoded != secret {
-		t.Fatalf("decoded to %x, %v", decoded, err)
 	}
 }

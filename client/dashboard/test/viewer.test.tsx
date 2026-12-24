@@ -1,18 +1,19 @@
-import { pinned, resetSdk, sessions, type FakeSession } from "./support/fake-sdk.ts";
-import { afterEach, beforeEach, describe, expect, jest, test } from "bun:test";
+import { type FakeSession, newLogin, resetSdk, sessions } from "./support/fake-sdk.ts";
+import { afterEach, beforeEach, describe, expect, jest, mock, test } from "bun:test";
 import { act } from "react";
-import { json, serve } from "./support/fake-server.ts";
+import { json, refusal, serve } from "./support/fake-server.ts";
 import { button, cleanup, click, find, render, see, settle, text, until } from "./support/ui.tsx";
 
 const { Viewer } = await import("../src/screens/viewer/viewer.tsx");
+const { setSessionCheck } = await import("../src/api/session-check.ts");
 const { HIDE_AFTER_MS } = await import("../src/screens/viewer/use-auto-hide.ts");
 
-const PINNED = "P".repeat(42) + "A";
+const HOST_KEY = "H".repeat(42) + "A";
 const studio = {
   id: "machine-0000000001",
   name: "Studio Mac",
   platform: "macos",
-  hostKey: PINNED,
+  hostKey: HOST_KEY,
   online: true,
   lastSeenAt: null,
 };
@@ -25,8 +26,15 @@ function openSession(): FakeSession {
   return open[0];
 }
 
+const signOut = mock(() => Promise.resolve());
+
+function renderViewer(): Promise<void> {
+  const login = newLogin();
+  return render(<Viewer machineId={studio.id} login={login} routes={ROUTES} onSignOut={signOut} />);
+}
+
 async function openViewer(): Promise<FakeSession> {
-  await render(<Viewer machineId={studio.id} userId="user-1" routes={ROUTES} />);
+  await renderViewer();
   await until(() => sessions.some((session) => !session.closed), "a session");
   return openSession();
 }
@@ -62,24 +70,52 @@ async function choose(label: string, option: string): Promise<void> {
 beforeEach(() => {
   resetSdk();
   localStorage.clear();
-  pinned.set(studio.id, PINNED);
-  serve({ "GET /api/machines": () => json([studio]) });
+  signOut.mockClear();
+  serve({
+    "GET /api/machines": () => json([studio]),
+    "POST /api/devices": () => json({}, 201),
+  });
 });
 afterEach(cleanup);
 
 describe("viewer", () => {
-  test("connects with the pinned host key and this browser's grant", async () => {
-    serve({ "GET /api/machines": () => json([{ ...studio, hostKey: "S".repeat(42) + "A" }]) });
-    const session = await openViewer();
-    expect(session.options.hostKey).toBe(PINNED);
-    expect(await session.options.getGrant({ viewerKey: "vk" })).toBe(`grant:${studio.id}:vk`);
+  test("connects a browser the account has never seen, once it is registered", async () => {
+    const registration = Promise.withResolvers<Response>();
+    const calls = serve({
+      "GET /api/machines": () => json([studio]),
+      "POST /api/devices": () => registration.promise,
+    });
+    await renderViewer();
+    await until(() => calls.some(({ method }) => method === "POST"), "the registration");
+    await settle();
+    expect(sessions).toEqual([]);
+    registration.resolve(json({}, 201));
+    await until(() => sessions.some((session) => !session.closed), "a session");
+    const { options } = openSession();
+    expect(options.hostKey).toBe(HOST_KEY);
+    expect(await options.getGrant({ viewerKey: "vk" })).toBe(`grant:${studio.id}:vk`);
   });
 
-  test("does not connect from a browser that was never authorized", async () => {
-    pinned.clear();
-    await render(<Viewer machineId={studio.id} userId="user-1" routes={ROUTES} />);
-    await see("Authorize this browser first");
+  test("registers again when the first try failed", async () => {
+    let attempts = 0;
+    serve({
+      "GET /api/machines": () => json([studio]),
+      "POST /api/devices": () => {
+        attempts += 1;
+        return attempts === 1 ? refusal(500, "internal", "Out of order.") : json({}, 201);
+      },
+    });
+    await renderViewer();
+    await see("Out of order.");
     expect(sessions).toEqual([]);
+    await click(button("Try again"));
+    await until(() => sessions.some((session) => !session.closed), "a session");
+  });
+
+  test("says when the machine isn't in the account", async () => {
+    serve({ "GET /api/machines": () => json([]) });
+    await renderViewer();
+    await see("That machine isn't in your account");
   });
 
   test("names the route being tried, then gets out of the way", async () => {
@@ -105,17 +141,41 @@ describe("viewer", () => {
     ]);
   });
 
-  test("offers no reconnect after the computer ends the session, and keeps its key", async () => {
-    await openViewer();
+  test("offers to reconnect when someone ended the session", async () => {
+    const first = await openViewer();
     await emit("state", connected);
     await emit("state", { status: "closed", reason: "access-removed" });
-    await see("Your session was ended");
-    expect([...document.querySelectorAll("[data-overlay] button")]).toEqual([]);
-    expect(find("a", "Authorize this browser").getAttribute("href")).toBe(
-      `/authorize/${studio.id}`,
-    );
-    expect(pinned.get(studio.id)).toBe(PINNED);
+    await see("You were disconnected");
+    await click(button("Reconnect"));
+    expect(openSession()).not.toBe(first);
+    expect(signOut).not.toHaveBeenCalled();
   });
+
+  test("offers to sign in again when the machine refuses this browser", async () => {
+    await openViewer();
+    await emit("state", { status: "closed", reason: "unauthorized" });
+    await see("This browser lost access");
+    expect(text()).toContain("Sign in again to connect to Studio Mac.");
+    const buttons = [...document.querySelectorAll("[data-overlay] button")];
+    expect(buttons.map(({ textContent }) => textContent)).toEqual(["Sign in again"]);
+    expect(signOut).not.toHaveBeenCalled();
+    await click(button("Sign in again"));
+    expect(signOut).toHaveBeenCalledTimes(1);
+  });
+
+  test.each(["access-removed", "server-unreachable", "unauthorized"])(
+    "checks the sign-in after %s",
+    async (reason) => {
+      const check = mock(() => Promise.resolve());
+      const stop = setSessionCheck(check);
+      await openViewer();
+      await emit("state", { status: "closed", reason: "host-offline" });
+      expect(check).not.toHaveBeenCalled();
+      await emit("state", { status: "closed", reason });
+      expect(check).toHaveBeenCalledTimes(1);
+      stop();
+    },
+  );
 
   test("lists what was tried when no route works, and retries", async () => {
     const first = await openViewer();
@@ -134,15 +194,6 @@ describe("viewer", () => {
     await see("Connecting to Studio Mac");
     expect(first.closed).toBe(true);
     expect(openSession()).not.toBe(first);
-  });
-
-  test("sends an unauthorized browser to authorize", async () => {
-    await openViewer();
-    await emit("state", { status: "closed", reason: "unauthorized" });
-    await see("This browser isn't authorized");
-    expect(find("a", "Authorize this browser").getAttribute("href")).toBe(
-      `/authorize/${studio.id}`,
-    );
   });
 
   test("view only changes the running session", async () => {

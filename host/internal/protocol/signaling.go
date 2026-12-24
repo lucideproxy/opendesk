@@ -48,14 +48,19 @@ type ServerError struct {
 }
 
 type SessionRequest struct {
-	SessionID  string       `json:"sessionId"`
-	Attempt    int          `json:"attempt"`
-	Route      Route        `json:"route"`
-	Grant      string       `json:"grant"`
-	Challenge  string       `json:"challenge"`
-	Video      VideoRequest `json:"video"`
-	Enrollment string       `json:"enrollment,omitempty"`
-	IceServers []IceServer  `json:"iceServers,omitempty"`
+	SessionID  string           `json:"sessionId"`
+	Attempt    int              `json:"attempt"`
+	Route      Route            `json:"route"`
+	Grant      string           `json:"grant"`
+	Challenge  string           `json:"challenge"`
+	Video      VideoRequest     `json:"video"`
+	IceServers []IceServer      `json:"iceServers,omitempty"`
+	Browser    *SignedInBrowser `json:"browser,omitempty"`
+}
+
+type SignedInBrowser struct {
+	Label      string `json:"label"`
+	SignedInAt int64  `json:"signedInAt"`
 }
 
 type SessionIce struct {
@@ -64,12 +69,6 @@ type SessionIce struct {
 	Route      Route       `json:"route"`
 	RelayOnly  bool        `json:"relayOnly"`
 	IceServers []IceServer `json:"iceServers"`
-}
-
-type SessionEnrolled struct {
-	SessionID string `json:"sessionId"`
-	HostKey   string `json:"hostKey"`
-	Proof     string `json:"proof"`
 }
 
 type SessionOffer struct {
@@ -112,7 +111,6 @@ func (ServerDisconnect) Type() string { return "server.disconnect" }
 func (ServerError) Type() string      { return "server.error" }
 func (SessionRequest) Type() string   { return "session.request" }
 func (SessionIce) Type() string       { return "session.ice" }
-func (SessionEnrolled) Type() string  { return "session.enrolled" }
 func (SessionOffer) Type() string     { return "session.offer" }
 func (SessionAnswer) Type() string    { return "session.answer" }
 func (SessionCandidate) Type() string { return "session.candidate" }

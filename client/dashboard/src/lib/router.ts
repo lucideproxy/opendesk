@@ -28,7 +28,6 @@ export type Page =
   | { name: "settings" }
   | { name: "reset-password" }
   | { name: "verify-email" }
-  | { name: "authorize"; machineId: string }
   | { name: "viewer"; machineId: string }
   | { name: "not-found" };
 
@@ -38,9 +37,7 @@ export function matchPage(pathname: string): Page {
   const [section = "", machineId, ...rest] = pathname.split("/").filter(Boolean);
   if (rest.length > 0) return { name: "not-found" };
   if (machineId) {
-    if (section === "connect") return { name: "viewer", machineId };
-    if (section === "authorize") return { name: "authorize", machineId };
-    return { name: "not-found" };
+    return section === "connect" ? { name: "viewer", machineId } : { name: "not-found" };
   }
   if (section === "") return { name: "machines" };
   return { name: PLAIN_PAGES.find((page) => page === section) ?? "not-found" };

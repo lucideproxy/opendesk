@@ -31,7 +31,7 @@ type Pairer struct {
 	poll    time.Duration
 }
 
-func (p *Pairer) Run(ctx context.Context) (machine *Machine, recoveryCode string, err error) {
+func (p *Pairer) Run(ctx context.Context) (*Machine, error) {
 	if p.restart == (signaling.Backoff{}) {
 		p.restart = signaling.Backoff{Base: firstRestart, Limit: longestRestart}
 	}
@@ -39,14 +39,14 @@ func (p *Pairer) Run(ctx context.Context) (machine *Machine, recoveryCode string
 		startedAt := time.Now()
 		candidate, err := p.Vault.NewCandidate(p.Name, p.Platform)
 		if err != nil {
-			return nil, "", err
+			return nil, err
 		}
 		issuer, err := p.offer(ctx, candidate)
 		switch {
 		case err == nil:
 			return p.Vault.Adopt(candidate, p.Server, issuer)
 		case ctx.Err() != nil:
-			return nil, "", ctx.Err()
+			return nil, ctx.Err()
 		case errors.Is(err, ErrExpired) && time.Since(startedAt) > shortestLifetime:
 			p.Log.Info("the pairing code expired, making a new one")
 			p.restart.Reset()
@@ -57,7 +57,7 @@ func (p *Pairer) Run(ctx context.Context) (machine *Machine, recoveryCode string
 		p.OnProblem(err)
 		select {
 		case <-ctx.Done():
-			return nil, "", ctx.Err()
+			return nil, ctx.Err()
 		case <-time.After(delay):
 		}
 	}

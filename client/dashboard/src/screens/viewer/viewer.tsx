@@ -7,24 +7,24 @@ import { Loading } from "../../components/notice.tsx";
 import { CenteredCard, Standalone } from "../../components/page.tsx";
 import { HOME } from "../../lib/router.ts";
 import { useResource } from "../../lib/use-resource.ts";
-import { viewerCredentials } from "../../sdk.ts";
+import { type Login, viewerCredentials } from "../../sdk.ts";
 import { RemoteSession } from "./remote-session.tsx";
 
-type ViewerProps = { machineId: string; userId: string; routes: readonly Route[] };
+type ViewerProps = {
+  machineId: string;
+  login: Login;
+  routes: readonly Route[];
+  onSignOut: () => Promise<void>;
+};
 
-export function Viewer({ machineId, userId, routes }: ViewerProps) {
+export function Viewer({ machineId, login, routes, onSignOut }: ViewerProps) {
   const load = useCallback(async () => {
-    const [machines, credentials] = await Promise.all([
-      listMachines(),
-      viewerCredentials(userId, machineId),
-    ]);
-    return { machine: machines.find((entry) => entry.id === machineId), credentials };
-  }, [machineId, userId]);
+    const machine = (await listMachines()).find((entry) => entry.id === machineId);
+    return machine ? { machine, credentials: await viewerCredentials(login, machine) } : null;
+  }, [machineId, login]);
   const { data, error, reload } = useResource(load);
 
-  if (data?.machine && data.credentials) {
-    return <RemoteSession machine={data.machine} credentials={data.credentials} routes={routes} />;
-  }
+  if (data) return <RemoteSession {...data} routes={routes} onSignOut={onSignOut} />;
 
   return (
     <Standalone>
@@ -33,28 +33,12 @@ export function Viewer({ machineId, userId, routes }: ViewerProps) {
           <Button onClick={() => void reload()}>Try again</Button>
         </CenteredCard>
       ) : null}
-      {!data && !error ? <Loading label="Loading" /> : null}
-      {data && !data.machine ? (
+      {data === undefined && !error ? <Loading label="Loading" /> : null}
+      {data === null && !error ? (
         <CenteredCard scene="horizon" title="That machine isn't in your account">
           <Link href={HOME} className={buttonVariants()}>
             Back to machines
           </Link>
-        </CenteredCard>
-      ) : null}
-      {data?.machine && !data.credentials ? (
-        <CenteredCard
-          scene="horizon"
-          title="Authorize this browser first"
-          description={`${data.machine.name} doesn't trust it yet.`}
-        >
-          <div className="grid gap-2">
-            <Link href={`/authorize/${machineId}`} className={buttonVariants()}>
-              Authorize this browser
-            </Link>
-            <Link href={HOME} className={buttonVariants({ variant: "outline" })}>
-              Back to machines
-            </Link>
-          </div>
         </CenteredCard>
       ) : null}
     </Standalone>
