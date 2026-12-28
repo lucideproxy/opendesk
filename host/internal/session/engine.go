@@ -110,12 +110,16 @@ func registerVideo(engine *webrtc.MediaEngine, codec protocol.Codec) error {
 
 func newInterceptors(onEstimator func(cc.BandwidthEstimator)) (*interceptor.Registry, error) {
 	congestion, err := cc.NewInterceptor(func() (cc.BandwidthEstimator, error) {
-		return gcc.NewSendSideBWE(
+		estimator, err := gcc.NewSendSideBWE(
 			gcc.SendSideBWEInitialBitrate(initialKbps*bitsPerKilobit),
 			gcc.SendSideBWEMinBitrate(estimatorKbps*bitsPerKilobit),
 			gcc.SendSideBWEMaxBitrate(ceilingKbps*bitsPerKilobit),
 			gcc.SendSideBWEPacer(&directPacer{}),
 		)
+		if err != nil {
+			return nil, err
+		}
+		return newUsageEstimator(estimator), nil
 	})
 	if err != nil {
 		return nil, fmt.Errorf("create congestion control: %w", err)

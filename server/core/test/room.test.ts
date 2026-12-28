@@ -57,6 +57,7 @@ describe("sessions", () => {
       type: "server.error",
       code: "route-unavailable",
       sessionId,
+      attempt: 1,
     });
     expect(logs).toEqual([
       {
@@ -69,6 +70,33 @@ describe("sessions", () => {
     await deliver(viewer, sessionRequest(GRANT, "coturn", { sessionId, attempt: 2 }));
     expect(types(viewer)).toEqual(["session.ice"]);
     expect(types(host)).toEqual(["session.request"]);
+  });
+
+  test("are answered with an error when checking the grant fails", async () => {
+    const { provider } = createRelayProvider();
+    let broken = true;
+    const started = await startSession(
+      {
+        iceProviders: { direct: provider },
+        confirmGrant: () =>
+          broken ? Promise.reject(new Error("no database")) : Promise.resolve({ browser: null }),
+      },
+      "direct",
+    );
+    const { host, viewer, sessionId, request, deliver, logs } = started;
+    expect(viewer.take()).toMatchObject([{ type: "server.error", code: "internal", sessionId }]);
+    expect(host.take()).toEqual([]);
+    expect(logs).toEqual([
+      {
+        level: "error",
+        message: "answering a session request failed",
+        machineId: MACHINE_ID,
+        error: "Error: no database",
+      },
+    ]);
+    broken = false;
+    await deliver(viewer, request);
+    expect(types(viewer)).toEqual(["session.ice"]);
   });
 
   test("are refused when the viewer asks too often", async () => {

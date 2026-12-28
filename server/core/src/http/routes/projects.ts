@@ -5,6 +5,7 @@ import {
   deleteProject,
   isProject,
   isProjectOf,
+  listProjectMachines,
   listProjects,
   MAX_PROJECTS_PER_USER,
   saveProject,
@@ -21,6 +22,8 @@ export function projectRoutes(dependencies: AppDependencies, auth: Auth) {
   const { database, hub, clock } = dependencies;
   const routes = new Hono<UserEnvironment>();
   routes.use(requireUser(dependencies, auth));
+  const disconnectMachines = (ids: string[]) =>
+    settleAll(ids.map((id) => hub.disconnectMachine(id)));
 
   routes.get("/", async (context) => {
     return context.json(await listProjects(database, context.get("userId")));
@@ -46,8 +49,8 @@ export function projectRoutes(dependencies: AppDependencies, auth: Auth) {
     if (!(await isProjectOf(database, userId, key))) {
       throw new ApiFailure("not-found", "no such project");
     }
-    const machineIds = await deleteProject(database, userId, key);
-    await settleAll(machineIds.map((id) => hub.disconnectMachine(id)));
+    await disconnectMachines(await listProjectMachines(database, key));
+    await disconnectMachines(await deleteProject(database, userId, key));
     return context.body(null, 204);
   });
 

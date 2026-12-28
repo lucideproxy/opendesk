@@ -98,6 +98,9 @@ export function RemoteSession(props: RemoteSessionProps) {
       onPointerMove={(event) => {
         if (event.clientY <= REVEAL_EDGE_PX) toolbar.reveal();
       }}
+      onPlayingCapture={() =>
+        setProblem((current) => (current?.code === "playback-blocked" ? null : current))
+      }
     >
       <div className="min-h-0 flex-1">
         <RemoteDesktop

@@ -22,6 +22,7 @@ jobs:
     outputs:
       host: ${{ steps.diff.outputs.host }}
       ios: ${{ steps.diff.outputs.ios }}
+      e2e: ${{ steps.diff.outputs.e2e }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -32,15 +33,16 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          host=true ios=true
+          host=true ios=true e2e=true
           changed() {
             ! git diff --quiet "$BASE" "$GITHUB_SHA" -- shared .github/workflows/ci.yml .github/actions scripts/check.ts scripts/tools.ts "$@"
           }
           if [[ $EVENT != workflow_dispatch ]] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
-            changed host brand tests/e2e .golangci.yml .clang-format || host=false
+            changed host brand client/ui/src/dither tests/e2e .golangci.yml .clang-format || host=false
             changed client/ios || ios=false
+            [[ $host == true ]] || changed client/sdk client/react client/dashboard client/ui server package.json bun.lock || e2e=false
           fi
-          printf 'host=%s\nios=%s\n' "$host" "$ios" | tee -a "$GITHUB_OUTPUT"
+          printf 'host=%s\nios=%s\ne2e=%s\n' "$host" "$ios" "$e2e" | tee -a "$GITHUB_OUTPUT"
 
   static:
     name: Format, lint, typecheck and cross vet
@@ -165,7 +167,7 @@ jobs:
   e2e:
     name: End to end on macOS
     needs: [changes, static]
-    if: needs.changes.outputs.host == 'true'
+    if: needs.changes.outputs.e2e == 'true'
     runs-on: blacksmith-6vcpu-macos-27
     timeout-minutes: 20
     permissions:
@@ -210,8 +212,9 @@ jobs:
                 or (
                   .value.result == "skipped"
                   and (
-                    ($changed.host == "false" and (.key | IN("windows", "installer", "host", "e2e")))
+                    ($changed.host == "false" and (.key | IN("windows", "installer", "host")))
                     or ($changed.ios == "false" and .key == "ios")
+                    or ($changed.e2e == "false" and .key == "e2e")
                   )
                 )
               )

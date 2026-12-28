@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, jest, test } from "bun:test";
 import type { ControlFromViewer } from "@opendesk/protocol";
 import { ViewportReporter } from "../../src/session/viewport-reporter.ts";
 import { openPage, type Page, reportResize, sizeVideo } from "./support/page.ts";
+import { until } from "./support/until.ts";
 
 const PICTURE = { width: 1920, height: 1080 };
 const size = (width: number, height: number) => ({ type: "viewport", width, height }) as const;
@@ -17,6 +18,7 @@ beforeEach(() => {
   isPaused = false;
   reporter = new ViewportReporter({
     video: page.video,
+    input: page.surface,
     isPaused: () => isPaused,
     send: (message) => sent.push(message),
   });
@@ -62,6 +64,18 @@ test("ignores the room a phone keyboard takes", () => {
   resize(390, 760);
   jest.advanceTimersByTime(500);
   expect(sent).toEqual([size(390, 760)]);
+});
+
+test("reports the size it ended up with once the input element is no longer inert", async () => {
+  reporter.startOver();
+  page.surface.setAttribute("inert", "");
+  resize(390, 760);
+  jest.advanceTimersByTime(500);
+  expect(sent).toEqual([size(800, 600)]);
+  page.surface.removeAttribute("inert");
+  jest.useRealTimers();
+  await until(() => sent.length > 1, "a report after inert was removed");
+  expect(sent).toEqual([size(800, 600), size(390, 760)]);
 });
 
 test("reports nothing while the picture is hidden, or after it is disposed", () => {

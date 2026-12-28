@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import type { Access, Account, Machine } from "../shared/api.ts";
-import { listMachines, logOut } from "./api.ts";
+import { ApiError, listMachines, logOut } from "./api.ts";
 import { Desktop } from "./desktop.tsx";
+import { failureText } from "./failure-text.ts";
+import { LoadFailure } from "./load-failure.tsx";
 import { MachineList } from "./machine-list.tsx";
 import { PairForm } from "./pair-form.tsx";
 import { useTask } from "./use-task.ts";
@@ -10,6 +12,7 @@ type Viewing = { machine: Machine; access: Access };
 
 export function Workspace({ account, onSignedOut }: { account: Account; onSignedOut: () => void }) {
   const [machines, setMachines] = useState<Machine[] | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
   const [viewing, setViewing] = useState<Viewing | null>(null);
   const [version, setVersion] = useState(0);
   const task = useTask();
@@ -20,13 +23,19 @@ export function Workspace({ account, onSignedOut }: { account: Account; onSigned
     let abandoned = false;
     listMachines()
       .then((list) => {
-        if (!abandoned) setMachines(list);
+        if (abandoned) return;
+        setMachines(list);
+        setFailure(null);
       })
-      .catch((error: unknown) => console.error(error));
+      .catch((error: unknown) => {
+        if (abandoned) return;
+        if (error instanceof ApiError && error.status === 401) onSignedOut();
+        else setFailure(failureText(error));
+      });
     return () => {
       abandoned = true;
     };
-  }, [version]);
+  }, [version, onSignedOut]);
 
   if (viewing) {
     return (
@@ -51,6 +60,7 @@ export function Workspace({ account, onSignedOut }: { account: Account; onSigned
         </button>
       </header>
       {paid ? null : <p role="note">Your plan does not include remote access.</p>}
+      {failure ? <LoadFailure message={failure} onRetry={reload} /> : null}
       {machines ? (
         <MachineList
           machines={machines}
@@ -58,9 +68,8 @@ export function Workspace({ account, onSignedOut }: { account: Account; onSigned
           onConnect={(machine, access) => setViewing({ machine, access })}
           onRemoved={reload}
         />
-      ) : (
-        <p>Loading</p>
-      )}
+      ) : null}
+      {machines || failure ? null : <p>Loading</p>}
       {paid ? <PairForm onPaired={reload} /> : null}
     </main>
   );

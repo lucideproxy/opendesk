@@ -2,6 +2,7 @@ package pipeline
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -126,10 +127,15 @@ func (s *stream[S]) encodeCurrent(ctx context.Context) error {
 		return s.encoderBroke(err)
 	}
 	if s.encoder == nil {
+		s.refresh.Reset(time.Until(s.retryAt))
 		return nil
 	}
 	started := time.Now()
 	unit, err := s.encoder.Encode(s.current.Surface, s.keyframeDue)
+	if errors.Is(err, ErrPictureLost) {
+		s.discardCurrent(err)
+		return nil
+	}
 	if err != nil {
 		return s.encoderBroke(err)
 	}
@@ -153,6 +159,13 @@ func (s *stream[S]) encodeCurrent(ctx context.Context) error {
 	return nil
 }
 
+func (s *stream[S]) discardCurrent(reason error) {
+	slog.Warn("waiting for a new picture", "error", reason)
+	s.closeEncoder()
+	s.current.Surface.Release()
+	s.current = nil
+}
+
 func (s *stream[S]) pictureDropped() {
 	if s.undelivered || s.keyframeDue {
 		s.refresh.Reset(s.refreshDelay())
@@ -167,14 +180,19 @@ func (s *stream[S]) pictureEncoded(unit AccessUnit, encodeTime time.Duration) {
 		s.keyframeDue = false
 	}
 	s.sizer.encoded(area(s.settings.Size), encodeTime, now)
+	delay := FrameInterval(s.settings.FPS)
 	if s.undelivered || unit.Keyframe {
 		s.undelivered = false
 		s.refinement.changed(len(unit.Data), s.rate(), now)
-		s.refineAfter(refineAfter)
+		delay = refineAfter
+	} else {
+		s.refinement.repeated(len(unit.Data), s.rate(), now)
+	}
+	if s.keyframeDue {
+		s.refresh.Reset(s.refreshDelay())
 		return
 	}
-	s.refinement.repeated(len(unit.Data), s.rate(), now)
-	s.refineAfter(FrameInterval(s.settings.FPS))
+	s.refineAfter(delay)
 }
 
 func (s *stream[S]) refineAfter(delay time.Duration) {

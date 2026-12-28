@@ -31,10 +31,13 @@ const capsLockFlag uint64 = C.kCGEventFlagMaskAlphaShift
 func (i *Injector) Key(code string, down bool) error {
 	i.mu.Lock()
 	defer i.mu.Unlock()
+	if !down {
+		return i.letGo(func() error { return i.key(code, false) })
+	}
 	if err := i.ready(); err != nil {
 		return err
 	}
-	return i.key(code, down)
+	return i.key(code, true)
 }
 
 func (i *Injector) key(code string, down bool) error {

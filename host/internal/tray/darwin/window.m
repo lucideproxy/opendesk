@@ -222,6 +222,7 @@ static void drawBox(NSRect bounds, NSColor *fill, NSColor *border) {
 
 @interface ODSwitch : NSButton
 @property(nonatomic) NSDictionary *described;
+@property(nonatomic) BOOL on;
 @end
 
 @implementation ODSwitch
@@ -249,6 +250,22 @@ static void drawBox(NSRect bounds, NSColor *fill, NSColor *border) {
   return NO;
 }
 @end
+
+static NSDictionary *describedBy(NSResponder *control) {
+  if ([control isKindOfClass:ODButton.class]) {
+    return ((ODButton *)control).described;
+  }
+  return [control isKindOfClass:ODSwitch.class] ? ((ODSwitch *)control).described : nil;
+}
+
+static void collectControls(NSView *view, NSNumber *command, NSMutableArray<NSView *> *found) {
+  if ([describedBy(view)[@"command"] isEqual:command]) {
+    [found addObject:view];
+  }
+  for (NSView *child in view.subviews) {
+    collectControls(child, command, found);
+  }
+}
 
 @interface ODBox : NSView
 @property(nonatomic) NSTextField *text;
@@ -398,6 +415,7 @@ static NSTextField *label(NSString *text, NSFont *font, NSColor *color, CGFloat 
 }
 
 - (void)toggle:(ODSwitch *)sender {
+  sender.state = sender.on ? NSControlStateValueOn : NSControlStateValueOff;
   NSString *payload = sender.described[@"payload"];
   trayItemChosen(self.handle, [sender.described[@"command"] intValue], (char *)payload.UTF8String);
 }
@@ -475,7 +493,8 @@ static NSTextField *label(NSString *text, NSFont *font, NSColor *color, CGFloat 
   [control setButtonType:NSButtonTypeSwitch];
   control.title = @"";
   control.described = button;
-  control.state = [block[@"on"] boolValue] ? NSControlStateValueOn : NSControlStateValueOff;
+  control.on = [block[@"on"] boolValue];
+  control.state = control.on ? NSControlStateValueOn : NSControlStateValueOff;
   control.target = self;
   control.action = @selector(toggle:);
   control.cell.accessibilityLabel = block[@"text"];
@@ -595,8 +614,34 @@ static NSTextField *label(NSString *text, NSFont *font, NSColor *color, CGFloat 
   [self.content addArrangedSubview:picture];
 }
 
+- (NSArray<NSView *> *)controlsLike:(NSDictionary *)described {
+  NSMutableArray<NSView *> *found = [NSMutableArray array];
+  if (described) {
+    collectControls(self.content, described[@"command"], found);
+  }
+  return found;
+}
+
+- (void)focusControlLike:(NSDictionary *)described at:(NSUInteger)index {
+  NSArray<NSView *> *controls = [self controlsLike:described];
+  NSView *next = controls.count > 0 ? controls[MIN(index, controls.count - 1)] : nil;
+  for (NSView *control in controls) {
+    if ([describedBy(control)[@"payload"] isEqual:described[@"payload"]]) {
+      next = control;
+      break;
+    }
+  }
+  if (next.acceptsFirstResponder) {
+    [self.window makeFirstResponder:next];
+  }
+}
+
 - (void)fill:(NSDictionary *)page {
   BOOL typing = self.fieldShown && self.field.currentEditor != nil;
+  NSRange selected = self.field.currentEditor.selectedRange;
+  NSResponder *focused = self.window.firstResponder;
+  NSDictionary *described = describedBy(focused);
+  NSUInteger index = [[self controlsLike:described] indexOfObjectIdenticalTo:(NSView *)focused];
   for (NSView *view in self.content.arrangedSubviews.copy) {
     [view removeFromSuperview];
   }
@@ -623,8 +668,14 @@ static NSTextField *label(NSString *text, NSFont *font, NSColor *color, CGFloat 
   BOOL appeared = hasField && !self.fieldShown;
   self.fieldShown = hasField;
   [self fit];
+  [self.window recalculateKeyViewLoop];
   if (hasField && (typing || appeared)) {
     [self.window makeFirstResponder:self.field];
+    if (typing) {
+      self.field.currentEditor.selectedRange = selected;
+    }
+  } else {
+    [self focusControlLike:described at:index];
   }
 }
 
@@ -741,7 +792,8 @@ char *trayWindowDescribe(void *window) {
 
 void trayWindowType(void *window, const char *text) {
   @autoreleasepool {
-    windowFrom(window).field.stringValue = @(text);
+    NSTextView *editor = (NSTextView *)windowFrom(window).field.currentEditor;
+    [editor insertText:@(text) replacementRange:editor.selectedRange];
   }
 }
 
@@ -760,6 +812,22 @@ static NSControl *controlTitled(NSView *view, NSString *title) {
     }
   }
   return nil;
+}
+
+void trayWindowFocus(void *window, const char *control) {
+  @autoreleasepool {
+    ODWindow *focused = windowFrom(window);
+    [focused.window makeFirstResponder:controlTitled(focused.content, @(control))];
+  }
+}
+
+char *trayWindowFocused(void *window) {
+  @autoreleasepool {
+    NSDictionary *described = describedBy(windowFrom(window).window.firstResponder);
+    NSString *focused =
+        [NSString stringWithFormat:@"%@ %@", described[@"title"], described[@"payload"]];
+    return strdup(focused.UTF8String);
+  }
 }
 
 void trayWindowClick(void *window, const char *button) {

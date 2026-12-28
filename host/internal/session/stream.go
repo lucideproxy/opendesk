@@ -11,8 +11,7 @@ import (
 
 const statsInterval = time.Second
 
-func (a *attempt) stream(previous <-chan struct{}, failed func(error)) {
-	a.previous = previous
+func (a *attempt) stream(failed func(error)) {
 	a.tasks.Go(func() { a.pipeline.run(a.ctx) })
 	a.tasks.Go(func() { a.keyframes.run(a.ctx, a.capture.requestKeyframe) })
 	a.tasks.Go(a.sendStats)

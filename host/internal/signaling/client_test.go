@@ -333,3 +333,9 @@ func TestBackoffGrowsJittersAndResets(t *testing.T) {
 		t.Fatalf("delay after reset is %s", delay)
 	}
 }
+
+func TestADeadPathIsNoticedWithinTwentySeconds(t *testing.T) {
+	if longest := DefaultTiming.PingInterval + DefaultTiming.PongDeadline; longest > 20*time.Second {
+		t.Fatalf("a computer that woke up can be unreachable for %s", longest)
+	}
+}

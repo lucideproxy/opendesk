@@ -24,7 +24,7 @@ struct SignalingFixtureTests {
 
   @Test func everyMessageToTheViewerIsRead() throws {
     let messages = try fixture.toViewer.map { try ServerMessage(text: $0.text) }
-    #expect(messages.count == 7)
+    #expect(messages.count == 8)
     guard case .ready(let ready) = messages[0], case .ice(let ice) = messages[2],
       case .candidate(let shared) = messages[4]
     else {
@@ -41,6 +41,12 @@ struct SignalingFixtureTests {
     #expect(messages[5] == .reject(SessionReject(sessionId: session, attempt: 1, code: .busy)))
     #expect(
       messages[6] == .end(SessionEnd(sessionId: session, attempt: 1, code: .accessRemoved)))
+    #expect(
+      messages[7]
+        == .problem(
+          ServerProblem(
+            code: .routeUnavailable, message: "this route is not available", sessionId: session,
+            attempt: 1)))
   }
 
   @Test func whatTheViewerSendsMatchesTheFixture() throws {
@@ -58,7 +64,7 @@ struct SignalingFixtureTests {
 
   @Test func invalidMessagesToTheViewerAreRefused() throws {
     let invalid = fixture.invalid.filter { $0.to == "viewer" }
-    #expect(invalid.count == 4)
+    #expect(invalid.count == 5)
     for example in invalid {
       #expect(throws: (any Error).self, "\(example.name)") {
         try ServerMessage(text: example.message.text)

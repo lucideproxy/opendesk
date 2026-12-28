@@ -312,6 +312,31 @@ func TestClosingReleasesButtonsThenKeysAndEndsInput(t *testing.T) {
 	}
 }
 
+func TestClosingLeavesCapsLockAsItWas(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		keys []bool
+		want []uint32
+	}{
+		{"never pressed", nil, nil},
+		{"pressed once", []bool{true, false}, []uint32{keyScanCode, keyScanCode | keyRelease}},
+		{"pressed twice", []bool{true, false, true, false}, nil},
+		{"held down", []bool{true, true, true, false}, []uint32{keyScanCode, keyScanCode | keyRelease}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			f := newFake()
+			i := newInjector(f.system())
+			for _, down := range test.keys {
+				must(t, i.Key("CapsLock", down))
+			}
+			f.take()
+			must(t, i.Close())
+			must(t, i.Close())
+			expectFlags(t, f, test.want...)
+		})
+	}
+}
+
 func TestTextIsSentAsUnitsWithRealEnterAndTab(t *testing.T) {
 	var got []uint16
 	for _, event := range typed("a😀\r\n\t") {

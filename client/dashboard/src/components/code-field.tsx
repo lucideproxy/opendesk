@@ -23,7 +23,7 @@ export function CodeField({ label, placeholder, error, value, onChange }: CodeFi
       ref={input}
       label={label}
       error={error}
-      className="h-10 text-center font-mono text-sm max-sm:px-1 max-sm:text-xs"
+      className="h-10 text-center font-mono max-sm:px-1"
       placeholder={placeholder}
       value={value}
       autoComplete="off"

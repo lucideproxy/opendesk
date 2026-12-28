@@ -17,12 +17,12 @@ export function send(connection: RoomConnection, message: SignalingMessage): voi
 export function sendError(
   connection: RoomConnection,
   code: ServerErrorCode,
-  sessionId?: string,
+  request?: { sessionId: string; attempt: number },
 ): void {
   send(connection, {
     type: "server.error",
     code,
     message: ERROR_MESSAGES[code],
-    ...(sessionId !== undefined && { sessionId }),
+    ...(request && { sessionId: request.sessionId, attempt: request.attempt }),
   });
 }

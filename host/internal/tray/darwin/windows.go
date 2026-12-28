@@ -75,6 +75,12 @@ func (w *appWindow) click(button string) {
 	withCString(button, func(title *C.char) { C.trayWindowClick(w.ref, title) })
 }
 
+func (w *appWindow) focus(control string) {
+	withCString(control, func(title *C.char) { C.trayWindowFocus(w.ref, title) })
+}
+
+func (w *appWindow) focused() string { return takeString(C.trayWindowFocused(w.ref)) }
+
 func hasPicture(name string) (found bool) {
 	withCString(name, func(value *C.char) { found = bool(C.trayHasPicture(value)) })
 	return found

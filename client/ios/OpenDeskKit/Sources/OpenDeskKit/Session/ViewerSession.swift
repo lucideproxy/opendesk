@@ -16,7 +16,8 @@ public final class ViewerSession {
 
   @ObservationIgnored private let host: SessionHost
   @ObservationIgnored private let environment: SessionEnvironment
-  @ObservationIgnored private let grants: GrantSource
+  @ObservationIgnored private let provideGrant: (PublicKey) throws -> Grant
+  @ObservationIgnored private var grants: GrantSource
   @ObservationIgnored private let retryTimer: OneShot
   @ObservationIgnored private var viewport: ViewportReporter!
   @ObservationIgnored private var connection: Connection?
@@ -45,6 +46,7 @@ public final class ViewerSession {
     self.host = host
     self.settings = settings
     self.environment = environment
+    provideGrant = grant
     grants = GrantSource(scheduler: environment.scheduler, provide: grant)
     retryTimer = OneShot(on: environment.scheduler)
     control = RemoteControl(
@@ -63,6 +65,7 @@ public final class ViewerSession {
     hasConnected = false
     isPaused = false
     notice = nil
+    grants = GrantSource(scheduler: environment.scheduler, provide: provideGrant)
     connect()
   }
 

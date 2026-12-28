@@ -53,6 +53,7 @@ type Actions struct {
 	RemoveAccess      func(id string)
 	DismissNotice     func()
 	SetStartAtLogin   func(enabled bool)
+	CheckStartAtLogin func()
 	SetVirtualMonitor func(enabled bool)
 	Quit              func()
 	Stop              func()

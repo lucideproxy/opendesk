@@ -51,6 +51,7 @@ export const ServerError = v.object({
   code: ServerErrorCode,
   message: v.pipe(v.string(), v.maxLength(512)),
   sessionId: v.optional(Id),
+  attempt: v.optional(Attempt),
 });
 
 export const SessionRequest = v.object({

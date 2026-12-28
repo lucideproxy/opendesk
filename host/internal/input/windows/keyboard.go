@@ -7,6 +7,8 @@ import (
 	"fmt"
 )
 
+const capsLock = "CapsLock"
+
 type keystroke struct {
 	virtualKey uint16
 	scanCode   uint16
@@ -40,7 +42,11 @@ func (i *Injector) Key(code string, down bool) error {
 	id := holdID{key: code}
 	var err error
 	if down {
+		repeat := i.indexOf(id) >= 0
 		err = i.press(id, stroke.event(true), stroke.event(false))
+		if err == nil && code == capsLock && !repeat {
+			i.capsLockChanged = !i.capsLockChanged
+		}
 	} else {
 		err = i.letGo(id)
 	}

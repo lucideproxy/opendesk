@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { failureText } from "./failure-text.ts";
 
 export function useTask() {
   const [pending, setPending] = useState(false);
@@ -8,9 +9,7 @@ export function useTask() {
     setPending(true);
     setError(null);
     work()
-      .catch((cause: unknown) => {
-        setError(cause instanceof Error ? cause.message : "Something went wrong");
-      })
+      .catch((cause: unknown) => setError(failureText(cause)))
       .finally(() => setPending(false));
   }
 

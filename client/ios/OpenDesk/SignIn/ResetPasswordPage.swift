@@ -39,6 +39,7 @@ struct ResetPasswordPage: View {
   }
 
   private func send() {
+    email = email.trimmingCharacters(in: .whitespacesAndNewlines)
     attempt.run(explaining: \Account.SignInFailure.explanation) {
       () async throws(Account.SignInFailure) in
       try await account.requestPasswordReset(for: email)

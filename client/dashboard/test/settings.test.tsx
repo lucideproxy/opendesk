@@ -2,7 +2,19 @@ import { DEVICE_KEY, newLogin, resetSdk } from "./support/fake-sdk.ts";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { fingerprint, generateSigningKey, signKeyProof } from "@opendesk/grants";
 import { json, refusal, serve } from "./support/fake-server.ts";
-import { button, cleanup, click, field, render, see, text, type, until } from "./support/ui.tsx";
+import {
+  button,
+  cleanup,
+  click,
+  field,
+  press,
+  render,
+  see,
+  settle,
+  text,
+  type,
+  until,
+} from "./support/ui.tsx";
 
 const { Account } = await import("../src/screens/settings/account.tsx");
 const { Devices } = await import("../src/screens/settings/devices.tsx");
@@ -10,7 +22,7 @@ const { Projects } = await import("../src/screens/settings/projects.tsx");
 
 const OTHER_KEY = "E".repeat(42) + "A";
 
-function devicesServer() {
+function devicesServer(overrides: Parameters<typeof serve>[0] = {}) {
   return serve({
     "POST /api/devices": () => json({}, 201),
     "GET /api/devices": () =>
@@ -20,6 +32,7 @@ function devicesServer() {
       ]),
     [`DELETE /api/devices/${DEVICE_KEY}`]: () => new Response(null, { status: 204 }),
     [`DELETE /api/devices/${OTHER_KEY}`]: () => new Response(null, { status: 204 }),
+    ...overrides,
   });
 }
 
@@ -47,6 +60,32 @@ describe("signed-in browsers", () => {
     expect(text()).toContain(await fingerprint(DEVICE_KEY));
   });
 
+  test("lists every device when this browser can't be registered", async () => {
+    devicesServer({ "POST /api/devices": () => refusal(409, "conflict", "too many devices") });
+    await renderDevices();
+    expect(text()).toContain("Chrome on macOS");
+    expect(text()).not.toContain("This browser");
+    expect(text()).not.toContain("too many devices");
+    await click(button("Remove Safari on iPad"));
+    await see("Remove Safari on iPad?");
+  });
+
+  test("offers to load the list again after a failure", async () => {
+    let attempts = 0;
+    devicesServer({
+      "GET /api/devices": () => {
+        attempts += 1;
+        if (attempts <= 2) return refusal(500, "internal", "Out of order.");
+        return json([{ key: OTHER_KEY, label: "Safari on iPad", createdAt: 0 }]);
+      },
+    });
+    await render(<Devices login={newLogin()} onSignOut={() => Promise.resolve()} />);
+    await see("Out of order.");
+    await click(button("Try again"));
+    await see("Safari on iPad");
+    expect(text()).not.toContain("Out of order.");
+  });
+
   test("signs another browser out after confirmation", async () => {
     const calls = devicesServer();
     const signOut = await renderDevices();
@@ -71,7 +110,7 @@ describe("signed-in browsers", () => {
   });
 });
 
-async function changePassword(answer: () => Response) {
+async function changePassword(answer: () => Response | Promise<Response>) {
   const calls = serve({ "POST /api/auth/change-password": answer });
   await render(<Account email="robin@example.com" />);
   await click(button("Change password"));
@@ -91,6 +130,16 @@ describe("changing the password", () => {
       newPassword: "new-test-password",
       revokeOtherSessions: true,
     });
+  });
+
+  test("can't be cancelled while the request runs", async () => {
+    const answer = Promise.withResolvers<Response>();
+    await changePassword(() => answer.promise);
+    expect(button("Cancel").disabled).toBe(true);
+    await settle(() => press(field("New password"), "Escape"));
+    expect(text()).toContain("Current password");
+    answer.resolve(json({ token: null }));
+    await see("Password changed");
   });
 
   test("keeps the form open when the server refuses", async () => {

@@ -4,6 +4,7 @@ package darwin
 
 import (
 	"errors"
+	"slices"
 	"sync"
 	"time"
 
@@ -26,6 +27,8 @@ type Injector struct {
 	lastClick   click
 	position    point
 	movedAt     time.Time
+
+	releases []func() error
 
 	scrollRemainderX float64
 	scrollRemainderY float64
@@ -53,7 +56,19 @@ func (i *Injector) ready() error {
 	if !i.system.trusted() {
 		return input.ErrPermission
 	}
+	i.releases = slices.DeleteFunc(i.releases, func(release func() error) bool { return release() == nil })
 	return nil
+}
+
+func (i *Injector) letGo(release func() error) error {
+	err := i.ready()
+	if err == nil {
+		return release()
+	}
+	if errors.Is(err, input.ErrPermission) {
+		i.releases = append(i.releases, release)
+	}
+	return err
 }
 
 func (i *Injector) post(event eventRef, err error) error {

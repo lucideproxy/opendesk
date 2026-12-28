@@ -28,7 +28,7 @@ type Timing struct {
 }
 
 var DefaultTiming = Timing{
-	PingInterval: 30 * time.Second,
+	PingInterval: 10 * time.Second,
 	PongDeadline: 10 * time.Second,
 	FirstRetry:   time.Second,
 	LongestRetry: 30 * time.Second,

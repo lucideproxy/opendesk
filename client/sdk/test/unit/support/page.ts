@@ -8,6 +8,7 @@ const SHARED = [
   "PointerEvent",
   "KeyboardEvent",
   "WheelEvent",
+  "MutationObserver",
 ] as const;
 
 type Mutable = { value: unknown };

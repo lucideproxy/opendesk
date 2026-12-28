@@ -134,10 +134,13 @@ func (i *Injector) postMouse(m mouseEvent) error {
 func (i *Injector) Button(button input.Button, down bool) error {
 	i.mu.Lock()
 	defer i.mu.Unlock()
+	if !down {
+		return i.letGo(func() error { return i.button(button, false) })
+	}
 	if err := i.ready(); err != nil {
 		return err
 	}
-	return i.button(button, down)
+	return i.button(button, true)
 }
 
 func (i *Injector) button(button input.Button, down bool) error {

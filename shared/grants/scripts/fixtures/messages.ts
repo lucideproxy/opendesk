@@ -101,6 +101,13 @@ export async function buildSignalingFixtures() {
     { type: "session.candidate", ...session, attempt: 1, candidate: null },
     { type: "session.reject", ...session, attempt: 1, code: "busy" },
     { type: "session.end", ...session, attempt: 1, code: "access-removed" },
+    {
+      type: "server.error",
+      code: "route-unavailable",
+      message: "this route is not available",
+      ...session,
+      attempt: 1,
+    },
   ];
   const invalid: Case[] = [
     { name: "unknown type", to: "host", message: { type: "session.unknown", ...session } },
@@ -113,6 +120,11 @@ export async function buildSignalingFixtures() {
       name: "end without an attempt",
       to: "host",
       message: { type: "session.end", ...session, code: "viewer-left" },
+    },
+    {
+      name: "error with a zero attempt",
+      to: "viewer",
+      message: { type: "server.error", code: "relay-limit", message: "", ...session, attempt: 0 },
     },
     { name: "zero attempt", to: "host", message: { ...request, attempt: 0 } },
     { name: "fractional attempt", to: "host", message: { ...request, attempt: 1.5 } },

@@ -64,6 +64,33 @@ describe("absolute movement", () => {
     ]);
   });
 
+  for (const objectFit of ["none", "scale-down"]) {
+    test(`leaves a small picture at its own size with object-fit: ${objectFit}`, () => {
+      sizeVideo(stage.page.video, FULL_HD, { width: 1280, height: 720 });
+      stage.page.video.style.objectFit = objectFit;
+      stage.pointer("pointermove", { clientX: 320, clientY: 180 });
+      stage.page.frames.tick();
+      stage.pointer("pointermove", { clientX: 1600, clientY: 900 });
+      expect(stage.packets).toMatchObject([
+        { x: 0, y: 0 },
+        { x: 65_535, y: 65_535 },
+      ]);
+    });
+  }
+
+  test("fits or crops a large picture as object-fit says", () => {
+    sizeVideo(stage.page.video, { width: 960, height: 540 }, FULL_HD);
+    stage.page.video.style.objectFit = "scale-down";
+    stage.pointer("pointermove", { clientX: 0, clientY: 0 });
+    stage.page.frames.tick();
+    stage.page.video.style.objectFit = "none";
+    stage.pointer("pointermove", { clientX: 0, clientY: 0 });
+    expect(stage.packets).toMatchObject([
+      { x: 0, y: 0 },
+      { x: 16_384, y: 16_384 },
+    ]);
+  });
+
   const positions = [
     ["", 75],
     ["50% 0%", 0],
@@ -290,5 +317,23 @@ describe("wheel", () => {
       { type: "wheel", dx: -16, dy: 48 },
       { type: "wheel", dx: 800, dy: -600 },
     ]);
+  });
+
+  test("keeps a trackpad pinch from scrolling", () => {
+    expect(stage.wheel(0, 0, 4, { ctrlKey: true }).defaultPrevented).toBe(true);
+    expect(stage.control).toEqual([]);
+  });
+
+  test("scrolls while a real Control or AltGr key is held", () => {
+    for (const code of ["ControlLeft", "ControlRight"]) {
+      stage.key("keydown", code);
+      stage.wheel(0, 0, 4, { ctrlKey: true });
+      stage.key("keyup", code);
+    }
+    stage.key("keydown", "AltRight", { key: "AltGraph", isAltGraph: true });
+    stage.wheel(0, 0, 4, { ctrlKey: true, altKey: true });
+    const scroll = { type: "wheel" as const, dx: 0, dy: 4 };
+    const scrolled = stage.control.filter(({ type }) => type === "wheel");
+    expect(scrolled).toEqual([scroll, scroll, scroll]);
   });
 });

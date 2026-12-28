@@ -80,6 +80,11 @@ function asOpenDeskError(cause: unknown): OpenDeskError {
   return new OpenDeskError("internal", "The session could not be started", { cause });
 }
 
+function closeReason(cause: unknown) {
+  const isInsecure = cause instanceof OpenDeskError && cause.code === "insecure-context";
+  return isInsecure ? "unsupported-browser" : "internal";
+}
+
 export function useRemoteDesktop(options: UseRemoteDesktopOptions): RemoteDesktopSession {
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const [input, setInput] = useState<HTMLElement | null>(null);
@@ -143,7 +148,7 @@ export function useRemoteDesktop(options: UseRemoteDesktopOptions): RemoteDeskto
       let abandoned = false;
       queueMicrotask(() => {
         if (abandoned) return;
-        publish({ status: "closed", reason: "internal" });
+        publish({ status: "closed", reason: closeReason(cause) });
         fail(cause);
       });
       return () => {

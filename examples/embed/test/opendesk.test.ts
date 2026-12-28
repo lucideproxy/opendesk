@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { generateSigningKey, signGrant, verifyGrant } from "@opendesk/grants";
 import * as v from "valibot";
 import { cutOffUser } from "../src/machines/cut-off.ts";
@@ -145,6 +145,28 @@ describe("cutting off a user whose subscription lapsed", () => {
 });
 
 describe("pairing that must not work", () => {
+  test("a computer the site cannot store is unpaired again", async () => {
+    const { site, ada } = await createRegisteredSite();
+    const computer = await announceComputer(openDesk.origin, "Studio Mac");
+    spyOn(site.machines, "save").mockImplementationOnce(() => {
+      throw new Error("database is locked");
+    });
+
+    const response = await ada.request("POST", "/api/machines", { code: computer.code });
+
+    expect(response.status).toBe(502);
+    expect(await computer.pinnedIssuer()).toBeNull();
+    const host = await openSignaling(
+      openDesk.origin,
+      computer.machineId,
+      "host",
+      await computer.token(),
+    );
+    expect(host).toBeNull();
+    await pair(ada);
+    expect(site.machines.list("ada")).toHaveLength(1);
+  });
+
   test("a code no computer is showing", async () => {
     const { ada } = await createRegisteredSite();
 

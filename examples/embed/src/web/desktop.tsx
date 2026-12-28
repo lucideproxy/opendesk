@@ -21,6 +21,11 @@ export function Desktop({ openDeskUrl, machine, access, onClose }: DesktopProps)
   const [state, setState] = useState<SessionState>({ status: "connecting", route: null });
   const [refusal, setRefusal] = useState<string | null>(null);
 
+  function follow(next: SessionState) {
+    setState(next);
+    if (next.status === "connected") setRefusal(null);
+  }
+
   function explain(error: OpenDeskError) {
     if (error.code === "grant-failed" && error.cause instanceof Error) {
       setRefusal(error.cause.message);
@@ -58,7 +63,7 @@ export function Desktop({ openDeskUrl, machine, access, onClose }: DesktopProps)
           hostKey={machine.hostKey}
           getGrant={({ viewerKey }) => fetchGrant(machine.machineId, viewerKey, access)}
           viewOnly={access === "view"}
-          onStateChange={setState}
+          onStateChange={follow}
           onError={explain}
         />
       </div>

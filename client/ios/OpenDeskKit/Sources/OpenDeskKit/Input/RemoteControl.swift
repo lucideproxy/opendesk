@@ -46,6 +46,7 @@ public final class RemoteControl: GestureTarget {
     trackpad = TrackpadGestures(
       pointer: pointer, target: self, ticker: ticker, scheduler: scheduler)
     looking = LookGestures(target: self)
+    hardwareKeyboard.isEnabled = false
     wheel = Glide(ticker: ticker) { [weak self] in self?.turnWheel(by: $0) }
   }
 
@@ -55,6 +56,7 @@ public final class RemoteControl: GestureTarget {
       guard newValue != gate.isOpen else { return }
       release()
       gate.isOpen = newValue
+      hardwareKeyboard.isEnabled = newValue
       onChange()
     }
   }
@@ -87,6 +89,7 @@ public final class RemoteControl: GestureTarget {
 
   public func startOver() {
     release()
+    hardwareKeyboard.startOver()
     tracker = CursorTracker()
     onChange()
   }

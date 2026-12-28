@@ -14,6 +14,7 @@ final class Viewer {
   private(set) var problem: ServerFailure?
   private(set) var isPreparing = false
   @ObservationIgnored private let account: Account
+  @ObservationIgnored private var hasLeft = false
   @ObservationIgnored private var background: Task<Void, Never>?
 
   init?(machine: Machine, account: Account) {
@@ -49,6 +50,7 @@ final class Viewer {
   }
 
   func connect() async {
+    hasLeft = false
     guard !isPreparing else { return }
     isPreparing = true
     problem = nil
@@ -56,10 +58,15 @@ final class Viewer {
     screen.startOver()
     do {
       try await account.register()
-      session.start()
+      if !hasLeft { session.start() }
     } catch {
       problem = error
     }
+  }
+
+  func leave() {
+    hasLeft = true
+    session.leave()
   }
 
   func checkSignIn() async {

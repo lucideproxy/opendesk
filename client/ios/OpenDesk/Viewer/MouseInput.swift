@@ -41,6 +41,10 @@ final class MouseInput: NSObject, UIPointerInteractionDelegate {
     return true
   }
 
+  func forgetHeld() {
+    held.removeAll()
+  }
+
   func pointerInteraction(_ interaction: UIPointerInteraction, styleFor region: UIPointerRegion)
     -> UIPointerStyle?
   {

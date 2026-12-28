@@ -40,7 +40,7 @@ const registrations = new Map<string, Promise<Device>>();
 async function register(userId: string): Promise<Device> {
   const device = await withReadableErrors(() => openDevice(userId), {});
   const proof = await device.proveKey(window.location.origin);
-  await registerDevice(proof, browserLabel(navigator.userAgent));
+  await registerDevice(proof, browserLabel(navigator.userAgent, navigator.maxTouchPoints));
   return device;
 }
 

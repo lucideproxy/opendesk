@@ -182,6 +182,7 @@ export const signalingSection: Section = ({ describe, test }, server) => {
       const refusal = await viewer.next("server.error");
       assert.equal(refusal.code, "route-unavailable");
       assert.equal(refusal.sessionId, sessionId);
+      assert.equal(refusal.attempt, 1);
       for (const [attempt, route] of [
         [2, "coturn"],
         [3, "direct"],
@@ -191,7 +192,9 @@ export const signalingSection: Section = ({ describe, test }, server) => {
         assert.equal((await host.next("session.request")).attempt, attempt);
       }
       viewer.send(sessionRequest(grant, "coturn", { sessionId, attempt: 3 }));
-      assert.equal((await viewer.next("server.error")).code, "bad-message");
+      const repeated = await viewer.next("server.error");
+      assert.equal(repeated.code, "bad-message");
+      assert.equal(repeated.attempt, 3);
       await host.expectNothingPending();
     });
 

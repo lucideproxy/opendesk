@@ -27,7 +27,7 @@ export type AuthDependencies = {
   mailer: Mailer | null;
   log: Log;
 };
-export type SignedInUser = { userId: string; sessionId: string };
+export type SignedInUser = { userId: string; sessionId: string; renewedCookies: string[] };
 export type Auth = {
   handle(request: Request): Promise<Response>;
   confirmEmail(token: string, headers: Headers): Promise<Response>;
@@ -121,8 +121,17 @@ export function createAuth(dependencies: AuthDependencies): Auth {
       return auth.handler(new Request(url, { headers }));
     },
     async signedInUser(headers) {
-      const found = await auth.api.getSession({ headers });
-      return found && { userId: found.user.id, sessionId: found.session.id };
+      const { response: found, headers: answered } = await auth.api.getSession({
+        headers,
+        returnHeaders: true,
+      });
+      return (
+        found && {
+          userId: found.user.id,
+          sessionId: found.session.id,
+          renewedCookies: answered.getSetCookie(),
+        }
+      );
     },
   };
 }

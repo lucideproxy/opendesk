@@ -73,6 +73,33 @@ struct HardwareKeyboardTests {
     #expect(output.takeSummary() == ["+CapsLock", "-CapsLock"])
   }
 
+  @Test func capsLockIsSentAgainToAHostThatStartsOver() throws {
+    let stage = InputStage()
+    let key = try #require(KeyCode(hidUsage: 0x04))
+    let locked = KeyboardFlags(isCapsLocked: true)
+    stage.control.hardwareKeyboard.press(key, flags: locked)
+    stage.control.hardwareKeyboard.lift(key, flags: locked)
+    #expect(stage.output.takeSummary() == ["+CapsLock", "-CapsLock", "+KeyA", "-KeyA"])
+    stage.control.isEnabled = false
+    stage.control.startOver()
+    stage.control.isEnabled = true
+    stage.control.hardwareKeyboard.press(key, flags: locked)
+    #expect(stage.output.takeSummary() == ["+CapsLock", "-CapsLock", "+KeyA"])
+  }
+
+  @Test func capsLockPressedWhileNothingIsSentIsMadeUpFor() throws {
+    let stage = InputStage()
+    let caps = try #require(KeyCode(hidUsage: 0x39))
+    let key = try #require(KeyCode(hidUsage: 0x04))
+    let locked = KeyboardFlags(isCapsLocked: true)
+    stage.control.isEnabled = false
+    stage.control.hardwareKeyboard.press(caps, flags: locked)
+    stage.control.hardwareKeyboard.lift(caps, flags: locked)
+    stage.control.isEnabled = true
+    stage.control.hardwareKeyboard.press(key, flags: locked)
+    #expect(stage.output.takeSummary() == ["+CapsLock", "-CapsLock", "+KeyA"])
+  }
+
   @Test func liftingCommandLetsGoOfTheKeysPressedWithIt() throws {
     try press(0xE1, .shift)
     try press(0xE3, .shift, .command)

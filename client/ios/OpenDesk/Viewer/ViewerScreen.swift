@@ -20,7 +20,7 @@ struct ViewerScreen: View {
     .defersSystemGestures(on: .all)
     .interactiveDismissDisabled()
     .onAppear(perform: open)
-    .onDisappear { viewer?.session.leave() }
+    .onDisappear { viewer?.leave() }
   }
 
   private func open() {

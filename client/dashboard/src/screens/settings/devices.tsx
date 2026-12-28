@@ -1,5 +1,6 @@
 import { Globe } from "lucide-react";
 import { useCallback } from "react";
+import { Button } from "@/components/ui/button";
 import { listDevices, removeDevice } from "../../api/devices.ts";
 import { ErrorNotice, Loading } from "../../components/notice.tsx";
 import { useResource } from "../../lib/use-resource.ts";
@@ -8,7 +9,7 @@ import { KeyList } from "./key-list.tsx";
 import { Section } from "./section.tsx";
 
 async function loadDevices(login: Login) {
-  const { publicKey } = await registerBrowser(login);
+  const own = await registerBrowser(login).catch(() => null);
   const devices = await listDevices();
   return Promise.all(
     devices.map(async (device) => ({
@@ -16,7 +17,7 @@ async function loadDevices(login: Login) {
       name: device.label,
       fingerprint: await keyFingerprint(device.key),
       createdAt: device.createdAt,
-      current: device.key === publicKey,
+      current: device.key === own?.publicKey,
     })),
   );
 }
@@ -29,7 +30,16 @@ export function Devices({ login, onSignOut }: DevicesProps) {
 
   return (
     <Section title="Signed-in devices">
-      {error ? <ErrorNotice message={error} /> : null}
+      {error ? (
+        <ErrorNotice
+          message={error}
+          action={
+            <Button size="xs" variant="outline" onClick={() => void reload()}>
+              Try again
+            </Button>
+          }
+        />
+      ) : null}
       {!data && !error ? <Loading label="Loading devices" /> : null}
       {data?.length ? (
         <KeyList

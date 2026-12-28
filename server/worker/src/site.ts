@@ -1,4 +1,4 @@
-const SITE_FILES = new Set(["/", "/og.png", "/robots.txt", "/sitemap.xml"]);
+const SITE_FILES = new Set(["/", "/favicon.svg", "/og.png", "/robots.txt", "/sitemap.xml"]);
 
 export function belongsToSite(pathname: string): boolean {
   return SITE_FILES.has(pathname) || pathname.startsWith("/site/");

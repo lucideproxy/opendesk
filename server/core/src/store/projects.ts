@@ -66,6 +66,14 @@ export async function saveProject(
   return saved ?? null;
 }
 
+export async function listProjectMachines(database: Database, key: string): Promise<string[]> {
+  const found = await database
+    .select({ id: machines.id })
+    .from(machines)
+    .where(eq(machines.projectKey, key));
+  return found.map(({ id }) => id);
+}
+
 export async function deleteProject(
   database: Database,
   userId: string,

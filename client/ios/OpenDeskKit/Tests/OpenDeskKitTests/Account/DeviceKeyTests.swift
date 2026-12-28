@@ -23,6 +23,21 @@ struct DeviceKeyTests {
     return try decoder.decode(Machine.self, from: Data(json.text.utf8))
   }
 
+  private func offerPairing() throws -> (PairingCode, Identifier, PublicKey) {
+    let pairing: Pairing = try Fixtures.read("pairing")
+    guard case .object(var found) = pairing.host else { throw InvalidMessage("not a host") }
+    found["pairingId"] = .string("pairing_0123456789AB")
+    found["hostProof"] = .string(pairing.hostProof)
+    stage.server.on("POST /api/pairings/lookup") { [found] _ in
+      FakeServer.Answer(body: .object(found))
+    }
+    return (
+      try #require(PairingCode(typed: pairing.printed)),
+      try #require(pairing.host.string("machineId").flatMap(Identifier.init)),
+      try #require(pairing.host.string("hostKey").flatMap(PublicKey.init))
+    )
+  }
+
   @Test func theKeyIsRegisteredOncePerSignInWithAProofForThisServer() async throws {
     let account = try await stage.signedIn()
     async let first: Void = account.register()
@@ -63,6 +78,17 @@ struct DeviceKeyTests {
     #expect(registrations.last?.headers["Cookie"] == "token=changed")
   }
 
+  @Test func aNewPasswordCountsEvenWhenTheKeyIsRegisteredLater() async throws {
+    let account = try await stage.signedIn()
+    stage.server.on("POST /api/auth/change-password") { _ in FakeServer.Answer() }
+    stage.server.on("GET /api/auth/get-session") { _ in FakeServer.session("session-2") }
+    stage.server.on("POST /api/devices") { _ in throw URLError(.networkConnectionLost) }
+    try await account.changePassword(from: "a long password", to: "another password")
+    stage.server.on("POST /api/devices") { _ in FakeServer.Answer(status: 201) }
+    try await account.register()
+    #expect(stage.server.calls(to: "POST /api/devices").count == 2)
+  }
+
   @Test func aMachinesFirstKeyIsKeptEvenWhenTheServerNamesAnother() async throws {
     let account = try await stage.signedIn()
     let id = Identifier.random()
@@ -76,16 +102,7 @@ struct DeviceKeyTests {
 
   @Test func pairingTrustsTheKeyTheCodeVouchedFor() async throws {
     let account = try await stage.signedIn()
-    let pairing: Pairing = try Fixtures.read("pairing")
-    let code = try #require(PairingCode(typed: pairing.printed))
-    let id = try #require(pairing.host.string("machineId").flatMap(Identifier.init))
-    let hostKey = try #require(pairing.host.string("hostKey").flatMap(PublicKey.init))
-    guard case .object(var found) = pairing.host else { return }
-    found["pairingId"] = .string("pairing_0123456789AB")
-    found["hostProof"] = .string(pairing.hostProof)
-    stage.server.on("POST /api/pairings/lookup") { [found] _ in
-      FakeServer.Answer(body: .object(found))
-    }
+    let (code, id, hostKey) = try offerPairing()
     stage.server.on("POST /api/pairings/pairing_0123456789AB/claim") { _ in
       FakeServer.Answer(body: .object(["machineId": .string(id.text)]))
     }
@@ -101,6 +118,39 @@ struct DeviceKeyTests {
         == PairingProof(code: code).claim(preview.host, for: deviceKey).text)
     let swapped = try machine(FakeServer.machine(id, key: SigningKey().publicKey))
     #expect(account.sessionHost(for: swapped)?.key == hostKey)
+  }
+
+  @Test func aPairingWhoseAnswerWasLostCanBeRepeated() async throws {
+    let account = try await stage.signedIn()
+    let (code, id, hostKey) = try offerPairing()
+    let claim = "POST /api/pairings/pairing_0123456789AB/claim"
+    let preview = try await account.lookUp(code)
+    stage.server.on(claim) { _ in throw URLError(.networkConnectionLost) }
+    await #expect(throws: PairingFailure.server(.unreachable)) { try await account.pair(preview) }
+    stage.server.on(claim) { _ in FakeServer.refusal(409, "conflict") }
+    stage.server.on("GET /api/machines") { _ in
+      FakeServer.Answer(body: .array([FakeServer.machine(id, key: hostKey)]))
+    }
+    try await account.pair(preview)
+    let swapped = try machine(FakeServer.machine(id, key: SigningKey().publicKey))
+    #expect(account.sessionHost(for: swapped)?.key == hostKey)
+  }
+
+  @Test func aPairingSomeoneElseClaimedIsRefused() async throws {
+    let account = try await stage.signedIn()
+    let (code, id, _) = try offerPairing()
+    stage.server.on("POST /api/pairings/pairing_0123456789AB/claim") { _ in
+      FakeServer.refusal(409, "conflict")
+    }
+    let preview = try await account.lookUp(code)
+    let others = [
+      [], [FakeServer.machine(.random(), key: preview.host.hostKey)],
+      [FakeServer.machine(id, key: SigningKey().publicKey)],
+    ]
+    for machines in others {
+      stage.server.on("GET /api/machines") { _ in FakeServer.Answer(body: .array(machines)) }
+      await #expect(throws: PairingFailure.alreadyUsed) { try await account.pair(preview) }
+    }
   }
 
   @Test func aServerThatSwapsTheMachineIsCaught() async throws {

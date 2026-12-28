@@ -254,6 +254,33 @@ test("tries the next route as soon as the host gives up on this one", async () =
   expect(host.requests).toHaveLength(2);
 });
 
+for (const code of ["route-unavailable", "rate-limited"] as const) {
+  test(`ignores a late ${code} error for an attempt it gave up on`, async () => {
+    const { host, view } = stage;
+    host.handle = async (request, socket) => {
+      if (request.attempt === 1) return;
+      const { sessionId } = request;
+      socket.deliver({ type: "server.error", code, message: "late", sessionId, attempt: 1 });
+      await host.offer(request, socket);
+    };
+    const viewer = view();
+    expect((await viewer.reaches("connected")).route).toBe("coturn");
+    expect(viewer.errors).toEqual([]);
+  });
+}
+
+test("fails the attempt that a server error names", async () => {
+  const { host, view } = stage;
+  host.routeTimeoutMs = 60_000;
+  host.handle = async (request, socket) => {
+    const { sessionId, attempt } = request;
+    if (attempt > 1) return host.offer(request, socket);
+    const code = "route-unavailable";
+    socket.deliver({ type: "server.error", code, message: "", sessionId, attempt });
+  };
+  expect((await view().reaches("connected")).route).toBe("coturn");
+});
+
 test("stays on a relay when the server allows a direct connection", async () => {
   const { host, view } = stage;
   host.handle = async (request, socket) => {
@@ -317,6 +344,26 @@ test("keeps the cause when getGrant fails", async () => {
   const { reason } = await viewer.reaches("closed");
   expect(reason).toBe("grant-failed");
   expect(viewer.errors[0]?.cause).toBe(cause);
+});
+
+test("reports only the real cause when getGrant throws at once", async () => {
+  const cause = new Error("not signed in");
+  const unhandled: unknown[] = [];
+  const collect = (reason: unknown) => unhandled.push(reason);
+  process.on("unhandledRejection", collect);
+  try {
+    const viewer = stage.view({
+      getGrant: () => {
+        throw cause;
+      },
+    });
+    expect((await viewer.reaches("closed")).reason).toBe("grant-failed");
+    expect(viewer.errors[0]?.cause).toBe(cause);
+    await Bun.sleep(5);
+  } finally {
+    process.off("unhandledRejection", collect);
+  }
+  expect(unhandled).toEqual([]);
 });
 
 test("refuses a grant made for another viewer key", async () => {
@@ -390,6 +437,17 @@ test("tells the host how much room the picture has, unless it only watches", asy
   expect(viewports()).toEqual([{ type: "viewport", width: 800, height: 600 }]);
   await view({ viewOnly: true }).reaches("connected");
   expect(viewports()).toEqual([]);
+});
+
+test("keeps the shape of the host's monitor while the input element is inert", async () => {
+  const { host, page, view } = stage;
+  const viewports = () => host.peer.control.control.filter(({ type }) => type === "viewport");
+  page.surface.setAttribute("inert", "");
+  await view().reaches("connected");
+  expect(viewports()).toEqual([]);
+  page.surface.removeAttribute("inert");
+  await until(() => viewports().length > 0, "the size once control is back");
+  expect(viewports()).toEqual([{ type: "viewport", width: 800, height: 600 }]);
 });
 
 test("passes on display sizes and notices", async () => {

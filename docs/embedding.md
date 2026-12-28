@@ -97,7 +97,7 @@ On the page, `getGrant` calls your endpoint:
   hostKey={machine.hostKey}
   getGrant={({ viewerKey }) => fetchGrant(machine.machineId, viewerKey, access)}
   viewOnly={access === "view"}
-  onStateChange={setState}
+  onStateChange={follow}
   onError={explain}
 />
 ```
@@ -108,7 +108,7 @@ On a phone, people tap, swipe, hold and pinch the picture as they'd expect. To l
 
 ## View-only access
 
-Sign `perm: ["view"]` and the host ignores all input from that session, whatever the page does. The `viewOnly` prop on its own only stops the viewer from capturing the mouse and keyboard, which is fine for a "just watching" toggle but isn't a restriction. If a user mustn't control a computer, decide that in your backend and don't take the browser's word for it, as the example does when it lets the user pick.
+Sign `perm: ["view"]` and the host ignores all input from that session, whatever the page does. The `viewOnly` prop on its own only stops the viewer from capturing the mouse and keyboard and from reshaping a Mac's virtual monitor, which is fine for a "just watching" toggle but isn't a restriction. If a user mustn't control a computer, decide that in your backend and don't take the browser's word for it, as the example does when it lets the user pick.
 
 ## Cut off access
 
@@ -212,6 +212,8 @@ When a session ends, `state.status` is `closed` and `state.reason` says why. The
 Two warnings arrive through `onError` without ending anything: `playback-blocked` (the next click or key press starts the video) and `keyboard-lock-failed`. `onNotice` reports problems on the computer, such as `input-permission-missing`.
 
 Pairing fails with its own codes, which the example maps to HTTP statuses: `invalid-code` (too short or mistyped), `pairing-not-found` (no computer is showing it), `pairing-expired`, `pairing-claimed` (someone else claimed it first, so tell the user to remove that access on the computer and pair again), `proof-failed` (wrong code, or the server changed the computer's identity) and `rate-limited`.
+
+If your backend fails to store a computer it just claimed, delete it with `DELETE /api/machines/:id`, as the example does, or the computer stays paired with a site that doesn't list it. `claimPairing` checks by itself whether a claim went through when the answer gets lost. If the connection stays down, that check fails too, and trying the code again answers `pairing-not-found`. When the computer shows your project as paired anyway, ask the user to unpair it there and use the new code.
 
 ## An existing Bun backend with its own subscription check
 

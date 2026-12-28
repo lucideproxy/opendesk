@@ -564,6 +564,73 @@ func TestStartAtLoginProblemsDoNotBreakPairing(t *testing.T) {
 	menu.await(t, "the setting", func(state tray.State) bool { return !state.StartAtLogin })
 }
 
+func (f *fakeSetting) become(enabled bool, err error) {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	f.enabled, f.err = enabled, err
+}
+
+func TestApprovingStartAtLoginInSystemSettingsIsNoticed(t *testing.T) {
+	rig := newRig(t)
+	rig.system.setting.err = autostart.ErrRequiresApproval
+	rig.pairBefore(t, protocol.IssuerDevice)
+	rig.start(t)
+	menu := rig.system.tray
+	if state := menu.await(t, "the host to be ready", isReady); state.Problem != "" || !state.CanStartAtLogin {
+		t.Fatalf("nags at launch: %+v", state)
+	}
+	isWaiting := func(state tray.State) bool { return strings.Contains(state.Problem, "approval") }
+	menu.actions.SetStartAtLogin(true)
+	menu.await(t, "the problem", isWaiting)
+	menu.actions.CheckStartAtLogin()
+	menu.actions.DismissNotice()
+	menu.await(t, "the check", func(state tray.State) bool { return state.Notice == "" && isWaiting(state) })
+
+	rig.system.setting.become(true, nil)
+	menu.actions.CheckStartAtLogin()
+	menu.await(t, "the approval", func(state tray.State) bool { return state.StartAtLogin && state.Problem == "" })
+
+	rig.system.setting.become(false, autostart.ErrRequiresApproval)
+	menu.actions.CheckStartAtLogin()
+	if state := menu.await(t, "the withdrawal", func(state tray.State) bool { return !state.StartAtLogin }); state.Problem != "" {
+		t.Fatalf("complains about a choice: %+v", state)
+	}
+}
+
+func TestAnotherStartAtLoginFailureSurvivesACheck(t *testing.T) {
+	rig := newRig(t)
+	rig.pairBefore(t, protocol.IssuerDevice)
+	rig.start(t)
+	menu := rig.system.tray
+	menu.await(t, "the host to be ready", isReady)
+	rig.system.setting.become(false, errors.New("refused"))
+	menu.actions.SetStartAtLogin(true)
+	menu.await(t, "the problem", func(state tray.State) bool { return state.Problem == "Refused." })
+	rig.system.setting.become(false, nil)
+	menu.actions.CheckStartAtLogin()
+	menu.actions.DismissNotice()
+	if state := menu.await(t, "the check", func(state tray.State) bool { return state.Notice == "" }); state.Problem != "Refused." {
+		t.Fatalf("shows %+v", state)
+	}
+}
+
+func TestAPairingWithoutItsSettingsKeepsAName(t *testing.T) {
+	rig := newRig(t)
+	rig.options.Server = ""
+	rig.pairBefore(t, protocol.IssuerDevice)
+	must(t, rig.options.Folder.Clear())
+	rig.start(t)
+	menu := rig.system.tray
+	if state := menu.await(t, "the host to be ready", isReady); state.MachineName != "Desk" {
+		t.Fatalf("is called %q", state.MachineName)
+	}
+	menu.actions.Unpair()
+	menu.await(t, "a new code", hasCode)
+	if created := rig.server.pairings(); created[0].Name != "Desk" {
+		t.Fatalf("pairs as %q", created[0].Name)
+	}
+}
+
 func TestUnsupportedStartAtLoginIsHidden(t *testing.T) {
 	rig := newRig(t)
 	rig.system.settingOK = errors.ErrUnsupported

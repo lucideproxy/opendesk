@@ -6,6 +6,11 @@ function isReleaseShortcut(event: KeyboardEvent): boolean {
   return event.ctrlKey && event.altKey && event.shiftKey && event.code === "KeyM";
 }
 
+function blurWithin(surface: HTMLElement): void {
+  const { activeElement } = surface.getRootNode() as Document | ShadowRoot;
+  if (activeElement instanceof HTMLElement && surface.contains(activeElement)) activeElement.blur();
+}
+
 export function useKeyboardRelease(surface: HTMLElement | null, onRelease?: () => void): void {
   const latest = useRef(onRelease);
 
@@ -19,7 +24,7 @@ export function useKeyboardRelease(surface: HTMLElement | null, onRelease?: () =
       if (!isReleaseShortcut(event)) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      surface.blur();
+      blurWithin(surface);
       latest.current?.();
     };
     surface.addEventListener("keydown", release, { capture: true });

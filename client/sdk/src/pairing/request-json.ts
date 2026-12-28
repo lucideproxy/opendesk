@@ -4,7 +4,7 @@ import { type ErrorCode, OpenDeskError } from "../errors.ts";
 import { serverEndpoint } from "../server-url.ts";
 
 export type Server = { serverUrl: string | URL; authorization: string | undefined };
-type Call<Schema> = { path: string; body: object; schema: Schema };
+type Call<Schema> = { path: string; body?: object; schema: Schema };
 
 const ALREADY_CLAIMED =
   "Someone else already used this pairing code. Remove their access on the computer, then pair again";
@@ -20,11 +20,11 @@ const ERROR_CODES: Record<ApiErrorCode, ErrorCode> = {
   internal: "server-error",
 };
 
-export async function postJson<const Schema extends GenericSchema>(
+export async function requestJson<const Schema extends GenericSchema>(
   { serverUrl, authorization }: Server,
   { path, body, schema }: Call<Schema>,
 ): Promise<InferOutput<Schema>> {
-  const response = await send(serverEndpoint(serverUrl, path), body, authorization);
+  const response = await send(serverEndpoint(serverUrl, path), authorization, body);
   const payload = await readJson(response);
   if (!response.ok) throw describeRefusal(response.status, payload);
   const result = safeParse(schema, payload);
@@ -34,12 +34,21 @@ export async function postJson<const Schema extends GenericSchema>(
   return result.output;
 }
 
-async function send(url: URL, body: object, authorization: string | undefined): Promise<Response> {
-  const access: RequestInit = authorization
-    ? { headers: { "content-type": "application/json", authorization } }
-    : { headers: { "content-type": "application/json" }, credentials: "include" };
+async function send(
+  url: URL,
+  authorization: string | undefined,
+  body: object | undefined,
+): Promise<Response> {
+  const headers = {
+    ...(body && { "content-type": "application/json" }),
+    ...(authorization && { authorization }),
+  };
   try {
-    return await fetch(url, { ...access, method: "POST", body: JSON.stringify(body) });
+    return await fetch(url, {
+      headers,
+      ...(!authorization && { credentials: "include" }),
+      ...(body && { method: "POST", body: JSON.stringify(body) }),
+    });
   } catch (cause) {
     throw new OpenDeskError("server-unreachable", "The server could not be reached", { cause });
   }

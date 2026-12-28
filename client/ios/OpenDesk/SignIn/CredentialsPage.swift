@@ -114,6 +114,7 @@ struct CredentialsPage: View {
   private func submit() {
     guard account.configuration != nil else { return findServer() }
     focus = nil
+    email = email.trimmingCharacters(in: .whitespacesAndNewlines)
     attempt.run(explaining: \Account.SignInFailure.explanation) {
       () async throws(Account.SignInFailure) in
       let outcome =

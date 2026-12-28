@@ -137,6 +137,36 @@ test("a backend claims a computer with its project token", async () => {
   });
 });
 
+test("a claim whose answer got lost still returns the computer", async () => {
+  const projectKey = await addProject(await signUp(server));
+  const host = await createHost(server);
+  await openPairing(host);
+  const proxy = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    async fetch(request) {
+      const { pathname } = new URL(request.url);
+      const { method, headers } = request;
+      const body = method === "POST" ? await request.text() : null;
+      const answer = await fetch(new URL(pathname, server.baseUrl), { method, headers, body });
+      return pathname.endsWith("/claim") ? new Response("", { status: 502 }) : answer;
+    },
+  });
+  try {
+    const { lookup, secret } = host.code;
+    const token = await signProjectToken(projectKey, { aud: PUBLIC_ORIGIN, sub: "ada" });
+    const claimed = await claimPairing({
+      serverUrl: proxy.url,
+      code: `${lookup}${secret}`,
+      issuer: { key: projectKey.publicKey, kind: "project" },
+      authorization: `Bearer ${token}`,
+    });
+    expect(claimed).toMatchObject(host.identity);
+  } finally {
+    await proxy.stop(true);
+  }
+});
+
 test("a viewer connects, comes back after a drop and stops when access is removed", async () => {
   const issuer = await createDeviceUser(server);
   const host = await pairHost(server, issuer);

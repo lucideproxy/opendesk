@@ -116,6 +116,7 @@ final class SessionStage {
   private(set) var sockets: [FakeSocket] = []
   private(set) var peers: [FakePeer] = []
   private(set) var grants = 0
+  private(set) var viewerKeys: [PublicKey] = []
   private(set) var session: ViewerSession!
   private(set) var states: [SessionState] = []
 
@@ -140,6 +141,7 @@ final class SessionStage {
       settings: StreamSettings(), environment: environment
     ) { [unowned self] viewerKey in
       grants += 1
+      viewerKeys.append(viewerKey)
       return try TokenSigner(key: deviceKey).grant(
         GrantRequest(
           machineId: machineId, viewerKey: viewerKey, permissions: [.view, .control]),

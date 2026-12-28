@@ -7,7 +7,7 @@ import { readBody, requirePaidPlan, requireUser } from "../http/guards.ts";
 import { pairMachine, unpairMachine } from "../machines/opendesk.ts";
 import type { MachineStore } from "../machines/store.ts";
 import type { Sessions } from "../sessions.ts";
-import { GrantRequestBody, PairRequest } from "../shared/api.ts";
+import { GrantRequestBody, type Machine, PairRequest } from "../shared/api.ts";
 
 const PAIRING_FAILURES: Partial<Record<ErrorCode, 400 | 404 | 409 | 410 | 422 | 429>> = {
   "invalid-code": 400,
@@ -24,6 +24,21 @@ export type MachineRouteDependencies = {
   sessions: Sessions;
 };
 
+async function saveOrUnpair(
+  { config, machines }: Pick<MachineRouteDependencies, "config" | "machines">,
+  userId: string,
+  machine: Machine,
+): Promise<void> {
+  try {
+    machines.save(userId, machine);
+  } catch (error) {
+    await unpairMachine(config, userId, machine.machineId).catch((cause: unknown) =>
+      console.error("unpairing failed", cause),
+    );
+    throw error;
+  }
+}
+
 export function machineRoutes({ config, machines, sessions }: MachineRouteDependencies) {
   const routes = new Hono<AppEnvironment>();
   routes.use(requireUser(sessions));
@@ -36,7 +51,7 @@ export function machineRoutes({ config, machines, sessions }: MachineRouteDepend
     const userId = context.get("user").id;
     try {
       const machine = await pairMachine(config, userId, request.code);
-      machines.save(userId, machine);
+      await saveOrUnpair({ config, machines }, userId, machine);
       return context.json(machine, 201);
     } catch (error) {
       const status = error instanceof OpenDeskError ? PAIRING_FAILURES[error.code] : undefined;

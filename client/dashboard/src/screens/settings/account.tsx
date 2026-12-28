@@ -33,6 +33,7 @@ function PasswordDialog({ onClose, onChanged }: { onClose: () => void; onChanged
       description="This signs you out everywhere else."
       onSubmit={submit}
       onClose={onClose}
+      pending={task.pending}
       action={
         <PendingButton type="submit" pending={task.pending}>
           Save

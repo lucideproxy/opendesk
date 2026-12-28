@@ -47,8 +47,11 @@ function setWorking(attempts: Attempts, route: Route, working: boolean): Attempt
   const changed = { ...attempts, working: { ...attempts.working, [route]: working } };
   const { phase } = attempts;
   if (working) {
+    if (phase.kind === "failed") return start(changed);
+    if (!attempts.unanswered.includes(route)) return changed;
     const unanswered = attempts.unanswered.filter((name) => name !== route);
-    return phase.kind === "failed" ? start(changed) : { ...changed, unanswered };
+    if (phase.kind !== "trying") return { ...changed, unanswered };
+    return { ...changed, unanswered, phase: { ...phase, waiting: [...phase.waiting, route] } };
   }
   return phase.kind === "connected" && phase.route === route ? start(changed) : changed;
 }

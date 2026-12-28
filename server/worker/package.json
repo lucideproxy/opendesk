@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler d1 migrations apply DB --local && wrangler dev",
-    "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy",
+    "deploy": "bun scripts/check-deploy.ts && wrangler d1 migrations apply DB --remote && wrangler deploy",
     "reset-password": "bun scripts/reset-password.ts",
     "types": "wrangler types --include-runtime=false --strict-vars=false",
     "typecheck": "tsc -p . && tsc -p test/contract",

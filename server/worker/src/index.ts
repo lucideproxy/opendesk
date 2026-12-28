@@ -1,5 +1,6 @@
 import { cleanUp, createApp } from "@opendesk/server";
 import { scryptPasswords } from "@opendesk/server/passwords";
+import { serveDashboard } from "./dashboard.ts";
 import { createDurableHub } from "./durable-hub.ts";
 import type { WorkerEnvironment } from "./environment.ts";
 import { createMailer } from "./mailer.ts";
@@ -21,7 +22,7 @@ export default {
       passwords: scryptPasswords,
       mailer: createMailer(environment, services.configuration, services.log),
       clientAddress: ({ headers }) => headers.get("cf-connecting-ip") ?? "unknown",
-      dashboard: (dashboardRequest) => environment.ASSETS.fetch(dashboardRequest),
+      dashboard: (dashboardRequest) => serveDashboard(environment.ASSETS, dashboardRequest),
     });
     return app.fetch(request);
   },

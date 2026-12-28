@@ -32,6 +32,24 @@ struct SignInTests {
     #expect(session.headers["Cookie"] == "token=first")
   }
 
+  @Test func spacesAroundTheAddressAreNotSent() async throws {
+    let account = stage.launch()
+    try await account.choose(server: "desk.example.com")
+    let routes = ["request-password-reset", "send-verification-email", "sign-up/email"]
+      .map { "POST /api/auth/\($0)" }
+    for route in routes { stage.server.on(route) { _ in FakeServer.Answer() } }
+    let typed = " person@example.com\n"
+    try await account.requestPasswordReset(for: typed)
+    try await account.resendConfirmation(to: typed)
+    stage.server.on("GET /api/config") { _ in FakeServer.configuration(signup: true, email: true) }
+    _ = try await account.createAccount(name: "Person", email: typed, password: "a long password")
+    _ = try await account.signIn(email: typed, password: "a long password")
+    for route in routes + ["POST /api/auth/sign-in/email"] {
+      let call = try #require(stage.server.calls(to: route).first)
+      #expect(call.body.string("email") == "person@example.com", "\(route)")
+    }
+  }
+
   @Test func theNextLaunchIsStillSignedIn() async throws {
     let key = try await stage.signedIn().deviceKey
     stage.server.isReachable = false

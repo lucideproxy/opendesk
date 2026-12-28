@@ -12,7 +12,8 @@ async function open(url: string, bindings: { SITE?: Fetcher }) {
 }
 
 test("the landing page gets the front page and its files, the dashboard everything else", async () => {
-  for (const path of ["/", "/?from=chat", "/og.png", "/site/index.css", "/robots.txt"]) {
+  const ofSite = ["/", "/?from=chat", "/favicon.svg", "/og.png", "/site/index.css", "/robots.txt"];
+  for (const path of ofSite) {
     expect((await open(`${ORIGIN}${path}`, { SITE })).body, path).toBe("landing page");
   }
   for (const path of ["/machines", "/pair", "/settings", "/reset-password"]) {

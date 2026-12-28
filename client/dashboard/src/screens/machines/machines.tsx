@@ -1,6 +1,6 @@
 import type { Machine } from "@opendesk/protocol";
 import { Plus } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Link } from "../../components/link.tsx";
 import { ErrorNotice, Loading } from "../../components/notice.tsx";
@@ -24,18 +24,20 @@ function PairLink() {
 export function Machines() {
   const { data: machines, error, reload } = useMachines();
   const [open, setOpen] = useState<OpenTask | null>(null);
+  const [removed, setRemoved] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
   const close = () => setOpen(null);
 
   if (machines?.length === 0 && !error) {
     return (
       <CenteredPage>
-        <NoMachines />
+        <NoMachines focusTitle={removed} />
       </CenteredPage>
     );
   }
 
   return (
-    <Page title="Machines" action={machines ? <PairLink /> : null}>
+    <Page title="Machines" headingRef={heading} action={machines ? <PairLink /> : null}>
       {error ? (
         <ErrorNotice
           message={error}
@@ -66,7 +68,15 @@ export function Machines() {
         <RenameDialog machine={open.machine} onClose={close} onDone={reload} />
       ) : null}
       {open?.task === "remove" ? (
-        <RemoveDialog machine={open.machine} onClose={close} onDone={reload} />
+        <RemoveDialog
+          machine={open.machine}
+          heading={heading}
+          onClose={close}
+          onDone={() => {
+            setRemoved(true);
+            return reload();
+          }}
+        />
       ) : null}
     </Page>
   );

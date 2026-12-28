@@ -73,6 +73,9 @@ func parseServerError(r *fields.Reader) Message {
 	if r.Has("sessionId") {
 		message.SessionID = ReadID(r, "sessionId")
 	}
+	if r.Has("attempt") {
+		message.Attempt = readAttempt(r)
+	}
 	return message
 }
 

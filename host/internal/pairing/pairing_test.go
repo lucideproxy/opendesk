@@ -19,6 +19,7 @@ import (
 const (
 	pairingID = "pairing_0123456789AB"
 	testPoll  = 5 * time.Millisecond
+	waitLimit = 10 * time.Second
 )
 
 var pollToken = strings.Repeat("p", 43)
@@ -117,7 +118,7 @@ func begun(t *testing.T, server *fakeServer, host Candidate) *Pending {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pending.interval = testPoll
+	pending.interval, pending.grace = testPoll, 10*testPoll
 	return pending
 }
 
@@ -213,6 +214,35 @@ func TestPairingExpires(t *testing.T) {
 		if _, err := pending.Wait(t.Context()); !errors.Is(err, ErrExpired) {
 			t.Fatalf("server expiry returned %v", err)
 		}
+	}
+}
+
+func TestAClaimMadeJustBeforeExpiryIsAccepted(t *testing.T) {
+	for name, early := range map[string]http.HandlerFunc{
+		"still pending": respond(http.StatusOK, map[string]any{"status": "pending", "expiresAt": 0}),
+		"told to wait": func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Retry-After", "600")
+			respond(http.StatusTooManyRequests, failure("rate-limited"))(w, r)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			server, host, issuer := newFakeServer(t), testHost(), newIssuer()
+			pending := begun(t, server, host)
+			pending.interval, pending.grace = 50*time.Millisecond, waitLimit
+			pending.ExpiresAt = time.Now().Add(120 * time.Millisecond)
+			expiresAt := pending.ExpiresAt
+			claim := claimed(host.MachineID, issuer, proverFor(t, pending.Code).ProveClaim(host.HostIdentity, issuer))
+			server.onPoll(func(w http.ResponseWriter, r *http.Request) {
+				if time.Now().Before(expiresAt) {
+					early(w, r)
+					return
+				}
+				claim(w, r)
+			})
+			if accepted, err := pending.Wait(t.Context()); err != nil || accepted.Key != issuer.Key {
+				t.Fatalf("accepted %+v, %v", accepted, err)
+			}
+		})
 	}
 }
 

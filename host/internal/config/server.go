@@ -1,10 +1,14 @@
 package config
 
 import (
+	"bufio"
+	"bytes"
 	"errors"
 	"net"
+	"net/http"
 	"net/url"
 	"strings"
+	"unicode"
 )
 
 var (
@@ -30,7 +34,10 @@ func ParseServer(text string) (string, error) {
 	if !ok {
 		return "", ErrServer
 	}
-	host := strings.ToLower(address.Hostname())
+	host, err := hostOnTheWire(strings.ToLower(address.Hostname()))
+	if err != nil {
+		return "", ErrServer
+	}
 	if address.Scheme == "http" && !isLoopback(host) {
 		return "", ErrInsecureServer
 	}
@@ -42,6 +49,21 @@ func ParseServer(text string) (string, error) {
 		host = "[" + host + "]"
 	}
 	return address.Scheme + "://" + host, nil
+}
+
+func hostOnTheWire(host string) (string, error) {
+	if strings.IndexFunc(host, func(letter rune) bool { return letter > unicode.MaxASCII }) < 0 {
+		return host, nil
+	}
+	var sent bytes.Buffer
+	if err := (&http.Request{URL: &url.URL{Host: host}}).Write(&sent); err != nil {
+		return "", err
+	}
+	received, err := http.ReadRequest(bufio.NewReader(&sent))
+	if err != nil {
+		return "", err
+	}
+	return received.Host, nil
 }
 
 func isLoopback(host string) bool { return host == "localhost" || net.ParseIP(host).IsLoopback() }

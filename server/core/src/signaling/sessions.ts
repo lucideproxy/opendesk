@@ -63,7 +63,7 @@ export class RoomSessions {
 
   async renewLeases(machineId: string): Promise<void> {
     try {
-      const isHeld = (leaseId: string) => this.#members.holderOf(leaseId) !== undefined;
+      const isHeld = (leaseId: string) => this.#members.liveHolderOf(leaseId) !== undefined;
       const exhausted = await this.#leases.renewDue(machineId, isHeld);
       await Promise.all(exhausted.map((leaseId) => this.#cutOff(leaseId)));
       await this.#leases.scheduleNext(machineId);
@@ -80,7 +80,7 @@ export class RoomSessions {
     const ownedByAnother = owner !== undefined && owner.peer.id !== peer.id;
     const current = findSession(peer, sessionId);
     if (ownedByAnother || (current && attempt <= current.attempt)) {
-      sendError(connection, "bad-message", sessionId);
+      sendError(connection, "bad-message", request);
       return;
     }
     const reservation = { id: sessionId, attempt, leaseId: null };
@@ -93,7 +93,12 @@ export class RoomSessions {
   }
 
   async #start(reserved: ViewerPeer, request: SessionRequest): Promise<void> {
-    const refusal = await this.#offerRoute(reserved, request);
+    const refusal = await this.#offerRoute(reserved, request).catch((error: unknown): Refusal => {
+      const message = "answering a session request failed";
+      const { machineId } = reserved;
+      this.#services.log({ level: "error", message, machineId, error: describeError(error) });
+      return "internal";
+    });
     if (!refusal) return;
     const viewer = this.#members.viewerAt(reserved.id, request.sessionId, request.attempt);
     if (!viewer) return;
@@ -102,7 +107,7 @@ export class RoomSessions {
       const { sessionId, attempt } = request;
       send(viewer.connection, { type: "session.reject", sessionId, attempt, code: refusal });
     } else {
-      sendError(viewer.connection, refusal, request.sessionId);
+      sendError(viewer.connection, refusal, request);
     }
   }
 
@@ -155,7 +160,7 @@ export class RoomSessions {
     if (viewer && session) {
       const { id: sessionId, attempt } = session;
       viewer.connection.savePeer(withoutSession(viewer.peer, sessionId));
-      sendError(viewer.connection, "relay-limit", sessionId);
+      sendError(viewer.connection, "relay-limit", { sessionId, attempt });
       const host = this.#members.liveHost();
       const end = { type: "session.end", sessionId, attempt, code: "route-failed" } as const;
       if (host) send(host.connection, end);

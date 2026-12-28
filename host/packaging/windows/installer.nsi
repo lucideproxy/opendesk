@@ -14,6 +14,7 @@ SetCompressor /SOLID lzma
 !define SHORTCUT "$SMPROGRAMS\OpenDesk.lnk"
 !define CURRENT_VERSION "Software\Microsoft\Windows\CurrentVersion"
 !define UNINSTALL_KEY "${CURRENT_VERSION}\Uninstall\OpenDesk"
+!define KEPT_KEY "Software\OpenDesk"
 !define WINDOW_CLASS "OpenDesk.Host"
 
 Name "OpenDesk"
@@ -61,7 +62,11 @@ FunctionEnd
         FindWindow $0 "${WINDOW_CLASS}"
         ${If} $0 != 0
           StrCpy $WasRunning yes
+          ClearErrors
           SendMessage $0 ${WM_CLOSE} 0 0 /TIMEOUT=2000
+          ${If} ${Errors}
+            IntOp $1 $1 + 10
+          ${EndIf}
         ${ElseIf} ${FileExists} "${PROGRAM}"
           ClearErrors
           FileOpen $2 "${PROGRAM}" a
@@ -74,7 +79,7 @@ FunctionEnd
         ${EndIf}
         Sleep 200
       ${Next}
-      MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Quit OpenDesk, then try again." /SD IDCANCEL IDRETRY retry
+      MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Quit OpenDesk, or end it in Task Manager if it does not respond, then try again." /SD IDCANCEL IDRETRY retry
       Abort
       retry:
     ${Loop}
@@ -107,6 +112,12 @@ Section
   ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "EstimatedSize" $0
 
+  ReadRegStr $0 HKCU "${KEPT_KEY}" "StartAtLogin"
+  ${If} $0 == yes
+    WriteRegStr HKCU "${CURRENT_VERSION}\Run" "OpenDesk" '"${PROGRAM}" --at-login'
+  ${EndIf}
+  DeleteRegKey HKCU "${KEPT_KEY}"
+
   ${IfNot} ${Silent}
     Exec '"${PROGRAM}"'
   ${ElseIf} $WasRunning == yes
@@ -116,8 +127,8 @@ SectionEnd
 
 Section Uninstall
   Call un.CloseProgram
+  ReadRegStr $3 HKCU "${CURRENT_VERSION}\Run" "OpenDesk"
   DeleteRegValue HKCU "${CURRENT_VERSION}\Run" "OpenDesk"
-  DeleteRegValue HKCU "${CURRENT_VERSION}\Explorer\StartupApproved\Run" "OpenDesk"
   DeleteRegKey HKCU "${UNINSTALL_KEY}"
   Delete "${SHORTCUT}"
   Delete "${PROGRAM}"
@@ -125,5 +136,10 @@ Section Uninstall
   RMDir "$INSTDIR"
   MessageBox MB_YESNO|MB_DEFBUTTON2 "Also forget this PC's pairing and settings?" /SD IDNO IDNO keep
   RMDir /r "$LOCALAPPDATA\OpenDesk"
+  DeleteRegValue HKCU "${CURRENT_VERSION}\Explorer\StartupApproved\Run" "OpenDesk"
+  Return
   keep:
+  ${If} $3 != ""
+    WriteRegStr HKCU "${KEPT_KEY}" "StartAtLogin" "yes"
+  ${EndIf}
 SectionEnd

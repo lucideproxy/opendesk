@@ -136,6 +136,7 @@ func (h *Host) actions(quit func()) tray.Actions {
 		RemoveAccess:      func(id string) { command(always(func() { h.removeAccess(id) })) },
 		DismissNotice:     func() { command(always(h.dismissNotice)) },
 		SetStartAtLogin:   func(enabled bool) { command(always(func() { h.setStartAtLogin(enabled) })) },
+		CheckStartAtLogin: func() { command(always(h.checkStartAtLogin)) },
 		SetVirtualMonitor: func(enabled bool) { command(always(func() { h.setVirtualMonitor(enabled) })) },
 		Quit:              quit,
 	}
@@ -231,7 +232,7 @@ func (h *Host) chooseServer(machine *pairing.Machine) (string, error) {
 
 func (h *Host) serve(machine *pairing.Machine) {
 	h.disconnectForGood()
-	h.machine, h.name = machine, machine.Name
+	h.machine, h.name = machine, cmp.Or(machine.Name, h.name)
 	h.showMachine()
 	h.showServer()
 	h.connection = h.connect(machine)

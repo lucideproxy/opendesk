@@ -35,6 +35,7 @@ public enum ServerMessage: Equatable, Sendable {
       break
     case .problem(let problem):
       try require(problem.message.utf16.count <= 512, "message")
+      if let attempt = problem.attempt { try requireAttempt(attempt) }
     case .ice(let ice):
       try requireAttempt(ice.attempt)
       try requireServers(ice.iceServers)

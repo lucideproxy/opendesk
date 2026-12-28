@@ -1,9 +1,9 @@
 import type { Database } from "../database/database.ts";
 import type { SignalingHub } from "../signaling/hub.ts";
 import {
-  deleteDevicesOfSession,
   deleteSignedOutDevice,
   endSessionOfDevice,
+  listKeysOfSession,
   listSignedOutDevices,
   type OwnedKey,
 } from "../store/devices.ts";
@@ -24,22 +24,26 @@ async function disconnectKeys(
   );
 }
 
-async function forgetBrowser(services: AccessServices, browser: OwnedKey): Promise<void> {
-  await disconnectKeys(services, browser.userId, [browser.key]);
-  await deleteSignedOutDevice(services.database, browser);
+async function forgetKeys(
+  services: AccessServices,
+  userId: string,
+  keys: readonly string[],
+): Promise<void> {
+  await disconnectKeys(services, userId, keys);
+  await settleAll(keys.map((key) => deleteSignedOutDevice(services.database, { userId, key })));
 }
 
 export async function forgetSignedOutBrowsers(services: AccessServices): Promise<void> {
   const browsers = await listSignedOutDevices(services.database);
-  await settleAll(browsers.map((browser) => forgetBrowser(services, browser)));
+  await settleAll(browsers.map(({ userId, key }) => forgetKeys(services, userId, [key])));
 }
 
 export async function removeAccessOfSession(
   services: AccessServices,
   session: { id: string; userId: string },
 ): Promise<void> {
-  const keys = await deleteDevicesOfSession(services.database, session.id);
-  await disconnectKeys(services, session.userId, keys);
+  const keys = await listKeysOfSession(services.database, session.id);
+  await forgetKeys(services, session.userId, keys);
 }
 
 export async function signOutBrowser(
@@ -47,7 +51,11 @@ export async function signOutBrowser(
   browser: OwnedKey,
 ): Promise<boolean> {
   const sessionId = await endSessionOfDevice(services.database, browser);
-  const keys = sessionId ? await deleteDevicesOfSession(services.database, sessionId) : [];
-  await disconnectKeys(services, browser.userId, [...new Set([browser.key, ...keys])]);
-  return sessionId !== null;
+  if (sessionId === null) {
+    await disconnectKeys(services, browser.userId, [browser.key]);
+    return false;
+  }
+  const keys = await listKeysOfSession(services.database, sessionId);
+  await forgetKeys(services, browser.userId, [...new Set([browser.key, ...keys])]);
+  return true;
 }

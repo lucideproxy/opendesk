@@ -45,7 +45,7 @@ claimProof = HMAC-SHA256(pairKey, "claim\n" + machineId + "\n" + hostKey + "\n" 
 3. The claimer sends `issuerKey`, `issuerKind` and `claimProof` to `POST /api/pairings/:id/claim`.
 4. The host polls `GET /api/pairings/:id`, checks `claimProof`, and pins the issuer. After a bad proof the host trusts nobody and starts again with a new `machineId`, code and pairing, because the server has already registered the old one.
 
-A pairing lasts 5 minutes and can be claimed once. If someone else claims a code first, `claim` answers 409 and the claimer tells the user to remove that access on the host and pair again. After pairing, the host shows who got access, with the fingerprint of the key.
+A pairing lasts 5 minutes and can be claimed once. If someone else claims a code first, `claim` answers 409 and the claimer tells the user to remove that access on the host and pair again. A claimer that never got the answer to its own claim looks for the `machineId` and `hostKey` in `GET /api/machines` instead of claiming again. After pairing, the host shows who got access, with the fingerprint of the key.
 
 ## Registering keys
 
@@ -81,7 +81,7 @@ Close code 4001 on the host's socket means the machine itself was removed. The h
 
 `GET /api/signal/:machineId?role=host|viewer`, upgraded to a WebSocket with the subprotocols `opendesk.v1` and `auth.<token>`. The server answers with `opendesk.v1` only. Hosts send a host token and viewers send a grant. A failed check is a plain HTTP 401, 403 or 404 before the upgrade.
 
-Either side may send the text `ping`, and the server answers `pong`. Hosts ping every 30 seconds.
+Either side may send the text `ping`, and the server answers `pong`. Hosts and viewers ping every 10 seconds. A computer that slept or changed networks finds out that way that its connection is gone. After 90 seconds without a ping the server treats the host as offline and stops paying for the viewer's relay, and closes that socket with 4002.
 
 A viewer keeps its socket open for the whole session. When it closes, the server revokes that viewer's Cloudflare relay credentials, which can end a relayed connection. coturn has no way to revoke, so its credentials stop accepting new connections after 10 minutes instead.
 
@@ -91,7 +91,7 @@ A viewer keeps its socket open for the whole session. When it closes, the server
 | `server.presence`   | server       | viewer | `hostOnline`                                                                                                                        |
 | `server.revoked`    | server       | host   | `issuer`                                                                                                                            |
 | `server.disconnect` | server       | host   |                                                                                                                                     |
-| `server.error`      | server       | both   | `code`, `message`, optional `sessionId`                                                                                             |
+| `server.error`      | server       | both   | `code`, `message`, optional `sessionId` and `attempt`                                                                               |
 | `session.request`   | viewer       | host   | `sessionId`, `attempt`, `route`, `grant`, `challenge`, `video`. The server adds `iceServers`, and `browser` for a signed-in browser |
 | `session.ice`       | server       | viewer | `sessionId`, `attempt`, `route`, `relayOnly`, `iceServers`                                                                          |
 | `session.offer`     | host         | viewer | `sessionId`, `attempt`, `sdp`, `challenge`, `signature`                                                                             |
@@ -102,7 +102,7 @@ A viewer keeps its socket open for the whole session. When it closes, the server
 
 `iceServers` holds at most 16 addresses in total, because the host opens sockets for each of them. A host starts at most 30 sessions a minute with the same grant and rejects more with `internal`.
 
-Receivers ignore messages for an unknown `sessionId` or an old `attempt`. The server does the same, so a late `session.end` for a failed attempt can't end the next one. The exception is a `session.end` with `access-removed`, which ends the session whatever its `attempt`.
+Receivers ignore messages for an unknown `sessionId` or an old `attempt`. The server does the same, so a late `session.end` for a failed attempt can't end the next one. A `server.error` about one request carries its `sessionId` and `attempt`. Without an `attempt`, as older servers send it, it counts for the current one. The exception is a `session.end` with `access-removed`, which ends the session whatever its `attempt`.
 
 ### Signed descriptions
 
@@ -115,6 +115,8 @@ Receivers ignore messages for an unknown `sessionId` or an old `attempt`. The se
 ### Replacing a session
 
 A host serves one session at a time. If the new viewer is the same user, it replaces the current session, but only after its answer signature has been verified. Otherwise the host rejects it with `busy`. Two device issuers are always the same user, because every device on a machine belongs to its owner. Two project grants are the same user when both the issuer and `sub` match.
+
+The host remembers the last 64 viewer keys whose session it ended with `replaced` or `host-stopped`. A viewer that left or lost its connection counts as replaced once another key of the same user takes the session. The host answers a request with a remembered key with `session.end` and the same code, so a viewer that missed the message or was paused can't take the session back when it reconnects by itself. A viewer keeps its key while it reconnects, and makes a new one when the user connects again.
 
 ## Routes
 

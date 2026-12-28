@@ -56,6 +56,14 @@ func NewFactory(system System, history *History, ceiling *Ceiling) pipeline.Enco
 }
 
 func (e *encoder) Encode(shown *surface.Surface, forceKeyframe bool) (pipeline.AccessUnit, error) {
+	unit, err := e.encode(shown, forceKeyframe)
+	if err != nil && shown.Lost() {
+		return pipeline.AccessUnit{}, fmt.Errorf("%w: %w", pipeline.ErrPictureLost, err)
+	}
+	return unit, err
+}
+
+func (e *encoder) encode(shown *surface.Surface, forceKeyframe bool) (pipeline.AccessUnit, error) {
 	if err := e.prepare(shown.Device(), forceKeyframe); err != nil {
 		return pipeline.AccessUnit{}, err
 	}

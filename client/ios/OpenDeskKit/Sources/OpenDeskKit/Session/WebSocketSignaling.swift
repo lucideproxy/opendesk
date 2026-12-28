@@ -24,6 +24,10 @@ public final class WebSocketSignaling: SignalingSocket {
     receive()
   }
 
+  isolated deinit {
+    if !isClosing, !isOver { session.invalidateAndCancel() }
+  }
+
   public func send(_ text: String) {
     guard !isOver, !isClosing else { return }
     unsent += 1

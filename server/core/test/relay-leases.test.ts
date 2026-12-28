@@ -45,10 +45,10 @@ test("a session is paid minute by minute and cut off when the limit is reached",
   expect(relay.viewer.take()).toEqual([]);
 
   relay.clock.advance(MINUTE_MS);
-  relay.host.pongAt = relay.clock.now().getTime();
+  relay.host.pongAt = relay.viewer.pongAt = relay.clock.now().getTime();
   await relay.freshRoom().wake(MACHINE_ID);
   expect(relay.viewer.take()).toMatchObject([
-    { type: "server.error", code: "relay-limit", sessionId },
+    { type: "server.error", code: "relay-limit", sessionId, attempt },
   ]);
   const end = { type: "session.end", sessionId, attempt, code: "route-failed" };
   expect(relay.host.take()).toEqual([end]);
@@ -79,8 +79,28 @@ test("a late wake-up charges the time in between", async () => {
   const { provider } = createRelayProvider();
   const relay = await startRelay(3600, provider);
   relay.clock.advance(5 * MINUTE_MS);
+  relay.viewer.pongAt = relay.clock.now().getTime();
   await relay.freshRoom().wake(MACHINE_ID);
   expect(await relay.spent()).toBe(360);
+});
+
+test("a viewer that went silent stops being charged", async () => {
+  const { provider, revoked } = createRelayProvider();
+  const relay = await startRelay(3600, provider);
+  relay.clock.advance(MINUTE_MS);
+  await relay.deliver(relay.viewer, "ping");
+  await relay.freshRoom().wake(MACHINE_ID);
+  relay.clock.advance(MINUTE_MS);
+  await relay.freshRoom().wake(MACHINE_ID);
+  expect(relay.viewer.closeCode).toBeNull();
+  expect(await relay.spent()).toBe(180);
+
+  relay.clock.advance(MINUTE_MS);
+  await relay.freshRoom().wake(MACHINE_ID);
+  expect(relay.viewer.closeCode).toBe(4002);
+  expect(revoked).toEqual(["user-1"]);
+  expect(await relay.leases()).toEqual([]);
+  expect(await relay.spent()).toBe(180);
 });
 
 test("a failed provider costs nothing", async () => {

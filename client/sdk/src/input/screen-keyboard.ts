@@ -62,6 +62,7 @@ export class ScreenKeyboard {
 
   dispose(): void {
     this.close();
+    this.letGoOfModifiers();
     this.lifetime.abort();
     this.field?.remove();
     this.field = null;

@@ -1,8 +1,20 @@
 import { type FakeSession, newLogin, resetSdk, sessions } from "./support/fake-sdk.ts";
 import { afterEach, beforeEach, describe, expect, jest, mock, test } from "bun:test";
+import { OpenDeskError } from "@opendesk/client";
 import { act } from "react";
 import { json, refusal, serve } from "./support/fake-server.ts";
-import { button, cleanup, click, find, render, see, settle, text, until } from "./support/ui.tsx";
+import {
+  button,
+  cleanup,
+  click,
+  find,
+  pointerClick,
+  render,
+  see,
+  settle,
+  text,
+  until,
+} from "./support/ui.tsx";
 
 const { Viewer } = await import("../src/screens/viewer/viewer.tsx");
 const { setSessionCheck } = await import("../src/api/session-check.ts");
@@ -204,6 +216,37 @@ describe("viewer", () => {
     expect(button("Lock pointer").disabled).toBe(true);
   });
 
+  test("gives the keyboard back to the screen when view only is switched off", async () => {
+    await openViewer();
+    await emit("state", connected);
+    await pointerClick(button("View only"));
+    expect(document.activeElement).toBe(document.body);
+    await pointerClick(button("View only"));
+    expect(surface().hasAttribute("inert")).toBe(false);
+    expect(document.activeElement).toBe(surface());
+  });
+
+  test("gives the keyboard back to the screen when the mouse closes the quality panel", async () => {
+    await openViewer();
+    await emit("state", connected);
+    await pointerClick(button("Quality"));
+    await until(() => text().includes("Bitrate"), "the quality panel");
+    await pointerClick(button("Quality"));
+    await until(() => !text().includes("Bitrate"), "the quality panel to close");
+    expect(document.activeElement).toBe(surface());
+  });
+
+  test("leaves focus on Quality when the keyboard closes its panel", async () => {
+    await openViewer();
+    await emit("state", connected);
+    button("Quality").focus();
+    await click(button("Quality"));
+    await until(() => text().includes("Bitrate"), "the quality panel");
+    await click(button("Quality"));
+    await until(() => !text().includes("Bitrate"), "the quality panel to close");
+    expect(document.activeElement).toBe(button("Quality"));
+  });
+
   test("resolution, frame rate and bitrate change the running session and are remembered", async () => {
     const session = await openViewer();
     await emit("state", connected);
@@ -311,6 +354,17 @@ describe("viewer", () => {
     }
     expect(panel).toContain("Lost packets3");
     expect(panel).toContain("2560 × 1440");
+  });
+
+  test("stops saying the video is held back once it plays", async () => {
+    await openViewer();
+    await emit("state", connected);
+    await emit("notice", { code: "input-permission-missing" });
+    await emit("error", new OpenDeskError("playback-blocked", "The browser did not start it"));
+    await see("The browser held the video back.");
+    await settle(() => document.querySelector("video")?.dispatchEvent(new Event("playing")));
+    expect(text()).not.toContain("The browser held the video back.");
+    expect(text()).toContain("clicks and keys do nothing");
   });
 
   test("warns when the computer has not allowed control", async () => {

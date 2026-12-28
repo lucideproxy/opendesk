@@ -1,6 +1,10 @@
 package app
 
-import "errors"
+import (
+	"errors"
+
+	"github.com/lucideproxy/opendesk/host/internal/autostart"
+)
 
 func (h *Host) findStartAtLogin() {
 	if !h.options.StartAtLogin {
@@ -15,7 +19,7 @@ func (h *Host) findStartAtLogin() {
 		return
 	}
 	h.startAtLogin = setting
-	h.showStartAtLogin(nil)
+	h.checkStartAtLogin()
 }
 
 func (h *Host) enableStartAtLoginOnce() {
@@ -45,5 +49,23 @@ func (h *Host) showStartAtLogin(changeFailure error) {
 	}
 	h.board.change(func(v *view) {
 		v.canStartAtLogin, v.startAtLogin, v.problems[topicStartAtLogin] = true, enabled, err
+	})
+}
+
+func (h *Host) checkStartAtLogin() {
+	if h.startAtLogin == nil {
+		return
+	}
+	enabled, err := h.startAtLogin.Enabled()
+	waiting := errors.Is(err, autostart.ErrRequiresApproval)
+	if waiting {
+		err = nil
+	}
+	h.board.change(func(v *view) {
+		answered := !waiting && errors.Is(v.problems[topicStartAtLogin], autostart.ErrRequiresApproval)
+		if err != nil || answered || enabled != v.startAtLogin {
+			v.problems[topicStartAtLogin] = err
+		}
+		v.canStartAtLogin, v.startAtLogin = true, enabled
 	})
 }

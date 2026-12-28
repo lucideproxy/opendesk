@@ -80,3 +80,12 @@ func TestHelpDocumentsTheOutput(t *testing.T) {
 		}
 	}
 }
+
+func TestAReleaseReportsItsOwnVersion(t *testing.T) {
+	built := version()
+	t.Cleanup(func() { release = "" })
+	release = "1.2.3-rc.1"
+	if version() != release || built == release {
+		t.Fatalf("version %q, and %q without a release", version(), built)
+	}
+}

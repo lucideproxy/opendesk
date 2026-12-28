@@ -8,11 +8,24 @@ function pixels(value: string): number {
   return Number.parseFloat(value) || 0;
 }
 
+function pictureScale(horizontal: number, vertical: number, fit: string): number {
+  switch (fit) {
+    case "cover":
+      return Math.max(horizontal, vertical);
+    case "none":
+      return 1;
+    case "scale-down":
+      return Math.min(horizontal, vertical, 1);
+    default:
+      return Math.min(horizontal, vertical);
+  }
+}
+
 function pictureSize(frame: Size, picture: Size, fit: string): Size {
   if (fit === "fill") return frame;
   const horizontal = frame.width / picture.width;
   const vertical = frame.height / picture.height;
-  const scale = fit === "cover" ? Math.max(horizontal, vertical) : Math.min(horizontal, vertical);
+  const scale = pictureScale(horizontal, vertical, fit);
   return { width: picture.width * scale, height: picture.height * scale };
 }
 

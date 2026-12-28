@@ -30,7 +30,7 @@ const studio = {
 };
 
 function accountServer() {
-  const account: { session: string | null } = { session: null };
+  const account = { session: null as string | null, failing: false };
   const user = { id: "user-1", email: EMAIL };
   const whenSignedIn = (answer: () => Response) => () =>
     account.session ? answer() : refusal(401, "unauthorized", "sign in first");
@@ -38,7 +38,9 @@ function accountServer() {
     "GET /api/config": () =>
       json({ name: "OpenDesk", routes: ["direct"], signup: false, email: false }),
     "GET /api/auth/get-session": () =>
-      json(account.session && { user, session: { id: account.session, userId: user.id } }),
+      account.failing
+        ? json({ message: "Out of order." }, 500)
+        : json(account.session && { user, session: { id: account.session, userId: user.id } }),
     "POST /api/auth/sign-in/email": (body) => {
       if ((body as { password: string }).password !== "right-test-password") {
         return json({ message: "Invalid email or password" }, 401);
@@ -119,6 +121,23 @@ test("keeps asking for the confirmation while the session is checked again", asy
   await settle();
   expect(sessionChecks(calls)).toBeGreaterThan(before);
   expect(text()).toContain("Open the link we sent to robin@example.com.");
+});
+
+test("offers to try again, not to sign in, when the first session check fails", async () => {
+  window.history.replaceState(null, "", "/machines");
+  const { session } = auth.$store.atoms;
+  if (!session) throw new Error("no session atom");
+  session.set({ ...session.get(), isPending: true });
+  const { account } = accountServer();
+  account.session = crypto.randomUUID();
+  account.failing = true;
+  await render(<App />);
+  await settle(() => auth.$store.notify("$sessionSignal"));
+  await see("Can't load OpenDesk");
+  expect(text()).not.toContain("Sign in");
+  account.failing = false;
+  await click(button("Try again"));
+  await see("Studio Mac");
 });
 
 describe("signing in", () => {

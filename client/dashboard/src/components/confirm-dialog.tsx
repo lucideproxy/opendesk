@@ -1,3 +1,4 @@
+import type { ComponentProps } from "react";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -17,22 +18,23 @@ type ConfirmDialogProps = {
   action: string;
   onConfirm: () => Promise<void>;
   onClose: () => void;
+  finalFocus?: ComponentProps<typeof AlertDialogContent>["finalFocus"];
 };
 
 export function ConfirmDialog(props: ConfirmDialogProps) {
-  const { title, description, action, onConfirm, onClose } = props;
+  const { title, description, action, onConfirm, onClose, finalFocus } = props;
   const task = useTask();
 
   return (
-    <AlertDialog open onOpenChange={(open) => (open ? undefined : onClose())}>
-      <AlertDialogContent>
+    <AlertDialog open onOpenChange={(open) => (open || task.pending ? undefined : onClose())}>
+      <AlertDialogContent finalFocus={finalFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle className="wrap-anywhere">{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         {task.error ? <ErrorNotice message={task.error} /> : null}
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={task.pending}>Cancel</AlertDialogCancel>
           <PendingButton
             variant="destructive"
             pending={task.pending}

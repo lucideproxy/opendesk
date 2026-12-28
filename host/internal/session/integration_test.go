@@ -3,6 +3,7 @@ package session
 import (
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -67,7 +68,7 @@ func TestConnectStreamsVideoAndDeliversInput(t *testing.T) {
 
 	v.sendControl(protocol.Key{Code: "ShiftLeft", Down: true})
 	eventually(t, "a held key", func() bool { return injector.saw("key ShiftLeft true") })
-	h.relay.toHost(protocol.SessionEnd{SessionID: v.session, Attempt: v.attempt, Code: protocol.EndViewerLeft})
+	v.leave()
 	eventually(t, "input to close", injector.isClosed)
 	eventually(t, "capture to close", h.source(t, 0).isClosed)
 	if !injector.saw("key ShiftLeft false") {
@@ -282,6 +283,180 @@ func TestSameUserReplacesOnlyAfterVerification(t *testing.T) {
 	second.awaitVideo()
 	if !injector.saw("key KeyA false") || !injector.isClosed() || !h.source(t, 0).isClosed() {
 		t.Fatal("the first session was not cleaned up before the second one started")
+	}
+}
+
+func (v *testViewer) leave() {
+	v.host.relay.toHost(protocol.SessionEnd{SessionID: v.session, Attempt: v.attempt, Code: protocol.EndViewerLeft})
+}
+
+func (v *testViewer) comeBack() *testViewer {
+	v.t.Helper()
+	v.closePeer()
+	again := v.host.newViewer(v.t, v.grant.Subject)
+	again.key, again.grant = v.key, v.grant
+	again.request()
+	return again
+}
+
+func (h *testHost) hideEnds() {
+	h.relay.tamperWith(func(message protocol.Message) protocol.Message {
+		if _, ended := message.(protocol.SessionEnd); ended {
+			return protocol.ServerPresence{}
+		}
+		return message
+	})
+}
+
+func (v *testViewer) expectStillServed() {
+	v.t.Helper()
+	v.sendControl(protocol.Ping{ID: 1})
+	nextControl[protocol.Pong](v)
+}
+
+func TestAReplacedViewerDoesNotTakeTheSessionBackByItself(t *testing.T) {
+	h := startHost(t)
+	first, second := h.newViewer(t, "user-1"), h.newViewer(t, "user-1")
+	first.connect()
+	first.awaitVideo()
+	h.hideEnds()
+	second.connect()
+	second.awaitVideo()
+	h.relay.tamperWith(nil)
+	first = first.comeBack()
+	first.expectEnd(protocol.EndReplaced)
+	second.expectStillServed()
+
+	first.key = trust.NewSigningKey()
+	first.grant.ViewerKey = first.key.PublicKey()
+	first = first.comeBack()
+	first.answer(first.offered())
+	first.awaitOpen()
+	second.expectEnd(protocol.EndReplaced)
+}
+
+func TestAViewerLostBeforeItsReplacementStaysOut(t *testing.T) {
+	h := startHost(t)
+	first, second := h.newViewer(t, "user-1"), h.newViewer(t, "user-1")
+	h.configure(func(h *testHost) { h.impatient = true })
+	first.connect()
+	first.awaitVideo()
+	first.closePeer()
+	eventually(t, "the first session to be dropped", h.source(t, 0).isClosed)
+	first = first.comeBack()
+	first.answer(first.offered())
+	first.awaitOpen()
+	first.closePeer()
+	eventually(t, "the second session to be dropped", h.source(t, 1).isClosed)
+	second.connect()
+	first = first.comeBack()
+	first.expectEnd(protocol.EndReplaced)
+	second.expectStillServed()
+}
+
+func TestAViewerThatLeftMayComeBack(t *testing.T) {
+	h := startHost(t)
+	v := h.newViewer(t, "user-1")
+	v.connect()
+	v.leave()
+	v = v.comeBack()
+	v.answer(v.offered())
+	v.awaitOpen()
+}
+
+func TestAViewerThatLeftDoesNotTakeTheSessionFromTheNextOne(t *testing.T) {
+	h := startHost(t)
+	first, second := h.newViewer(t, "user-1"), h.newViewer(t, "user-1")
+	first.connect()
+	first.leave()
+	second.connect()
+	second.awaitVideo()
+	first = first.comeBack()
+	first.expectEnd(protocol.EndReplaced)
+	second.expectStillServed()
+
+	first.key = trust.NewSigningKey()
+	first.grant.ViewerKey = first.key.PublicKey()
+	first = first.comeBack()
+	first.answer(first.offered())
+	first.awaitOpen()
+	second.expectEnd(protocol.EndReplaced)
+}
+
+func TestAViewerDisconnectedAtTheComputerStaysOut(t *testing.T) {
+	h := startHost(t)
+	v := h.newViewer(t, "user-1")
+	v.connect()
+	v.awaitVideo()
+	h.hideEnds()
+	h.manager.Disconnect()
+	eventually(t, "the session to end", h.source(t, 0).isClosed)
+	h.relay.tamperWith(nil)
+	v = v.comeBack()
+	v.expectEnd(protocol.EndHostStopped)
+}
+
+func TestAnAnswerAfterBeingReplacedIsRefused(t *testing.T) {
+	h := startHost(t)
+	first, second := h.newViewer(t, "user-1"), h.newViewer(t, "user-1")
+	first.connect()
+	first.awaitVideo()
+	first = first.comeBack()
+	offer := first.offered()
+	second.connect()
+	first.answer(offer)
+	first.expectEnd(protocol.EndReplaced)
+	second.expectStillServed()
+}
+
+func TestOnlyTheLatestEndedViewersAreRemembered(t *testing.T) {
+	var ended endedViewers
+	ended.add("again", protocol.EndReplaced)
+	ended.add("oldest", protocol.EndReplaced)
+	ended.add("again", protocol.EndHostStopped)
+	for index := range maxEndedViewers - 1 {
+		ended.add(strconv.Itoa(index), protocol.EndReplaced)
+	}
+	if _, found := ended.find("oldest"); found || len(ended) != maxEndedViewers {
+		t.Fatalf("remembers %d viewers", len(ended))
+	}
+	if code, found := ended.find("again"); !found || code != protocol.EndHostStopped {
+		t.Fatalf("ended with %q", code)
+	}
+}
+
+func TestACaptureWaitsForTheOneBeforeAnAbandonedAttempt(t *testing.T) {
+	h := startHost(t)
+	closing, closed := make(chan struct{}), make(chan struct{})
+	h.configure(func(h *testHost) {
+		h.prepare = func() *fakeSource {
+			source := newFakeSource()
+			if len(h.sources) == 0 {
+				source.beforeClose = func() {
+					close(closing)
+					time.Sleep(time.Second)
+					close(closed)
+				}
+			}
+			return source
+		}
+	})
+	v := h.newViewer(t, "user-1")
+	v.connect()
+	v.awaitVideo()
+	v = v.comeBack()
+	abandoned := v.offered()
+	v.openPeer()
+	v.answerSilently(abandoned)
+	await(t, closing, "the first capture to stop")
+	h.relay.toHost(protocol.SessionEnd{SessionID: v.session, Attempt: v.attempt, Code: protocol.EndRouteFailed})
+	v = v.comeBack()
+	v.answer(v.offered())
+	h.source(t, 1)
+	select {
+	case <-closed:
+	default:
+		t.Fatal("two captures ran at once")
 	}
 }
 

@@ -7,6 +7,8 @@ git tag v1.2.3
 git push origin v1.2.3
 ```
 
+The server image's `latest` tag moves only when the release has the highest version of all tags without a suffix. A patch for an older line, or an old release that runs again, leaves it alone.
+
 ## Environments and secrets
 
 Create the `release` and `production` environments under **Settings > Environments** before adding any secret, and put each secret in its environment. A repository secret can be read by any workflow in the repository, which defeats the rules below.
@@ -58,7 +60,15 @@ gh secret set CLOUDFLARE_API_TOKEN --env production
 gh secret set CLOUDFLARE_ACCOUNT_ID --env production
 ```
 
-Before the first deploy, create the database with `wrangler d1 create opendesk`, and give the Worker its own `AUTH_SECRET`, `TURN_KEY_ID` and `TURN_KEY_API_TOKEN` with `wrangler secret put`, run from `server/worker`. Those three live on Cloudflare, not on GitHub. Deploying is manual: run the **Deploy** workflow from `main`.
+Before the first deploy, create the database with `wrangler d1 create opendesk`, and give the Worker its own `AUTH_SECRET`, `TURN_KEY_ID` and `TURN_KEY_API_TOKEN` with `wrangler secret put`, run from `server/worker`. Those three live on Cloudflare, not on GitHub.
+
+A deploy replaces the live settings with those in `wrangler.jsonc`, and the one in the repository has no `PUBLIC_ORIGIN`. Unless you commit your own values there, keep a complete copy in the ignored `server/worker/wrangler.local.jsonc`, with your `PUBLIC_ORIGIN`, `database_id`, `EMAIL_FROM`, routes and `SITE` binding, and store it as a variable of the environment. The workflow deploys with that copy, so set it again whenever `wrangler.jsonc` changes. It's a variable and not a secret, so keep secrets out of it.
+
+```sh
+gh variable set WRANGLER_CONFIG --env production < server/worker/wrangler.local.jsonc
+```
+
+Deploying is manual: run the **Deploy** workflow from `main`. It stops before touching the database when `PUBLIC_ORIGIN` is empty.
 
 ## Recommended protection rules
 

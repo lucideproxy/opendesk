@@ -5,6 +5,7 @@ usage="usage: build-app.sh <output-directory> [universal|arm64|amd64]"
 output=${1:?$usage}
 architecture=${2:-universal}
 version=${OPENDESK_VERSION:-0.1.0}
+release=${OPENDESK_RELEASE:-${OPENDESK_VERSION:-}}
 identity=${OPENDESK_SIGNING_IDENTITY:--}
 minimum_macos=13.0
 
@@ -38,7 +39,7 @@ for arch in "${architectures[@]}"; do
   (
     cd "$host"
     CGO_ENABLED=1 GOOS=darwin GOARCH=$arch CC=clang CGO_CFLAGS="$flags" CGO_LDFLAGS="$flags" \
-      go build -trimpath -ldflags "-s -w" -o "$work/opendesk-host-$arch" ./cmd/opendesk-host
+      go build -trimpath -ldflags "-s -w -X main.release=$release" -o "$work/opendesk-host-$arch" ./cmd/opendesk-host
   )
   binaries+=("$work/opendesk-host-$arch")
 done

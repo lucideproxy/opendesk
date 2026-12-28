@@ -62,6 +62,10 @@ async function authenticateUser(
   return user;
 }
 
+function keepSignedIn(context: Context, { renewedCookies }: SignedInUser): void {
+  for (const cookie of renewedCookies) context.header("set-cookie", cookie, { append: true });
+}
+
 async function authenticateProject(
   { database, clock, configuration }: AppDependencies,
   token: string,
@@ -86,11 +90,13 @@ export function requireActor(
     const token = readBearer(context);
     if (token) {
       context.set("actor", await authenticateProject(dependencies, token));
-    } else {
-      const { userId } = await authenticateUser(context, auth, publicOrigin);
-      context.set("actor", { kind: "user", userId });
+      await next();
+      return;
     }
+    const user = await authenticateUser(context, auth, publicOrigin);
+    context.set("actor", { kind: "user", userId: user.userId });
     await next();
+    keepSignedIn(context, user);
   };
 }
 
@@ -100,9 +106,10 @@ export function requireUser(
 ): MiddlewareHandler<UserEnvironment> {
   const { publicOrigin } = dependencies.configuration;
   return async (context, next) => {
-    const { userId, sessionId } = await authenticateUser(context, auth, publicOrigin);
-    context.set("userId", userId);
-    context.set("sessionId", sessionId);
+    const user = await authenticateUser(context, auth, publicOrigin);
+    context.set("userId", user.userId);
+    context.set("sessionId", user.sessionId);
     await next();
+    keepSignedIn(context, user);
   };
 }

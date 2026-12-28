@@ -188,3 +188,13 @@ test("reports when it opens and closes, and cleans up", () => {
   stage.dispose();
   expect(stage.page.surface.querySelector("textarea")).toBeNull();
 });
+
+test("disposing lets go of a modifier that was armed while the keyboard was closed", () => {
+  stage.keyboard.close();
+  stage.keyboard.toggleModifier("MetaLeft");
+  stage.dispose();
+  expect(stage.keyboardStates.slice(-2)).toEqual([
+    { open: false, modifiers: ["MetaLeft"] },
+    { open: false, modifiers: [] },
+  ]);
+});

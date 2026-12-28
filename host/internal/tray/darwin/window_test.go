@@ -4,6 +4,7 @@ package darwin
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -129,6 +130,66 @@ func TestSettingsSwitchesAndButtonsWork(t *testing.T) {
 	r.ExpectAnyOrder(t, "remove one", "unpair")
 }
 
+func TestASwitchShowsTheSettingAndNotTheClick(t *testing.T) {
+	target, r := newRecordedTray()
+	state := tray.State{Server: server, CanStartAtLogin: true}
+	target.Update(state)
+	var refused, changed string
+	onWindows(t, target, func(built appWindows) {
+		built.settings.fill(panel.SettingsPage(words, state))
+		built.settings.click("Start at login")
+		built.settings.fill(panel.SettingsPage(words, state))
+		refused = built.settings.describe()
+		state.StartAtLogin = true
+		built.settings.fill(panel.SettingsPage(words, state))
+		changed = built.settings.describe()
+	})
+	describes(t, refused, "switch Start at login off")
+	describes(t, changed, "switch Start at login on")
+	r.Expect(t, "start at login true")
+}
+
+func TestTypingContinuesWhereItWasWhenTheWindowChanges(t *testing.T) {
+	state := tray.State{NeedsServer: true, CanChangeServer: true}
+	var got string
+	onWindows(t, New(), func(built appWindows) {
+		built.home.fill(homeWith(state, panel.ServerForm{}))
+		built.home.typeText("desk.exam")
+		built.home.fill(homeWith(state, panel.ServerForm{Failure: "That server didn't answer."}))
+		built.home.typeText("ple.com")
+		got = built.home.describe()
+	})
+	describes(t, got, "field desk.example.com")
+}
+
+func TestFocusStaysOnTheSameControlWhenTheWindowChanges(t *testing.T) {
+	one, two := tray.Access{ID: "one", Name: "Chrome"}, tray.Access{ID: "two", Name: "Safari"}
+	state := tray.State{Server: server, CanStartAtLogin: true, Access: []tray.Access{one, two}}
+	var got []string
+	onWindows(t, New(), func(built appWindows) {
+		show := func() { built.settings.fill(panel.SettingsPage(words, state)) }
+		see := func() { got = append(got, built.settings.focused()) }
+		show()
+		built.settings.focus("Remove…")
+		see()
+		state.Access = []tray.Access{two, one}
+		show()
+		see()
+		state.Access = []tray.Access{two}
+		show()
+		see()
+		built.settings.focus("Start at login")
+		see()
+		state.StartAtLogin = true
+		show()
+		see()
+	})
+	want := []string{"Remove… one", "Remove… one", "Remove… two", " true", " false"}
+	if !slices.Equal(got, want) {
+		t.Errorf("focused %q instead of %q", got, want)
+	}
+}
+
 func TestTheAppHasTheUsualMenus(t *testing.T) {
 	var got string
 	onMain(func() { got = describeMenus() })
@@ -136,6 +197,12 @@ func TestTheAppHasTheUsualMenus(t *testing.T) {
 		"OpenDesk > Settings… [,] openSettings", "OpenDesk > Hide OpenDesk [h] hide:", "OpenDesk > Quit OpenDesk [q] terminate:",
 		"Edit > Cut [x] cut:", "Edit > Copy [c] copy:", "Edit > Paste [v] paste:", "Edit > Select All [a] selectAll:",
 		"Edit > Undo [z] undo:", "Window > Close [w] performClose:", "Window > OpenDesk [0] openHome")
+}
+
+func TestComingBackToTheAppChecksStartAtLogin(t *testing.T) {
+	target, r := newRecordedTray()
+	target.becameActive()
+	r.Expect(t, "check start at login")
 }
 
 func TestAnswersReachTheWindow(t *testing.T) {

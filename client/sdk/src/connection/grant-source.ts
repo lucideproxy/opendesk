@@ -52,8 +52,9 @@ export class GrantSource {
     const expired = delay(timeoutMs, AbortSignal.any([signal, answered.signal])).then(() => {
       throw expiry;
     });
+    const ask = async () => getGrant({ viewerKey });
     try {
-      return await Promise.race([getGrant({ viewerKey }), expired]);
+      return await Promise.race([ask(), expired]);
     } catch (cause) {
       if (cause === expiry) throw cause;
       throw new OpenDeskError("grant-failed", "getGrant did not return a grant", { cause });

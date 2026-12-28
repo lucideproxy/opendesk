@@ -63,6 +63,7 @@ export class ViewerSession {
       ? null
       : new ViewportReporter({
           video: options.video,
+          input: options.input,
           isPaused: () => this.live?.keyboard?.isOpen ?? false,
           send: (message) => this.peerChannels?.sendControl(message),
         });

@@ -28,6 +28,8 @@ type Manager struct {
 	pending      []*attempt
 	vacated      <-chan struct{}
 	grants       grantLimiter
+	served       viewer
+	ended        endedViewers
 }
 
 func NewManager(config Config) *Manager {
@@ -58,6 +60,7 @@ func (m *Manager) Handle(message protocol.Message) { m.post(func() { m.receive(m
 func (m *Manager) Disconnect() {
 	m.post(func() {
 		if m.active != nil {
+			m.ended.add(m.active.viewer.ViewerKey, protocol.EndHostStopped)
 			m.end(m.active, protocol.EndHostStopped)
 		}
 	})
@@ -143,6 +146,11 @@ func (m *Manager) request(request protocol.SessionRequest) {
 		m.reject(requested, protocol.RejectInternal)
 		return
 	}
+	if code, ended := m.ended.find(admitted.ViewerKey); ended {
+		m.config.Log.Info("told a returning viewer that its session is over", "session", request.SessionID, "code", code)
+		m.sendEnd(requested, code)
+		return
+	}
 	if m.busyFor(admitted) {
 		m.reject(requested, protocol.RejectBusy)
 		return
@@ -196,6 +204,10 @@ func (m *Manager) answer(message protocol.SessionAnswer) {
 		m.end(a, protocol.EndTampered)
 		return
 	}
+	if code, ended := m.ended.find(a.viewer.ViewerKey); ended {
+		m.end(a, code)
+		return
+	}
 	if m.busyFor(a.viewer) {
 		m.drop(a)
 		m.reject(a.id, protocol.RejectBusy)
@@ -224,7 +236,11 @@ func (m *Manager) promote(a *attempt) {
 			m.end(previous, protocol.EndReplaced)
 		}
 	}
-	m.active = a
+	if m.served.ViewerKey != a.viewer.ViewerKey && m.served.isSameUserAs(a.viewer) {
+		m.ended.add(m.served.ViewerKey, protocol.EndReplaced)
+	}
+	a.previous = m.vacated
+	m.active, m.served = a, a.viewer
 }
 
 func (m *Manager) connectionChanged(a *attempt, state webrtc.PeerConnectionState) {
@@ -240,7 +256,7 @@ func (m *Manager) connectionChanged(a *attempt, state webrtc.PeerConnectionState
 		a.deadline.Stop()
 		a.log.Info("viewer connected", "viewer", a.viewer.name)
 		m.config.OnViewer(a.viewer.name)
-		a.stream(m.vacated, func(err error) { m.post(func() { m.captureFailed(a, err) }) })
+		a.stream(func(err error) { m.post(func() { m.captureFailed(a, err) }) })
 	case webrtc.PeerConnectionStateDisconnected:
 		a.input.release()
 	case webrtc.PeerConnectionStateFailed, webrtc.PeerConnectionStateClosed:
@@ -323,7 +339,11 @@ func (m *Manager) find(id sessionID) *attempt {
 
 func (m *Manager) end(a *attempt, code protocol.EndCode) {
 	m.drop(a)
-	m.send(protocol.SessionEnd{SessionID: a.id.session, Attempt: a.id.attempt, Code: code})
+	m.sendEnd(a.id, code)
+}
+
+func (m *Manager) sendEnd(id sessionID, code protocol.EndCode) {
+	m.send(protocol.SessionEnd{SessionID: id.session, Attempt: id.attempt, Code: code})
 }
 
 func (m *Manager) endAll() {

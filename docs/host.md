@@ -44,7 +44,7 @@ Each operating system implements the interfaces in `host/internal/media`, `host/
 
 - `Autostart` returns `errors.ErrUnsupported` when the host can't register itself, for example when it runs outside an app bundle. The settings window then leaves the option out.
 - On Windows it's an entry in the account's `Run` key. Turning OpenDesk off in Task Manager or the Windows settings counts as off here too.
-- The host turns it on once, right after its first successful pairing, because people pair a machine to reach it later. After that only the settings window changes it.
+- The host turns it on once, right after its first successful pairing, because people pair a machine to reach it later. After that only the settings window changes it. Uninstalling on Windows removes the entry, and when the settings are kept, installing again puts it back.
 
 ## Command line
 

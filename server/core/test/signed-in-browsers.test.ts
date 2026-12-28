@@ -1,5 +1,6 @@
 import { expect, mock, test } from "bun:test";
 import { generateSigningKey, signGrant } from "@opendesk/grants";
+import { removeAccessOfSession, signOutBrowser } from "../src/auth/browser-access.ts";
 import { cleanUp } from "../src/cleanup.ts";
 import * as schema from "../src/database/schema.ts";
 import { admit, confirmGrant } from "../src/signaling/admission.ts";
@@ -102,6 +103,45 @@ test("cleaning up tells the machines which sign-ins have expired", async () => {
   await cleanUp({ database, hub: { disconnectIssuer } }, LATER);
   expect(disconnectIssuer.mock.calls).toEqual([[MACHINE, "phone"]]);
   expect(await keysLeft()).toEqual(["from before", "laptop"]);
+});
+
+function hubFailingOnce() {
+  let failures = 1;
+  return {
+    disconnectIssuer: mock((_machineId: string, _issuer: string) => {
+      failures -= 1;
+      return failures < 0 ? Promise.resolve() : Promise.reject(new Error("unreachable"));
+    }),
+  };
+}
+
+test("cleaning up tells the machines about a sign-out that didn't reach them", async () => {
+  const { database, signIn, register } = await createAccount();
+  await signIn("long", 24);
+  await register("phone", "long");
+  await database.delete(schema.session);
+  const services = { database, hub: hubFailingOnce() };
+  await expect(removeAccessOfSession(services, { id: "long", userId: USER })).rejects.toThrow();
+  await cleanUp(services, NOW);
+  expect(services.hub.disconnectIssuer.mock.calls).toEqual([
+    [MACHINE, "phone"],
+    [MACHINE, "phone"],
+  ]);
+  expect(await database.select().from(schema.devices)).toEqual([]);
+});
+
+test("removing a browser can be repeated when a machine wasn't reached", async () => {
+  const { database, signIn, register } = await createAccount();
+  await signIn("long", 24);
+  await register("phone", "long");
+  const services = { database, hub: hubFailingOnce() };
+  const phone = { userId: USER, key: "phone" };
+  await expect(signOutBrowser(services, phone)).rejects.toThrow();
+  expect(await findSignedInBrowser(database, phone, NOW)).toBeNull();
+  expect(await signOutBrowser(services, phone)).toBe(true);
+  expect(services.hub.disconnectIssuer).toHaveBeenCalledTimes(2);
+  expect(await database.select().from(schema.devices)).toEqual([]);
+  expect(await signOutBrowser(services, phone)).toBe(false);
 });
 
 test("an open connection can't start sessions once its sign-in has expired", async () => {

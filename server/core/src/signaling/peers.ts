@@ -1,9 +1,8 @@
 export type ViewerSession = { id: string; attempt: number; leaseId: string | null };
 
-type PeerBase = { id: string; machineId: string; ready: boolean };
+type PeerBase = { id: string; machineId: string; ready: boolean; pingedAt: number };
 export type HostPeer = PeerBase & {
   role: "host";
-  pingedAt: number;
   revokedBeforeReady: string[];
   disconnectBeforeReady: boolean;
 };

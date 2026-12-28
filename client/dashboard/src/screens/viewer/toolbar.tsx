@@ -10,7 +10,8 @@ import {
   Power,
   SlidersHorizontal,
 } from "lucide-react";
-import type { ComponentProps, MouseEvent, Ref, RefObject } from "react";
+import { type ComponentProps, type MouseEvent, type Ref, type RefObject, useState } from "react";
+import { flushSync } from "react-dom";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Link } from "../../components/link.tsx";
@@ -64,11 +65,17 @@ function Tool({ icon: Icon, className, children, ...rest }: ToolProps) {
 export function Toolbar(props: ToolbarProps) {
   const { viewOnly, canControl, statsOpen, fullscreen, onDone } = props;
   const watching = viewOnly || !canControl;
+  const [qualityKeepsFocus, setQualityKeepsFocus] = useState(true);
+
+  function returnToScreen() {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    onDone();
+  }
 
   function thenReturnToScreen(action: () => void) {
     return (event: MouseEvent) => {
-      action();
-      if (event.detail > 0) onDone();
+      flushSync(action);
+      if (event.detail > 0) returnToScreen();
     };
   }
 
@@ -104,9 +111,22 @@ export function Toolbar(props: ToolbarProps) {
         >
           Lock pointer
         </Tool>
-        <Popover open={props.qualityOpen} onOpenChange={props.onQuality}>
+        <Popover
+          open={props.qualityOpen}
+          onOpenChange={(open, { reason, event }) => {
+            const closedByPointer = !open && reason === "trigger-press" && event.detail > 0;
+            setQualityKeepsFocus(!closedByPointer);
+            props.onQuality(open);
+            if (closedByPointer) returnToScreen();
+          }}
+        >
           <PopoverTrigger render={<Tool icon={SlidersHorizontal}>Quality</Tool>} />
-          <PopoverContent container={props.stage} aria-label="Quality" sideOffset={14}>
+          <PopoverContent
+            container={props.stage}
+            aria-label="Quality"
+            sideOffset={14}
+            finalFocus={qualityKeepsFocus}
+          >
             <QualityPanel choices={props.choices} onChoose={props.onChoose} />
           </PopoverContent>
         </Popover>

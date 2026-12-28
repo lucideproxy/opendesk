@@ -115,7 +115,8 @@ final class PeerAttempt {
     case .candidate(let shared): matches(shared.sessionId, shared.attempt)
     case .reject(let reject): matches(reject.sessionId, reject.attempt)
     case .end(let ending): matches(ending.sessionId, ending.attempt)
-    case .problem(let problem): problem.sessionId.map { $0 == identity.sessionId } ?? true
+    case .problem(let problem):
+      matches(problem.sessionId ?? identity.sessionId, problem.attempt ?? request.attempt)
     case .ready, .presence: true
     }
   }

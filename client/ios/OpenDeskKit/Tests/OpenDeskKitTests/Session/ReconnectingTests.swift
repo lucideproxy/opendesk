@@ -25,6 +25,21 @@ struct ReconnectingTests {
     #expect(stage.session.state.isConnected)
   }
 
+  @Test func onlyConnectingAgainMakesANewKey() async throws {
+    try await stage.connect()
+    stage.peer.onEvent(.state(.failed))
+    stage.scheduler.advance(by: 0.25)
+    try await stage.connect()
+    stage.session.pause()
+    stage.session.resume()
+    try await stage.connect()
+    #expect(Set(stage.viewerKeys.map(\.text)).count == 1)
+    try stage.reply("session.end", ["code": .string("replaced")])
+    stage.session.start()
+    #expect(stage.viewerKeys.count == 4)
+    #expect(Set(stage.viewerKeys.map(\.text)).count == 2)
+  }
+
   @Test func aShortInterruptionIsWaitedOut() async throws {
     try await stage.connect()
     stage.peer.onEvent(.state(.disconnected))
@@ -86,6 +101,17 @@ struct ReconnectingTests {
     #expect(stage.session.state == .closed(.failed(failure)))
     stage.scheduler.advance(by: 60)
     #expect(stage.sockets.count == 1)
+  }
+
+  @Test func aServerThatForgetsTheComputerWhileReconnectingIsAskedAgain() async throws {
+    try await stage.connect()
+    stage.socket.onEvent(.ended(.closed(code: 1001)))
+    stage.scheduler.advance(by: 1)
+    stage.socket.onEvent(.ended(.refused(status: 404)))
+    #expect(stage.session.state == .reconnecting(nil, retry: 2))
+    stage.scheduler.advance(by: 1)
+    try await stage.connect()
+    #expect(stage.session.state.isConnected)
   }
 
   @Test func removedAccessCountsForEveryAttempt() async throws {
@@ -150,6 +176,18 @@ struct ReconnectingTests {
     #expect(stage.session.state == .reconnecting(nil, retry: 0))
     try await stage.connect()
     #expect(stage.session.state.isConnected)
+  }
+
+  @Test func aSessionTakenOverWhilePausedStaysWithTheOtherDevice() async throws {
+    try await stage.connect()
+    stage.session.pause()
+    stage.session.resume()
+    try stage.ready()
+    try stage.reply("session.end", ["code": .string("replaced")])
+    #expect(stage.session.state == .closed(.failed(.replaced)))
+    stage.scheduler.advance(by: 60)
+    stage.session.resume()
+    #expect(stage.sockets.count == 2)
   }
 
   @Test func pausingAClosedSessionDoesNotReviveIt() async throws {

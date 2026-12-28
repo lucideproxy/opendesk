@@ -95,6 +95,8 @@ func (f *fakeInjector) isClosed() bool {
 func (f *fakeInjector) saw(event string) bool { return slices.Contains(f.recorded(), event) }
 
 type fakeSource struct {
+	beforeClose func()
+
 	startErr error
 	failed   chan error
 	wantKey  chan struct{}
@@ -191,6 +193,9 @@ func (f *fakeSource) SetMaxSize(size media.Size, keep bool) {
 func (f *fakeSource) Failed() <-chan error { return f.failed }
 
 func (f *fakeSource) Close() error {
+	if f.beforeClose != nil {
+		f.beforeClose()
+	}
 	f.lock.Lock()
 	f.closed = true
 	stop := f.stop

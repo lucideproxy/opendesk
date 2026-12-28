@@ -132,6 +132,13 @@ func (t *Tray) render() {
 	t.guide.Review(state, missing)
 }
 
+func (t *Tray) becameActive() {
+	if check := t.effects.Actions.CheckStartAtLogin; check != nil {
+		check()
+	}
+	t.render()
+}
+
 func (t *Tray) submitServer(address string) {
 	state, running := t.current()
 	set, answers := t.effects.Actions.SetServer, t.answers
@@ -147,6 +154,11 @@ func (t *Tray) submitServer(address string) {
 //export trayRender
 func trayRender(handle C.uintptr_t) {
 	cgo.Handle(handle).Value().(*Tray).render()
+}
+
+//export trayBecameActive
+func trayBecameActive(handle C.uintptr_t) {
+	cgo.Handle(handle).Value().(*Tray).becameActive()
 }
 
 //export trayItemChosen

@@ -3,7 +3,7 @@ import { CLOSE } from "./close-codes.ts";
 import type { HostPeer, Peer, RoomConnection, ViewerPeer } from "./peers.ts";
 import { findSession } from "./viewer-sessions.ts";
 
-const HOST_SILENCE_LIMIT_MS = 90_000;
+const SILENCE_LIMIT_MS = 90_000;
 
 export type Member<P extends Peer> = { connection: RoomConnection; peer: P };
 
@@ -39,14 +39,8 @@ export class RoomMembers {
   }
 
   liveHost(): Member<HostPeer> | undefined {
-    const oldest = this.#clock.now().getTime() - HOST_SILENCE_LIMIT_MS;
-    let live: Member<HostPeer> | undefined;
-    for (const host of this.hosts().filter(({ peer }) => peer.ready)) {
-      const pongAt = host.connection.automaticPongAt?.() ?? 0;
-      if (Math.max(host.peer.pingedAt, pongAt) >= oldest) live = host;
-      else host.connection.close(CLOSE.unresponsive.code, CLOSE.unresponsive.reason);
-    }
-    return live;
+    const ready = this.hosts().filter(({ peer }) => peer.ready);
+    return ready.filter((host) => this.#answers(host)).at(-1);
   }
 
   viewerOf(sessionId: string): Member<ViewerPeer> | undefined {
@@ -59,9 +53,22 @@ export class RoomMembers {
     );
   }
 
+  liveHolderOf(leaseId: string): Member<ViewerPeer> | undefined {
+    const holder = this.holderOf(leaseId);
+    return holder && this.#answers(holder) ? holder : undefined;
+  }
+
   viewerAt(viewerId: string, sessionId: string, attempt: number): Member<ViewerPeer> | undefined {
     return this.viewers().find(
       ({ peer }) => peer.id === viewerId && findSession(peer, sessionId)?.attempt === attempt,
     );
+  }
+
+  #answers({ connection, peer }: Member<Peer>): boolean {
+    const pongAt = connection.automaticPongAt?.() ?? 0;
+    const silentFor = this.#clock.now().getTime() - Math.max(peer.pingedAt, pongAt);
+    if (silentFor <= SILENCE_LIMIT_MS) return true;
+    connection.close(CLOSE.unresponsive.code, CLOSE.unresponsive.reason);
+    return false;
   }
 }

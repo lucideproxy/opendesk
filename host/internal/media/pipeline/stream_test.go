@@ -135,6 +135,50 @@ func TestBrokenEncoderIsReplaced(t *testing.T) {
 	})
 }
 
+func TestKeyframeRequestDoesNotCancelTheRestartOfTheEncoder(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		created := 0
+		_, source, recorded := startStillScreen(t, func(EncoderSettings) (Encoder[*fakeSurface], error) {
+			created++
+			if created == 1 {
+				return brokenEncoder(), nil
+			}
+			return fakeEncoder{}, nil
+		})
+		time.Sleep(50 * time.Millisecond)
+		source.RequestKeyframe()
+		time.Sleep(RetryDelay)
+		mediatest.MustClose(t, source)
+		if frames := recorded.Since(0); created != 2 || len(frames) != 1 || !frames[0].Keyframe {
+			t.Fatalf("created %d encoders and delivered %d frames", created, len(frames))
+		}
+	})
+}
+
+func TestIgnoredKeyframeRequestIsRepeatedOnAStillScreen(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		encoder := &scriptedEncoder{}
+		ignored := 0
+		encoder.respond = func(call int) (AccessUnit, error) {
+			forced := encoder.forced[call]
+			if forced && call > 0 && ignored < 2 {
+				ignored++
+				forced = false
+			}
+			return AccessUnit{Data: []byte{1}, Keyframe: forced}, nil
+		}
+		_, source, recorded := startStillScreen(t, func(EncoderSettings) (Encoder[*fakeSurface], error) { return encoder, nil })
+		time.Sleep(5 * time.Second)
+		before := recorded.Count()
+		source.RequestKeyframe()
+		time.Sleep(100 * time.Millisecond)
+		mediatest.MustClose(t, source)
+		if frames := recorded.Since(before); len(frames) != 3 || !frames[2].Keyframe {
+			t.Fatalf("answered with %d frames", len(frames))
+		}
+	})
+}
+
 func TestEncoderThatCannotBeRecreatedFailsTheSource(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		broken := false
@@ -153,6 +197,36 @@ func TestEncoderThatCannotBeRecreatedFailsTheSource(t *testing.T) {
 			t.Fatal("the screen is still captured after the encoder gave up")
 		}
 		mediatest.MustClose(t, source)
+	})
+}
+
+func TestAPictureLostWithItsAdapterIsNotRetried(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		lost := false
+		screen, source, recorded := startStillScreen(t, func(EncoderSettings) (Encoder[*fakeSurface], error) {
+			return &scriptedEncoder{respond: func(int) (AccessUnit, error) {
+				if lost {
+					return AccessUnit{}, ErrPictureLost
+				}
+				return AccessUnit{Data: []byte{1}, Keyframe: true}, nil
+			}}, nil
+		})
+		time.Sleep(5 * time.Second)
+		before := recorded.Count()
+		lost = true
+		for range 3 {
+			source.RequestKeyframe()
+			time.Sleep(RecoveryWindow)
+		}
+		mediatest.AssertNoFailure(t, source)
+		lost = false
+		screen.show()
+		synctest.Wait()
+		if frames := recorded.Since(before); len(frames) != 1 || !frames[0].Keyframe {
+			t.Fatalf("a new picture produced %d frames", len(frames))
+		}
+		mediatest.MustClose(t, source)
+		assertReleasedOnce(t, screen.pictures())
 	})
 }
 

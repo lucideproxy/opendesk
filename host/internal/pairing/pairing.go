@@ -14,6 +14,7 @@ import (
 const (
 	Lifetime           = 5 * time.Minute
 	pollInterval       = 2 * time.Second
+	expiryGrace        = requestTimeout
 	maxLookupConflicts = 5
 )
 
@@ -32,6 +33,7 @@ type Pending struct {
 	pairingID string
 	pollToken string
 	interval  time.Duration
+	grace     time.Duration
 }
 
 func Begin(ctx context.Context, server string, candidate Candidate) (*Pending, error) {
@@ -75,12 +77,12 @@ func begin(ctx context.Context, client api, candidate Candidate) (*Pending, erro
 	return &Pending{
 		Code: code, ExpiresAt: expiresAt,
 		api: client, prover: prover, host: host,
-		pairingID: created.PairingID, pollToken: created.PollToken, interval: pollInterval,
+		pairingID: created.PairingID, pollToken: created.PollToken, interval: pollInterval, grace: expiryGrace,
 	}, nil
 }
 
 func (p *Pending) Wait(ctx context.Context) (trust.Issuer, error) {
-	ctx, cancel := context.WithDeadlineCause(ctx, p.ExpiresAt, ErrExpired)
+	ctx, cancel := context.WithDeadlineCause(ctx, p.ExpiresAt.Add(p.grace), ErrExpired)
 	defer cancel()
 	delay := p.interval
 	for {
@@ -90,7 +92,7 @@ func (p *Pending) Wait(ctx context.Context) (trust.Issuer, error) {
 		case <-time.After(delay):
 		}
 		status, err := p.api.status(ctx, p.pairingID, p.pollToken)
-		delay = max(p.interval, retryAfter(err))
+		delay = max(p.interval, min(retryAfter(err), time.Until(p.ExpiresAt)+p.interval))
 		if err := pollFailure(err); err != nil {
 			return trust.Issuer{}, err
 		}

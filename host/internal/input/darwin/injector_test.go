@@ -43,6 +43,39 @@ func TestLosingPermissionStopsEveryOperation(t *testing.T) {
 	}
 }
 
+func TestReleasesWithoutPermissionHappenOnceItReturns(t *testing.T) {
+	injector, mac := newTestInjector(t)
+	must(t, injector.Key("MetaLeft", true))
+	must(t, injector.Button(input.ButtonLeft, true))
+	mac.take()
+	mac.trusted = false
+	for range 2 {
+		if err := injector.Button(input.ButtonLeft, false); !errors.Is(err, input.ErrPermission) {
+			t.Errorf("button error %v", err)
+		}
+		if err := injector.Key("MetaLeft", false); !errors.Is(err, input.ErrPermission) {
+			t.Errorf("key error %v", err)
+		}
+	}
+	if posted := mac.take(); len(posted) != 0 {
+		t.Fatalf("posted %+v without permission", posted)
+	}
+
+	mac.trusted = true
+	must(t, injector.MoveTo(0.5, 0.5))
+	posted := mac.take()
+	if len(posted) != 3 || posted[0].kind != leftUp || posted[1].keyCode != 55 || posted[1].flags != 0 {
+		t.Fatalf("released as %+v", posted)
+	}
+	if posted[2].kind != mouseMoved || posted[2].flags != 0 {
+		t.Errorf("moved as %+v", posted[2])
+	}
+	must(t, injector.Key("KeyQ", true))
+	if pressed := only(t, mac); pressed.keyCode != 12 || pressed.flags != 0 {
+		t.Errorf("pressed as %+v", pressed)
+	}
+}
+
 func TestCloseReleasesEverythingHeld(t *testing.T) {
 	mac := newFakeMac()
 	injector, err := newInjector(mac.system())

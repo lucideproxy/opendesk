@@ -188,8 +188,12 @@ func TestTheCodecIsNotBlamedForTheGraphicsAdapter(t *testing.T) {
 				bench := newBench()
 				bench.add("codec").prepare = test.prepare
 				encoder := bench.encoder(t)
-				if _, err := encoder.Encode(surface.OnDevice(full, test.hardware, func() {}), false); err == nil {
+				_, err := encoder.Encode(surface.OnDevice(full, test.hardware, func() {}), false)
+				if err == nil {
 					t.Fatal("a broken picture was encoded")
+				}
+				if errors.Is(err, pipeline.ErrPictureLost) != test.hardware.lost {
+					t.Errorf("reported as %v", err)
 				}
 				encoder.Close()
 				if !bench.history.trusts("codec") {

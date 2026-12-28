@@ -16,8 +16,9 @@ const SYSTEMS = [
   [/Linux/, "Linux"],
 ] as const;
 
-export function browserLabel(userAgent: string): string {
+export function browserLabel(userAgent: string, maxTouchPoints = 0): string {
   const browser = BROWSERS.find(([pattern]) => pattern.test(userAgent))?.[1] ?? "Browser";
-  const system = SYSTEMS.find(([pattern]) => pattern.test(userAgent))?.[1];
+  const isTabletAsMac = userAgent.includes("Macintosh") && maxTouchPoints > 1;
+  const system = isTabletAsMac ? "iPad" : SYSTEMS.find(([pattern]) => pattern.test(userAgent))?.[1];
   return system ? `${browser} on ${system}` : browser;
 }

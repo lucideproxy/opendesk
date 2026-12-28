@@ -35,6 +35,12 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-workspace
+      - name: Use the production configuration
+        if: vars.WRANGLER_CONFIG != ''
+        working-directory: server/worker
+        env:
+          WRANGLER_CONFIG: ${{ vars.WRANGLER_CONFIG }}
+        run: printf '%s\n' "$WRANGLER_CONFIG" > wrangler.jsonc
       - run: bun run --filter @opendesk/dashboard build
       - working-directory: server/worker
         env:

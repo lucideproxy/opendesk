@@ -89,6 +89,19 @@ struct ConnectingTests {
     #expect(stage.socket.isClosed)
   }
 
+  @Test func aLateErrorForAnEarlierAttemptIsIgnored() async throws {
+    stage.session.start()
+    try stage.ready(["direct", "coturn"])
+    stage.scheduler.advance(by: 4)
+    #expect(stage.request.integer("attempt") == 2)
+    for code in ["route-unavailable", "rate-limited"] {
+      try stage.reply(
+        "server.error",
+        ["code": .string(code), "message": .string(""), "attempt": .number(1)])
+    }
+    #expect(stage.session.state == .connecting(.coturn))
+  }
+
   @Test func theRouteThatWorkedLastTimeGoesFirst() async throws {
     stage.routes.remembered[stage.machineId] = .cloudflare
     stage.session.start()

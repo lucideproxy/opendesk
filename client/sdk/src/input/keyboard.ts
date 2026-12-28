@@ -7,6 +7,7 @@ type ModifierState = Pick<
 
 const MODIFIER = /^(Shift|Control|Alt|Meta)(Left|Right)$/;
 const META = /^Meta(Left|Right)$/;
+const CONTROL_KEYS = ["ControlLeft", "ControlRight", "AltRight"];
 const FORWARDABLE = /^[A-Za-z0-9]{1,32}$/;
 
 function isApple(): boolean {
@@ -39,6 +40,10 @@ export class KeyboardTracker {
 
   get isHolding(): boolean {
     return this.held.size > 0;
+  }
+
+  get isHoldingControl(): boolean {
+    return CONTROL_KEYS.some((code) => this.held.has(code));
   }
 
   track(event: KeyboardEvent): void {

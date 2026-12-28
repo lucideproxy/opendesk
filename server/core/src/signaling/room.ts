@@ -202,10 +202,8 @@ export class SignalingRoom {
   }
 
   #pong(connection: RoomConnection): void {
-    const { peer } = connection;
-    if (peer.role === "host") {
-      connection.savePeer({ ...peer, pingedAt: this.#services.clock.now().getTime() });
-    }
+    const pingedAt = this.#services.clock.now().getTime();
+    connection.savePeer({ ...connection.peer, pingedAt });
     connection.send("pong");
   }
 

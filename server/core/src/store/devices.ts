@@ -55,24 +55,20 @@ export async function endSessionOfDevice(
   { userId, key }: { userId: string; key: string },
 ): Promise<string | null> {
   const [found] = await database
-    .select({ id: session.id })
+    .select({ sessionId: devices.sessionId })
     .from(devices)
-    .innerJoin(session, eq(session.id, devices.sessionId))
     .where(and(eq(devices.userId, userId), eq(devices.key, key)));
-  if (!found) return null;
-  await database.delete(session).where(eq(session.id, found.id));
-  return found.id;
+  if (!found?.sessionId) return null;
+  await database.delete(session).where(eq(session.id, found.sessionId));
+  return found.sessionId;
 }
 
-export async function deleteDevicesOfSession(
-  database: Database,
-  sessionId: string,
-): Promise<string[]> {
-  const deleted = await database
-    .delete(devices)
-    .where(eq(devices.sessionId, sessionId))
-    .returning({ key: devices.key });
-  return deleted.map(({ key }) => key);
+export async function listKeysOfSession(database: Database, sessionId: string): Promise<string[]> {
+  const found = await database
+    .select({ key: devices.key })
+    .from(devices)
+    .where(eq(devices.sessionId, sessionId));
+  return found.map(({ key }) => key);
 }
 
 export type OwnedKey = { userId: string; key: string };

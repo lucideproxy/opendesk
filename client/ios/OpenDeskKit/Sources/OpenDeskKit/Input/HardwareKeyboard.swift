@@ -12,6 +12,7 @@ public struct KeyboardFlags: Equatable, Sendable {
 
 @MainActor
 public final class HardwareKeyboard {
+  var isEnabled = true
   private let output: any RemoteInput
   private let repeating: OneShot
   private var held: [KeyCode] = []
@@ -43,11 +44,16 @@ public final class HardwareKeyboard {
     held.removeAll()
   }
 
+  func startOver() {
+    forgetHeld()
+    isCapsLocked = false
+  }
+
   private func follow(_ flags: KeyboardFlags, changing: KeyCode) {
     for code in held where code != changing {
       if let modifier = ModifierKey(code), !flags.modifiers.contains(modifier) { release(code) }
     }
-    guard flags.isCapsLocked != isCapsLocked else { return }
+    guard isEnabled, flags.isCapsLocked != isCapsLocked else { return }
     isCapsLocked = flags.isCapsLocked
     output.send(.key(.capsLock, isDown: true))
     output.send(.key(.capsLock, isDown: false))

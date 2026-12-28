@@ -1,4 +1,5 @@
 import type { Machine } from "@opendesk/protocol";
+import { type RefObject, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { endSessions, removeMachine, renameMachine } from "../../api/machines.ts";
 import { ConfirmDialog } from "../../components/confirm-dialog.tsx";
@@ -32,6 +33,7 @@ export function RenameDialog({ machine, onClose, onDone }: DialogProps) {
       title="Rename machine"
       onSubmit={submit}
       onClose={onClose}
+      pending={task.pending}
       action={
         <PendingButton type="submit" pending={task.pending}>
           Save
@@ -50,15 +52,21 @@ export function RenameDialog({ machine, onClose, onDone }: DialogProps) {
   );
 }
 
-export function RemoveDialog({ machine, onClose, onDone }: DialogProps) {
+type RemoveDialogProps = DialogProps & { heading: RefObject<HTMLElement | null> };
+
+export function RemoveDialog({ machine, heading, onClose, onDone }: RemoveDialogProps) {
+  const removed = useRef(false);
+
   return (
     <ConfirmDialog
       title={`Remove ${machine.name}?`}
       description="You'll have to pair it again to use it."
       action="Remove"
+      finalFocus={() => (removed.current ? heading.current : true)}
       onClose={onClose}
       onConfirm={async () => {
         await removeMachine(machine.id);
+        removed.current = true;
         await onDone();
       }}
     />

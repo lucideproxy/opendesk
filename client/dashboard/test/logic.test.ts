@@ -63,4 +63,14 @@ describe("browser label", () => {
     expect(browserLabel(`${phone} CriOS/140.0 Safari/604.1`)).toBe("Chrome on iPhone");
     expect(browserLabel("curl/8")).toBe("Browser");
   });
+
+  test("tells an iPad from the Mac it claims to be", () => {
+    const safari =
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/19.0 Safari/605.1.15";
+    expect(browserLabel(safari, 5)).toBe("Safari on iPad");
+    expect(browserLabel(safari, 0)).toBe("Safari on macOS");
+    expect(browserLabel("Mozilla/5.0 (Windows NT 10.0) Chrome/140.0", 10)).toBe(
+      "Chrome on Windows",
+    );
+  });
 });

@@ -22,7 +22,7 @@ static BOOL launchedByLoginItem(void) {
 }
 
 - (void)applicationDidBecomeActive:(NSNotification *)notification {
-  trayRender(self.handle);
+  trayBecameActive(self.handle);
 }
 
 - (BOOL)applicationShouldHandleReopen:(NSApplication *)sender hasVisibleWindows:(BOOL)visible {

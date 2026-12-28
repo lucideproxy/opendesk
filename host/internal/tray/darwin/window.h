@@ -10,3 +10,5 @@ bool trayHasPicture(const char *name);
 char *trayWindowDescribe(void *window);
 void trayWindowType(void *window, const char *text);
 void trayWindowClick(void *window, const char *button);
+void trayWindowFocus(void *window, const char *control);
+char *trayWindowFocused(void *window);

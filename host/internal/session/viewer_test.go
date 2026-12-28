@@ -139,11 +139,23 @@ func (v *testViewer) answer(offer protocol.SessionOffer) {
 		v.host.relay.toHost(message)
 	})
 	must(v.t, v.peer.SetLocalDescription(answer))
-	v.host.relay.toHost(protocol.SessionAnswer{
-		SessionID: v.session, Attempt: v.attempt, SDP: answer.SDP,
-		Signature: v.describe(trust.Answer, offer.Challenge, answer.SDP).Sign(v.key),
-	})
+	v.sendAnswer(offer, answer.SDP)
 	go v.applyCandidates(v.peer, attempt)
+}
+
+func (v *testViewer) answerSilently(offer protocol.SessionOffer) {
+	v.t.Helper()
+	must(v.t, v.peer.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: offer.SDP}))
+	answer, err := v.peer.CreateAnswer(nil)
+	must(v.t, err)
+	v.sendAnswer(offer, answer.SDP)
+}
+
+func (v *testViewer) sendAnswer(offer protocol.SessionOffer, sdp string) {
+	v.host.relay.toHost(protocol.SessionAnswer{
+		SessionID: v.session, Attempt: v.attempt, SDP: sdp,
+		Signature: v.describe(trust.Answer, offer.Challenge, sdp).Sign(v.key),
+	})
 }
 
 func (v *testViewer) applyCandidates(peer *webrtc.PeerConnection, attempt int) {

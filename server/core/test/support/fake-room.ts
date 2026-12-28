@@ -77,10 +77,11 @@ export function createRelayProvider() {
   return { provider, revoked };
 }
 
-function viewerPeer(issuer = ISSUER): ViewerPeer {
+function viewerPeer(pingedAt: number, issuer = ISSUER): ViewerPeer {
   const base = { role: "viewer" as const, id: randomId(), machineId: MACHINE_ID, ready: false };
   const peer: ViewerPeer = {
     ...base,
+    pingedAt,
     issuer,
     userHash: "user-hash",
     accountHash: "account-hash",
@@ -162,9 +163,9 @@ export function createFakeRoom(
     crash: () => sockets.clear(),
     freshRoom,
     joinHost: () => accept(hostPeer()),
-    joinViewer: () => accept(viewerPeer()),
+    joinViewer: () => accept(viewerPeer(clock.now().getTime())),
     connectHost: () => connect(hostPeer()),
-    connectViewer: (issuer?: string) => connect(viewerPeer(issuer)),
+    connectViewer: (issuer?: string) => connect(viewerPeer(clock.now().getTime(), issuer)),
     deliver: (socket: FakeSocket, message: unknown) =>
       freshRoom().receive(
         socket.connection(),

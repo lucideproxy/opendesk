@@ -36,9 +36,12 @@ export function machineRoutes(dependencies: AppDependencies, auth: Auth) {
 
   routes.delete("/:id", async (context) => {
     const id = context.req.param("id");
-    if (!(await deleteMachine(database, context.get("actor"), id))) {
+    const actor = context.get("actor");
+    if (!(await isMachineOf(database, actor, id))) {
       throw new ApiFailure("not-found", "no such machine");
     }
+    await hub.disconnectMachine(id);
+    await deleteMachine(database, actor, id);
     await hub.disconnectMachine(id);
     return context.body(null, 204);
   });

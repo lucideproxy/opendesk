@@ -1,6 +1,6 @@
 import { resetSdk } from "./support/fake-sdk.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { json, serve } from "./support/fake-server.ts";
+import { json, refusal, serve } from "./support/fake-server.ts";
 import {
   button,
   choose,
@@ -8,8 +8,10 @@ import {
   click,
   field,
   find,
+  press,
   render,
   see,
+  settle,
   text,
   type,
   until,
@@ -36,13 +38,17 @@ const attic = {
   lastSeenAt: Date.now() - 3 * 86_400_000,
 };
 
-function machinesServer(machines: unknown[]) {
+function machinesServer(machines: unknown[], remove = () => noContent()) {
   return serve({
     "GET /api/machines": () => json(machines),
     [`PATCH /api/machines/${studio.id}`]: () => json(studio),
-    [`DELETE /api/machines/${studio.id}`]: () => new Response(null, { status: 204 }),
+    [`DELETE /api/machines/${studio.id}`]: remove,
     [`DELETE /api/machines/${studio.id}/sessions`]: () => new Response(null, { status: 204 }),
   });
+}
+
+function noContent(): Response | Promise<Response> {
+  return new Response(null, { status: 204 });
 }
 
 function renderMachines(): Promise<void> {
@@ -51,6 +57,15 @@ function renderMachines(): Promise<void> {
       <Machines />
     </MachinesProvider>,
   );
+}
+
+async function confirmRemoval(): Promise<void> {
+  await renderMachines();
+  await see("Studio Mac");
+  await choose("More for Studio Mac", "Remove");
+  await see("Remove Studio Mac?");
+  button("Remove").focus();
+  await click(button("Remove"));
 }
 
 beforeEach(resetSdk);
@@ -132,5 +147,50 @@ describe("machine list", () => {
     await click(button("Remove"));
     await until(() => calls.some((call) => call.method === "DELETE"), "the request");
     expect(calls.find((call) => call.method === "DELETE")?.path).toBe(`/api/machines/${studio.id}`);
+  });
+
+  test("keeps the dialog open, with focus on its button, until the removal is answered", async () => {
+    const answer = Promise.withResolvers<Response>();
+    const calls = machinesServer([studio, attic], () => answer.promise);
+    await confirmRemoval();
+    expect(button("Cancel").disabled).toBe(true);
+    await settle(() => press(button("Remove"), "Escape"));
+    await click(button("Remove"));
+    expect(text()).toContain("Remove Studio Mac?");
+    expect(calls.filter((call) => call.method === "DELETE")).toHaveLength(1);
+    expect(button("Remove").getAttribute("aria-disabled")).toBe("true");
+    expect(button("Remove").disabled).toBe(false);
+    answer.resolve(refusal(500, "internal", "Out of order."));
+    await see("Out of order.");
+    expect(document.activeElement).toBe(button("Remove"));
+    expect(button("Cancel").disabled).toBe(false);
+    await click(button("Cancel"));
+    await until(() => !text().includes("Remove Studio Mac?"), "the dialog to close");
+    await settle();
+    expect(document.activeElement).toBe(button("More for Studio Mac"));
+  });
+
+  test("moves focus to the heading when a machine is removed", async () => {
+    const machines = [studio, attic];
+    machinesServer(machines, () => {
+      machines.shift();
+      return noContent();
+    });
+    await confirmRemoval();
+    await until(() => !text().includes("Studio Mac"), "the machine to go");
+    await settle();
+    expect(document.activeElement?.textContent).toBe("Machines");
+  });
+
+  test("moves focus to the heading when the last machine is removed", async () => {
+    const machines = [studio];
+    machinesServer(machines, () => {
+      machines.shift();
+      return noContent();
+    });
+    await confirmRemoval();
+    await see("No machines yet");
+    await settle();
+    expect(document.activeElement?.textContent).toBe("No machines yet");
   });
 });

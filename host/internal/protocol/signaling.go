@@ -45,6 +45,7 @@ type ServerError struct {
 	Code      ServerErrorCode `json:"code"`
 	Message   string          `json:"message"`
 	SessionID string          `json:"sessionId,omitempty"`
+	Attempt   int             `json:"attempt,omitempty"`
 }
 
 type SessionRequest struct {

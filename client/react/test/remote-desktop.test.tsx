@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import type { RemoteDesktopHandle } from "../src/index.ts";
+import type { RemoteDesktopHandle, SessionState } from "../src/index.ts";
 import { Activity, act, createRef, type ReactNode, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { connectFailure, onlySession, openSessions, sessions } from "./support/fake-sdk.ts";
@@ -206,6 +206,20 @@ describe("forwarding", () => {
   });
 });
 
+describe("a connect that throws", () => {
+  for (const [code, reason] of [
+    ["insecure-context", "unsupported-browser"],
+    ["invalid-options", "internal"],
+  ] as const) {
+    test(`closes as ${reason} after ${code}`, async () => {
+      const states: SessionState[] = [];
+      connectFailure.error = new OpenDeskError(code, "refused");
+      await render(<RemoteDesktop {...props} onStateChange={(state) => states.push(state)} />);
+      expect(states.at(-1)).toEqual({ status: "closed", reason });
+    });
+  }
+});
+
 describe("live options", () => {
   test("new stream settings update the running session, and leaving them out resets them", async () => {
     await render(<RemoteDesktop {...props} settings={{ maxKbps: 8000, maxFps: 60 }} />);
@@ -232,6 +246,25 @@ describe("live options", () => {
 });
 
 describe("keyboard", () => {
+  test("the release shortcut also leaves the field of the on-screen keyboard", async () => {
+    await render(<RemoteDesktop {...props} />);
+    const field = document.createElement("textarea");
+    surface().append(field);
+    field.focus();
+    expect(document.activeElement).toBe(field);
+    field.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        code: "KeyM",
+        ctrlKey: true,
+        altKey: true,
+        shiftKey: true,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    expect(document.activeElement).toBe(document.body);
+  });
+
   test("the release shortcut moves focus out and never reaches the remote", async () => {
     let released = 0;
     await render(<RemoteDesktop {...props} onKeyboardRelease={() => released++} />);

@@ -131,6 +131,7 @@ final class RemoteSurfaceView: UIView {
 
   override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
     control.release()
+    mouse.forgetHeld()
   }
 
   override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {

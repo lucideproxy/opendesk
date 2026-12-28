@@ -121,6 +121,8 @@ export class InputCapture {
 
   private scroll(event: WheelEvent): void {
     event.preventDefault();
+    const isPinch = event.ctrlKey && !this.keyboard.isHoldingControl;
+    if (isPinch) return;
     const { video, sink } = this.options;
     const { width, height } = video.getBoundingClientRect();
     const { dx, dy } = wheelPixels(event, { width, height });

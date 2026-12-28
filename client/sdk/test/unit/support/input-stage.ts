@@ -149,8 +149,9 @@ export class InputStage {
     };
   }
 
-  wheel(deltaMode: number, deltaX: number, deltaY: number): Event {
+  wheel(deltaMode: number, deltaX: number, deltaY: number, init: EventModifierInit = {}): Event {
     const event = new WheelEvent("wheel", { deltaMode, deltaX, deltaY, cancelable: true });
+    for (const [name, value] of Object.entries(init)) defineValue(event, name, value);
     this.page.surface.dispatchEvent(event);
     return event;
   }

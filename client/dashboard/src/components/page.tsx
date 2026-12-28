@@ -1,14 +1,25 @@
 import { DitherCanvas, type DitherScene } from "@opendesk/ui";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, type Ref, useEffect, useRef } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-type PageProps = { title: string; action?: ReactNode; children: ReactNode };
+type PageProps = {
+  title: string;
+  headingRef?: Ref<HTMLHeadingElement>;
+  action?: ReactNode;
+  children: ReactNode;
+};
 
-export function Page({ title, action, children }: PageProps) {
+export function Page({ title, headingRef, action, children }: PageProps) {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-8">
       <header className="flex min-h-8 items-center justify-between gap-4">
-        <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+        <h1
+          ref={headingRef}
+          tabIndex={-1}
+          className="text-xl font-semibold tracking-tight outline-none"
+        >
+          {title}
+        </h1>
         {action}
       </header>
       {children}

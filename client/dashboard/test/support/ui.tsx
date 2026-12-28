@@ -72,6 +72,17 @@ export async function click(element: HTMLElement): Promise<void> {
   await settle(() => element.click());
 }
 
+export async function pointerClick(element: HTMLElement): Promise<void> {
+  await settle(() => {
+    element.focus();
+    element.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
+  });
+}
+
+export function press(element: HTMLElement, key: string): void {
+  element.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+}
+
 export async function type(input: HTMLInputElement, value: string): Promise<void> {
   const prototype = Object.getPrototypeOf(input) as object;
   await settle(() => {

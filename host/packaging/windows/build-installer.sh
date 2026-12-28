@@ -3,6 +3,7 @@ set -euo pipefail
 
 output=${1:?usage: build-installer.sh <output-directory>}
 version=${OPENDESK_VERSION:-0.1.0}
+release=${OPENDESK_RELEASE:-${OPENDESK_VERSION:-}}
 module=github.com/lucideproxy/opendesk/host
 resource_tool=github.com/tc-hib/go-winres@v0.3.3
 
@@ -25,7 +26,7 @@ for arch in amd64 arm64; do
   (
     cd "$host"
     CGO_ENABLED=0 GOOS=windows GOARCH=$arch go build -trimpath \
-      -ldflags "-s -w -H windowsgui -X $module/internal/app/bundle.packaged=yes" \
+      -ldflags "-s -w -H windowsgui -X $module/internal/app/bundle.packaged=yes -X main.release=$release" \
       -o "$program" ./cmd/opendesk-host
     go run "$resource_tool" patch --no-backup --in "$packaging/resources.json" \
       --product-version "$version.0" --file-version "$version.0" "$program"

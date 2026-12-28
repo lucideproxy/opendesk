@@ -70,6 +70,7 @@ function ProjectDialog({ onClose, onDone }: { onClose: () => void; onDone: () =>
       description="Embed OpenDesk in your own app."
       onSubmit={submit}
       onClose={onClose}
+      pending={task.pending}
       action={
         <PendingButton type="submit" pending={task.pending}>
           Add

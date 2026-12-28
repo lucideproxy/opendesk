@@ -4,11 +4,13 @@ import {
   ClaimPairingResponse,
   type IssuerKind,
   LookupPairingResponse,
+  Machine,
   parsePairingCode,
   type Platform,
 } from "@opendesk/protocol";
+import { array } from "valibot";
 import { OpenDeskError } from "../errors.ts";
-import { postJson } from "./post-json.ts";
+import { requestJson, type Server } from "./request-json.ts";
 
 export type Issuer = { key: string; kind: IssuerKind };
 
@@ -31,7 +33,7 @@ export async function claimPairing(options: ClaimPairingOptions): Promise<Paired
   const code = parsePairingCode(options.code);
   if (!code) throw new OpenDeskError("invalid-code", "The pairing code is not complete");
   const server = { serverUrl, authorization };
-  const { pairingId, hostProof, ...machine } = await postJson(server, {
+  const { pairingId, hostProof, ...machine } = await requestJson(server, {
     path: "api/pairings/lookup",
     body: { lookup: code.lookup },
     schema: LookupPairingResponse,
@@ -49,13 +51,33 @@ export async function claimPairing(options: ClaimPairingOptions): Promise<Paired
     issuerKind: issuer.kind,
     claimProof: await proveClaim(code, claim),
   };
-  const claimed = await postJson(server, {
+  const claimedId = await requestJson(server, {
     path: `api/pairings/${pairingId}/claim`,
     body,
     schema: ClaimPairingResponse,
-  });
-  if (claimed.machineId !== machineId) {
+  }).then(
+    (claimed) => claimed.machineId,
+    async (error: unknown) => {
+      if (isAnswerLost(error) && (await isListed(server, machine))) return machineId;
+      throw error;
+    },
+  );
+  if (claimedId !== machineId) {
     throw new OpenDeskError("server-error", "The server claimed a different machine");
   }
   return machine;
+}
+
+function isAnswerLost(error: unknown): boolean {
+  return (
+    error instanceof OpenDeskError &&
+    (error.code === "server-unreachable" || error.code === "server-error")
+  );
+}
+
+async function isListed(server: Server, { machineId, hostKey }: PairedMachine): Promise<boolean> {
+  const listed = await requestJson(server, { path: "api/machines", schema: array(Machine) }).catch(
+    () => [],
+  );
+  return listed.some((machine) => machine.id === machineId && machine.hostKey === hostKey);
 }

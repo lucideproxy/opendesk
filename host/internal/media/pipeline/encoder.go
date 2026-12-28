@@ -1,6 +1,12 @@
 package pipeline
 
-import "github.com/lucideproxy/opendesk/host/internal/media"
+import (
+	"errors"
+
+	"github.com/lucideproxy/opendesk/host/internal/media"
+)
+
+var ErrPictureLost = errors.New("the graphics adapter that held the picture is gone")
 
 type EncoderSettings struct {
 	Size    media.Size

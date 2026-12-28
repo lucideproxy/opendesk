@@ -69,6 +69,7 @@ async function admitViewer(
     id: randomId(),
     machineId: machine.id,
     ready: false,
+    pingedAt: now.getTime(),
     issuer,
     userHash: await sha256(trusted.user),
     accountHash: await sha256(`user\n${trusted.accountId}`),

@@ -106,6 +106,7 @@ public final class Account {
 
   public func signIn(email: String, password: String) async throws(SignInFailure) -> SignInOutcome {
     let client = try clientForSigningIn()
+    let email = email.trimmingCharacters(in: .whitespacesAndNewlines)
     do {
       try await client.signIn(email: email, password: password)
     } catch {
@@ -121,6 +122,7 @@ public final class Account {
     async throws(SignInFailure) -> SignInOutcome
   {
     let client = try clientForSigningIn()
+    let email = email.trimmingCharacters(in: .whitespacesAndNewlines)
     do {
       try await client.signUp(name: name, email: email, password: password)
     } catch {
@@ -135,6 +137,7 @@ public final class Account {
 
   public func resendConfirmation(to email: String) async throws(SignInFailure) {
     let client = try clientForSigningIn()
+    let email = email.trimmingCharacters(in: .whitespacesAndNewlines)
     do {
       try await client.sendConfirmation(email: email)
     } catch {
@@ -144,6 +147,7 @@ public final class Account {
 
   public func requestPasswordReset(for email: String) async throws(SignInFailure) {
     let client = try clientForSigningIn()
+    let email = email.trimmingCharacters(in: .whitespacesAndNewlines)
     do {
       try await client.requestPasswordReset(email: email)
     } catch {
@@ -165,7 +169,7 @@ public final class Account {
       try await client.changePassword(from: current, to: new)
     }
     await confirmSession()
-    try await register()
+    try? await register()
   }
 
   public func confirmSession() async {
@@ -252,8 +256,23 @@ public final class Account {
       throw .server(error)
     }
     guard let client, let deviceKey else { throw .server(.signedOut) }
-    try await client.claim(preview, for: deviceKey)
+    do {
+      try await client.claim(preview, for: deviceKey)
+    } catch {
+      guard error == .alreadyUsed, try await isPaired(with: preview.host) else { throw error }
+    }
     trust(preview.host.hostKey, for: preview.host.machineId)
+  }
+
+  private func isPaired(with host: PairedHost) async throws(PairingFailure) -> Bool {
+    do {
+      let machines = try await perform { client throws(ServerFailure) in
+        try await client.machines()
+      }
+      return machines.contains { $0.id == host.machineId && $0.hostKey == host.hostKey }
+    } catch {
+      throw .server(error)
+    }
   }
 
   func perform<Value>(

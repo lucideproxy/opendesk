@@ -25,6 +25,8 @@ type Injector struct {
 	closed bool
 	held   []hold
 
+	capsLockChanged bool
+
 	showingPointer bool
 
 	movedToAt time.Time
@@ -129,6 +131,10 @@ func (i *Injector) Close() error {
 		}
 	}
 	i.held = nil
+	if i.capsLockChanged {
+		stroke := keystrokes[capsLock]
+		failures = append(failures, i.send(stroke.event(true), stroke.event(false)))
+	}
 	if i.showingPointer {
 		failures = append(failures, i.system.pointer.release(i.system))
 	}

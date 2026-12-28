@@ -53,7 +53,7 @@ struct LiveScreen: View {
   }
 
   private func leave() {
-    viewer.session.leave()
+    viewer.leave()
     onLeave()
   }
 

@@ -3,11 +3,12 @@ import { CopyField } from "../../components/copy-field.tsx";
 import { Link } from "../../components/link.tsx";
 import { CenteredCard } from "../../components/page.tsx";
 
-export function NoMachines() {
+export function NoMachines({ focusTitle }: { focusTitle: boolean }) {
   return (
     <CenteredCard
       scene="desk"
       title="No machines yet"
+      focusTitle={focusTitle}
       description="Install OpenDesk on a computer and set its server to this address."
     >
       <CopyField label="Server address" value={window.location.origin} />

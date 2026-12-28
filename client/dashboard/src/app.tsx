@@ -7,6 +7,7 @@ import { setSessionCheck } from "./api/session-check.ts";
 import { Link } from "./components/link.tsx";
 import { ErrorNotice, Loading } from "./components/notice.tsx";
 import { CenteredCard, CenteredPage, Standalone } from "./components/page.tsx";
+import { PendingButton } from "./components/pending-button.tsx";
 import { AppShell } from "./components/shell/app-shell.tsx";
 import { MachinesProvider, useMachines } from "./lib/machines.tsx";
 import { HOME, matchPage, navigate, type Page, usePathname } from "./lib/router.ts";
@@ -107,7 +108,7 @@ function SignedIn({ config, user, sessionId, onSignedOut }: SignedInProps) {
 
 export function App() {
   const session = auth.useSession();
-  const [sessionKnown, setSessionKnown] = useState(false);
+  const [firstCheck, setFirstCheck] = useState<"waiting" | "failed" | "done">("waiting");
   const config = useResource(getServerConfig);
   const page = matchPage(usePathname()).name;
   const name = config.data?.name ?? "OpenDesk";
@@ -120,7 +121,10 @@ export function App() {
     document.title = `${title} - ${name}`;
   }, [name, page, session.data]);
 
-  if (!sessionKnown && !session.isPending) setSessionKnown(true);
+  if (firstCheck !== "done" && !session.isPending) {
+    const outcome = session.error && session.error.status !== 401 ? "failed" : "done";
+    if (outcome !== firstCheck) setFirstCheck(outcome);
+  }
 
   if (config.error) {
     return (
@@ -131,7 +135,7 @@ export function App() {
       </Standalone>
     );
   }
-  if (!config.data || (!session.data && !sessionKnown)) {
+  if (!config.data || (!session.data && firstCheck === "waiting")) {
     return (
       <Standalone>
         <Loading label="Loading" />
@@ -164,6 +168,21 @@ export function App() {
         sessionId={session.data.session.id}
         onSignedOut={config.reload}
       />
+    );
+  }
+  if (firstCheck === "failed") {
+    return (
+      <Standalone>
+        <CenteredCard
+          scene="horizon"
+          title="Can't load OpenDesk"
+          description="We couldn't check whether you're signed in. Try again in a moment."
+        >
+          <PendingButton pending={session.isPending} onClick={() => void refetch()}>
+            Try again
+          </PendingButton>
+        </CenteredCard>
+      </Standalone>
     );
   }
   return (

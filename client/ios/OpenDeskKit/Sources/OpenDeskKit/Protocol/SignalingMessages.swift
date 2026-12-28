@@ -16,6 +16,7 @@ public struct ServerProblem: Equatable, Sendable, Codable {
   public let code: ServerProblemCode
   public let message: String
   public let sessionId: Identifier?
+  public let attempt: Int?
 }
 
 public struct IceServer: Equatable, Sendable, Codable {

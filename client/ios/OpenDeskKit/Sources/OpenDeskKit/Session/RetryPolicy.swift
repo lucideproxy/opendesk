@@ -25,9 +25,9 @@ extension SessionFailure {
   var isFinal: Bool {
     switch self {
     case .tampered, .unauthorized, .accessRemoved, .busy, .unsupportedCodec, .replaced,
-      .hostStopped, .hostUnknown:
+      .hostStopped:
       true
-    case .grantFailed, .serverUnreachable, .serverError, .rateLimited, .hostOffline,
+    case .grantFailed, .serverUnreachable, .serverError, .rateLimited, .hostUnknown, .hostOffline,
       .routesFailed, .connectionLost, .captureUnavailable, .internal:
       false
     }

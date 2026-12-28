@@ -39,6 +39,19 @@ describe("route attempts", () => {
     expect(laneState(changed, "coturn")).toBe("off");
   });
 
+  test("a route that returns after it failed is tried again", () => {
+    const back = after([
+      knockOut("direct"),
+      SETTLE,
+      knockOut("cloudflare"),
+      knockOut("coturn"),
+      { type: "set-working", route: "direct", working: true },
+    ]);
+    expect(back.phase).toMatchObject({ kind: "trying", route: "cloudflare" });
+    const settled = after([SETTLE, SETTLE, SETTLE], back);
+    expect(settled.phase).toEqual({ kind: "connected", route: "direct" });
+  });
+
   test("fails when nothing answers and starts over when a route returns", () => {
     const failed = after([
       knockOut("direct"),

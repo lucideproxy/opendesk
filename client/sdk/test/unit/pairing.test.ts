@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { ApiErrorCode } from "@opendesk/protocol";
 import { claimPairing } from "../../src/pairing/index.ts";
 import { pairing } from "./support/fixtures.ts";
@@ -28,7 +28,7 @@ beforeEach(() => {
       calls.push({
         path: pathname,
         authorization: request.headers.get("authorization"),
-        body: await request.json(),
+        body: request.body ? await request.json() : null,
       });
       return answers[pathname]?.() ?? new Response("missing", { status: 404 });
     },
@@ -117,6 +117,32 @@ test("says that someone else used the code when the claim comes too late", async
   const failure = claim();
   await expect(failure).rejects.toMatchObject({ code: "pairing-claimed" });
   await expect(failure).rejects.toThrow(/someone else.*remove their access.*pair again/i);
+});
+
+describe("a claim whose answer is lost", () => {
+  const listed = { id: machineId, hostKey, name, platform, online: false, lastSeenAt: null };
+
+  beforeEach(() => {
+    answers[`/desk/api/pairings/${PAIRING_ID}/claim`] = () => new Response("", { status: 502 });
+  });
+
+  test("counts when the server lists the computer for the caller", async () => {
+    answers["/desk/api/machines"] = () => Response.json([listed]);
+    const claimed = await claim(pairing.printed, "Bearer project-token");
+    expect(claimed).toMatchObject({ machineId, hostKey, name, platform });
+    expect(calls.at(-1)).toEqual({
+      path: "/desk/api/machines",
+      authorization: "Bearer project-token",
+      body: null,
+    });
+  });
+
+  test("fails when the server does not list that computer", async () => {
+    for (const machines of [[], [{ ...listed, hostKey: issuer.key }], "nonsense"]) {
+      answers["/desk/api/machines"] = () => Response.json(machines);
+      await expect(claim()).rejects.toMatchObject({ code: "server-error" });
+    }
+  });
 });
 
 test("reports answers that are not from an OpenDesk server", async () => {

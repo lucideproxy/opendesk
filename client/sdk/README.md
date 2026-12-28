@@ -115,7 +115,7 @@ A modifier applies to the next key and then lets go. `pressKey` takes the same n
 
 ## Good to know
 
-- **Virtual monitor:** when that setting is on in the Mac app, the Mac shares a separate screen that takes the shape of your `<video>`, so give it all the room you have. `viewOnly` sessions don't change its shape.
+- **Virtual monitor:** when that setting is on in the Mac app, the Mac shares a separate screen that takes the shape of your `<video>`, so give it all the room you have. `viewOnly` sessions don't change its shape, and neither does a session whose input element is [`inert`](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/inert).
 - **Games and 3D:** call `requestPointerLock()` on the input element and movement becomes relative.
 - **System shortcuts:** put the input element in fullscreen and keys like Alt+Tab go to the host, in browsers with the Keyboard Lock API.
 - **Your own shortcuts:** while someone controls the computer, keys pressed on the input element don't reach the rest of the page, so Escape won't close the dialog around it. To keep a shortcut, add a `keydown` listener with `capture: true` to the input element or one of its parents, and call `stopImmediatePropagation()`.

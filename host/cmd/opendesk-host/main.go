@@ -17,6 +17,8 @@ import (
 	"github.com/lucideproxy/opendesk/host/internal/platform"
 )
 
+var release string
+
 func init() { runtime.LockOSThread() }
 
 func main() { os.Exit(start(os.Args[1:])) }
@@ -66,6 +68,9 @@ func read(arguments []string) (request, error) {
 }
 
 func version() string {
+	if release != "" {
+		return release
+	}
 	build, ok := debug.ReadBuildInfo()
 	if !ok {
 		return "unknown"
