@@ -22,7 +22,7 @@ var (
 	ErrKeystore = errors.New("the saved host key can't be read, unlock the key store or allow access")
 	ErrDamaged  = errors.New("the saved pairing is damaged, pair this computer again")
 
-	ErrOtherBuild = errors.New("another build of OpenDesk saved this pairing, and this one can't open it")
+	ErrUnreadable = errors.New("OpenDesk can't open its saved pairing anymore")
 
 	ErrSuperseded = errors.New("this computer was paired again in the meantime")
 )
@@ -191,8 +191,8 @@ func (v *Vault) readAny() (record, error) {
 	switch {
 	case errors.Is(err, keystore.ErrNotFound):
 		return record{}, nil
-	case errors.Is(err, keystore.ErrOtherBuild):
-		return record{}, fmt.Errorf("%w: %w", ErrOtherBuild, err)
+	case errors.Is(err, keystore.ErrUnreadable):
+		return record{}, fmt.Errorf("%w: %w", ErrUnreadable, err)
 	case err != nil:
 		return record{}, fmt.Errorf("%w: %w", ErrKeystore, err)
 	}

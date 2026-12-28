@@ -14,13 +14,14 @@ concurrency:
 
 jobs:
   changes:
-    name: Detect macOS changes
+    name: Detect app changes
     runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 5
     permissions:
       contents: read
     outputs:
-      macos: ${{ steps.diff.outputs.macos }}
+      host: ${{ steps.diff.outputs.host }}
+      ios: ${{ steps.diff.outputs.ios }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -31,13 +32,15 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          macos=true
+          host=true ios=true
+          changed() {
+            ! git diff --quiet "$BASE" "$GITHUB_SHA" -- shared .github/workflows/ci.yml .github/actions scripts/check.ts scripts/tools.ts "$@"
+          }
           if [[ $EVENT != workflow_dispatch ]] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
-            if git diff --quiet "$BASE" "$GITHUB_SHA" -- host brand shared tests/e2e .github/workflows/ci.yml .github/actions scripts/check.ts scripts/tools.ts .golangci.yml .clang-format; then
-              macos=false
-            fi
+            changed host brand tests/e2e .golangci.yml .clang-format || host=false
+            changed client/ios || ios=false
           fi
-          echo "macos=$macos" | tee -a "$GITHUB_OUTPUT"
+          printf 'host=%s\nios=%s\n' "$host" "$ios" | tee -a "$GITHUB_OUTPUT"
 
   static:
     name: Format, lint, typecheck and cross vet
@@ -57,7 +60,7 @@ jobs:
             tests/e2e/turn/go.sum
             scripts/tools.ts
       - uses: ./.github/actions/setup-workspace
-      - run: bun scripts/check.ts format comments lint:typescript lint:relay lint:shell lint:actions typecheck vet:linux vet:windows
+      - run: bun scripts/check.ts format comments lint:typescript lint:relay lint:windows lint:shell lint:actions typecheck vet:linux vet:windows vet:windows-arm
 
   test:
     name: Unit, Worker and browser tests, and web builds
@@ -76,10 +79,52 @@ jobs:
       - uses: ./.github/actions/setup-workspace
       - run: bun scripts/check.ts test:unit test:worker test:browser build
 
+  windows:
+    name: Host on Windows
+    needs: [changes, static]
+    if: needs.changes.outputs.host == 'true'
+    runs-on: blacksmith-2vcpu-windows-2025
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: host/go.mod
+          cache-dependency-path: host/go.sum
+      - run: go test ./...
+        working-directory: host
+        env:
+          OPENDESK_LIVE_INPUT: "1"
+
+  installer:
+    name: Windows installer
+    needs: [changes, static]
+    if: needs.changes.outputs.host == 'true'
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: host/go.mod
+          cache-dependency-path: |
+            host/go.sum
+            host/packaging/windows/build-installer.sh
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq nsis
+      - run: bash host/packaging/windows/build-installer.sh "$RUNNER_TEMP/app"
+
   host:
     name: Host on macOS
     needs: [changes, static]
-    if: needs.changes.outputs.macos == 'true'
+    if: needs.changes.outputs.host == 'true'
     runs-on: blacksmith-6vcpu-macos-27
     timeout-minutes: 20
     permissions:
@@ -100,10 +145,27 @@ jobs:
       - run: bun scripts/check.ts format:clang lint:go vet:host test:go test:brand
       - run: bash host/packaging/macos/build-app.sh "$RUNNER_TEMP/app" arm64
 
+  ios:
+    name: iOS app
+    needs: [changes, static]
+    if: needs.changes.outputs.ios == 'true'
+    runs-on: blacksmith-6vcpu-macos-27
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: bun scripts/check.ts format:swift test:ios build:ios
+
   e2e:
     name: End to end on macOS
     needs: [changes, static]
-    if: needs.changes.outputs.macos == 'true'
+    if: needs.changes.outputs.host == 'true'
     runs-on: blacksmith-6vcpu-macos-27
     timeout-minutes: 20
     permissions:
@@ -131,7 +193,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [changes, static, test, host, e2e]
+    needs: [changes, static, test, windows, installer, host, ios, e2e]
     runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 5
     permissions: {}
@@ -141,10 +203,16 @@ jobs:
         run: |
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
           jq -e '
-            (.changes.outputs.macos == "false") as $macos_unchanged
+            .changes.outputs as $changed
             | to_entries
             | all(
                 .value.result == "success"
-                or ($macos_unchanged and (.key == "host" or .key == "e2e") and .value.result == "skipped")
+                or (
+                  .value.result == "skipped"
+                  and (
+                    ($changed.host == "false" and (.key | IN("windows", "installer", "host", "e2e")))
+                    or ($changed.ios == "false" and .key == "ios")
+                  )
+                )
               )
           ' <<<"$NEEDS" >/dev/null

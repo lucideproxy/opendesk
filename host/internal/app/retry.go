@@ -22,9 +22,9 @@ func (h *Host) startUp(ctx context.Context) error {
 		h.board.change(func(v *view) { v.started = true })
 	}
 	h.board.change(func(v *view) {
-		v.problems[topicStartup], v.canStartOver = err, errors.Is(err, pairing.ErrOtherBuild)
+		v.problems[topicStartup], v.canStartOver = err, errors.Is(err, pairing.ErrUnreadable)
 	})
-	if errors.Is(err, pairing.ErrKeystore) || errors.Is(err, pairing.ErrOtherBuild) {
+	if errors.Is(err, pairing.ErrKeystore) || errors.Is(err, pairing.ErrUnreadable) {
 		h.retryLater()
 	}
 	return err
@@ -37,18 +37,18 @@ func (h *Host) askToStartOver() {
 	}
 }
 
-func (h *Host) replaceOtherBuild(ctx context.Context) error {
+func (h *Host) replaceUnreadable(ctx context.Context) error {
 	if h.started {
 		return nil
 	}
-	if err := h.startUp(ctx); !errors.Is(err, pairing.ErrOtherBuild) {
+	if err := h.startUp(ctx); !errors.Is(err, pairing.ErrUnreadable) {
 		return err
 	}
 	if err := h.vault.Forget(); err != nil {
 		h.board.report(topicStartup, err)
 		return err
 	}
-	h.options.Log.Warn("removed the pairing of another build")
+	h.options.Log.Warn("removed a pairing that could not be opened")
 	return h.startUp(ctx)
 }
 

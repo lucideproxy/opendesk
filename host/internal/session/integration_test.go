@@ -73,7 +73,7 @@ func TestConnectStreamsVideoAndDeliversInput(t *testing.T) {
 	if !injector.saw("key ShiftLeft false") {
 		t.Error("a held key survived the session")
 	}
-	if names := h.viewerNames(); !slices.Equal(names, []string{"Paired browser", ""}) {
+	if names := h.viewerNames(); !slices.Equal(names, []string{"Paired device", ""}) {
 		t.Errorf("viewers were %q", names)
 	}
 }

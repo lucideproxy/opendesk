@@ -10,15 +10,16 @@ import (
 	"time"
 
 	"github.com/lucideproxy/opendesk/host/internal/cursor"
+	"github.com/lucideproxy/opendesk/host/internal/cursor/shapes"
 	displaydarwin "github.com/lucideproxy/opendesk/host/internal/display/darwin"
 )
 
 func TestTheRealCursorIsReadable(t *testing.T) {
-	l := newLook()
+	l := shapes.NewLook()
 	if err := readLook(l); err != nil {
 		t.Fatal(err)
 	}
-	shape, err := encode(l)
+	shape, err := shapes.Encode(l, scalePixels)
 	if err != nil {
 		t.Fatal(err)
 	}

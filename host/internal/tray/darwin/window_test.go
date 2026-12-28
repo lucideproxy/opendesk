@@ -8,7 +8,11 @@ import (
 	"testing"
 
 	"github.com/lucideproxy/opendesk/host/internal/tray"
+	"github.com/lucideproxy/opendesk/host/internal/tray/panel"
+	"github.com/lucideproxy/opendesk/host/internal/tray/panel/paneltest"
 )
+
+const server = "https://desk.example.com"
 
 func describes(t *testing.T, got string, want ...string) {
 	t.Helper()
@@ -29,14 +33,22 @@ func onWindows(t *testing.T, target *Tray, use func(appWindows)) {
 	t.Helper()
 	onMain(func() {
 		built := newAppWindows(target.handle)
-		defer built.release()
+		defer built.Release()
 		use(built)
 	})
 }
 
-func newRecordedTray() (*Tray, *recorder) {
-	r, target := newRecorder(), New()
-	target.effects = r.effects()
+func homeWith(state tray.State, form panel.ServerForm) panel.Page {
+	return panel.HomePage(words, state, nil, form)
+}
+
+func pairingPage(code string) panel.Page {
+	return homeWith(tray.State{Server: server, CanChangeServer: true, PairingCode: code}, panel.ServerForm{})
+}
+
+func newRecordedTray() (*Tray, *paneltest.Recorder) {
+	r, target := paneltest.NewRecorder(), New()
+	target.effects = r.Effects(words)
 	return target, r
 }
 
@@ -45,29 +57,29 @@ func TestTheServerFormKeepsWhatWasTypedWhileChecking(t *testing.T) {
 	state := tray.State{NeedsServer: true, CanChangeServer: true}
 	var empty, checking, refused string
 	onWindows(t, target, func(built appWindows) {
-		built.home.fill(homePage(state, allGranted, serverForm{}))
+		built.home.fill(homeWith(state, panel.ServerForm{}))
 		empty = built.home.describe()
 		built.home.typeText("desk.exmaple")
 		built.home.click("Connect")
-		built.home.fill(homePage(state, allGranted, serverForm{checking: true}))
+		built.home.fill(homeWith(state, panel.ServerForm{Checking: true}))
 		checking = built.home.describe()
-		built.home.fill(homePage(state, allGranted, serverForm{failure: "That server didn't answer."}))
+		built.home.fill(homeWith(state, panel.ServerForm{Failure: "That server didn't answer."}))
 		refused = built.home.describe()
 	})
 	describes(t, empty, "label Connect to your server", "field ", "button Connect [return]")
 	describes(t, checking, "field desk.exmaple", "label Connecting…", "button Connect [return] disabled")
 	describes(t, refused, "field desk.exmaple", "label That server didn't answer.", "button Connect [return]")
-	r.expect(t, "submit desk.exmaple")
+	r.Expect(t, "submit desk.exmaple")
 }
 
 func TestChangingTheServerStartsFromTheCurrentAddress(t *testing.T) {
 	state := tray.State{Server: server, CanChangeServer: true}
 	var got string
 	onWindows(t, New(), func(built appWindows) {
-		built.home.fill(homePage(state, allGranted, serverForm{editing: true}))
+		built.home.fill(homeWith(state, panel.ServerForm{Editing: true}))
 		built.home.typeText("abandoned")
-		built.home.fill(homePage(state, allGranted, serverForm{}))
-		built.home.fill(homePage(state, allGranted, serverForm{editing: true}))
+		built.home.fill(homeWith(state, panel.ServerForm{}))
+		built.home.fill(homeWith(state, panel.ServerForm{Editing: true}))
 		got = built.home.describe()
 	})
 	describes(t, got, "field "+server)
@@ -77,18 +89,18 @@ func TestTheCodeIsCopiedAndTheButtonSaysSo(t *testing.T) {
 	target, r := newRecordedTray()
 	var first, copied, renewed string
 	onWindows(t, target, func(built appWindows) {
-		built.home.fill(home(unpaired("ABCDE-FGHJK-MNPQR-STVWX")))
+		built.home.fill(pairingPage("ABCDE-FGHJK-MNPQR-STVWX"))
 		first = built.home.describe()
 		built.home.click("Copy Code")
-		built.home.fill(home(unpaired("ABCDE-FGHJK-MNPQR-STVWX")))
+		built.home.fill(pairingPage("ABCDE-FGHJK-MNPQR-STVWX"))
 		copied = built.home.describe()
-		built.home.fill(home(unpaired("22222-22222-22222-22222")))
+		built.home.fill(pairingPage("22222-22222-22222-22222"))
 		renewed = built.home.describe()
 	})
 	describes(t, first, "label ABCDE-FGHJK-MNPQR-STVWX", "button Copy Code", "button Open Page [return]")
 	describes(t, copied, "button Copied")
 	describes(t, renewed, "label 22222-22222-22222-22222", "button Copy Code")
-	r.expect(t, "copy ABCDE-FGHJK-MNPQR-STVWX")
+	r.Expect(t, "copy ABCDE-FGHJK-MNPQR-STVWX")
 }
 
 func TestSettingsSwitchesAndButtonsWork(t *testing.T) {
@@ -101,20 +113,20 @@ func TestSettingsSwitchesAndButtonsWork(t *testing.T) {
 	target.Update(state)
 	var got string
 	onWindows(t, target, func(built appWindows) {
-		built.settings.fill(settingsPage(state))
+		built.settings.fill(panel.SettingsPage(words, state))
 		got = built.settings.describe()
 		built.settings.click("Start at login")
 		built.settings.click("Virtual monitor")
 	})
 	describes(t, got, "switch Start at login on", "switch Virtual monitor off", "label Chrome", "button Remove…", "button Unpair…")
-	r.expectAnyOrder(t, "start at login false", "virtual monitor true")
+	r.ExpectAnyOrder(t, "start at login false", "virtual monitor true")
 
 	onWindows(t, target, func(built appWindows) {
-		built.settings.fill(settingsPage(state))
+		built.settings.fill(panel.SettingsPage(words, state))
 		built.settings.click("Remove…")
 		built.settings.click("Unpair…")
 	})
-	r.expectAnyOrder(t, "remove one", "unpair")
+	r.ExpectAnyOrder(t, "remove one", "unpair")
 }
 
 func TestTheAppHasTheUsualMenus(t *testing.T) {
@@ -127,16 +139,16 @@ func TestTheAppHasTheUsualMenus(t *testing.T) {
 }
 
 func TestAnswersReachTheWindow(t *testing.T) {
-	shown := &recordingWindows{}
+	shown := &paneltest.Views{}
 	target := New()
-	target.guide, target.answers = newGuide(shown), make(chan error, 1)
+	target.guide, target.answers = panel.NewGuide(words, shown), make(chan error, 1)
 	target.surface = recordingSurface{make(chan []string, 1)}
 	target.access = func() access { return allGranted }
 	target.Update(tray.State{NeedsServer: true, CanChangeServer: true})
 	pretendRunning(t, target)
 	target.answers <- errors.New("no")
 	target.render()
-	if got := textsOf(shown.home); !strings.Contains(strings.Join(got, "\n"), "No.") {
+	if got := paneltest.Texts(shown.Home); !strings.Contains(strings.Join(got, "\n"), "No.") {
 		t.Errorf("page %q", got)
 	}
 }

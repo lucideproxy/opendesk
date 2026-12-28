@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/lucideproxy/opendesk/host/internal/media"
+	"github.com/lucideproxy/opendesk/host/internal/media/mediatest"
+	"github.com/lucideproxy/opendesk/host/internal/media/pipeline"
 )
 
 var errTemporary = errors.New("temporary trouble")
@@ -27,7 +29,7 @@ type fakeMac struct {
 	capture    *fakeCapture
 	mailbox    mailbox
 	config     media.Config
-	wanted     demand
+	wanted     pipeline.Demand
 	hangs      string
 	unhang     chan struct{}
 	restless   bool
@@ -100,7 +102,7 @@ func (f *fakeMac) keepAwake() (func(), error) {
 	return func() { f.change(func() { f.log("release") }) }, nil
 }
 
-func (f *fakeMac) start(waiting mailbox, config media.Config, wanted demand) (displayCapture, error) {
+func (f *fakeMac) start(waiting mailbox, config media.Config, wanted pipeline.Demand) (displayCapture, error) {
 	f.hang("start")
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
@@ -117,7 +119,7 @@ func (f *fakeMac) start(waiting mailbox, config media.Config, wanted demand) (di
 	f.config, f.wanted = config, wanted
 	f.mailbox = waiting
 	f.capture = &fakeCapture{
-		mac: f, shown: f.display, pixels: fit(f.display, wanted.limit, wanted.area), number: f.replaced,
+		mac: f, shown: f.display, pixels: pipeline.Fit(f.display, wanted.Limit, wanted.Area), number: f.replaced,
 		ended: make(chan error, 1),
 	}
 	return f.capture, nil
@@ -133,15 +135,15 @@ func (f *fakeMac) showPainted(t *testing.T, draw func(pixels []byte, stride int)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer pool.release()
-	shown, err := pool.take()
+	defer pool.Release()
+	shown, err := pool.Take()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := shown.paint(draw); err != nil {
+	if err := shown.Paint(draw); err != nil {
 		t.Fatal(err)
 	}
-	f.mailbox.put(picture{surface: shown, capturedAt: time.Now()})
+	f.mailbox.Put(picture{Surface: shown, CapturedAt: time.Now()})
 }
 
 func (f *fakeMac) endCapture(err error) {
@@ -167,12 +169,12 @@ func (c *fakeCapture) change() displayChange {
 	}
 }
 
-func (c *fakeCapture) reconfigure(ctx context.Context, wanted demand) error {
-	return awaitDone(ctx, func() error {
+func (c *fakeCapture) reconfigure(ctx context.Context, wanted pipeline.Demand) error {
+	return pipeline.AwaitDone(ctx, func() error {
 		c.mac.hang("reconfigure")
 		c.mac.change(func() {
 			c.mac.wanted = wanted
-			c.pixels = fit(c.shown, wanted.limit, wanted.area)
+			c.pixels = pipeline.Fit(c.shown, wanted.Limit, wanted.Area)
 		})
 		return nil
 	})
@@ -193,41 +195,43 @@ func (f *fakeMac) hang(call string) {
 
 type fakeEncoder struct{}
 
-func (fakeEncoder) encode(_ *surface, forced bool) (accessUnit, error) {
-	return accessUnit{data: []byte{1}, keyframe: forced}, nil
+func (fakeEncoder) Encode(_ *surface, forced bool) (pipeline.AccessUnit, error) {
+	return pipeline.AccessUnit{Data: []byte{1}, Keyframe: forced}, nil
 }
 
-func (fakeEncoder) setRate(int, int) error { return nil }
+func (fakeEncoder) SetRate(int, int) error { return nil }
 
-func (fakeEncoder) close() {}
+func (fakeEncoder) Close() {}
 
-func workingEncoder(encoderSettings) (videoEncoder, error) { return fakeEncoder{}, nil }
+func workingEncoder(pipeline.EncoderSettings) (videoEncoder, error) { return fakeEncoder{}, nil }
 
 func newFakeMac() *fakeMac {
 	return &fakeMac{display: media.Size{Width: 3024, Height: 1964}, unhang: make(chan struct{})}
 }
 
-func (f *fakeMac) source() *source {
+func (f *fakeMac) source() media.Source { return f.sourceWith(workingEncoder) }
+
+func (f *fakeMac) sourceWith(factory encoderFactory) media.Source {
 	return newScreenSource(captureSystem{
 		permitted: f.permitted, power: f, isChanging: f.isChanging, start: f.start,
-	}, workingEncoder)
+	}, factory)
 }
 
-func startScreen(t *testing.T, ctx context.Context, mac *fakeMac) (*source, *recorder) {
+func startScreen(t *testing.T, ctx context.Context, mac *fakeMac) (media.Source, *mediatest.Recorder) {
 	t.Helper()
-	recorded := &recorder{}
+	recorded := &mediatest.Recorder{}
 	started := mac.source()
-	if err := started.Start(ctx, hd, recorded.deliver); err != nil {
+	if err := started.Start(ctx, hd, recorded.Deliver); err != nil {
 		t.Fatal(err)
 	}
 	return started, recorded
 }
 
-func startScreenWith(t *testing.T, mac *fakeMac, config media.Config) (*source, *recorder) {
+func startScreenWith(t *testing.T, mac *fakeMac, config media.Config) (media.Source, *mediatest.Recorder) {
 	t.Helper()
-	recorded := &recorder{}
+	recorded := &mediatest.Recorder{}
 	started := mac.source()
-	if err := started.Start(t.Context(), config, recorded.deliver); err != nil {
+	if err := started.Start(t.Context(), config, recorded.Deliver); err != nil {
 		t.Fatal(err)
 	}
 	return started, recorded
@@ -238,28 +242,6 @@ func assertHistory(t *testing.T, mac *fakeMac, want ...string) {
 	if got := mac.history(); !slices.Equal(got, want) {
 		t.Fatalf("history is %q, want %q", got, want)
 	}
-}
-
-func assertNoFailure(t *testing.T, source media.Source) {
-	t.Helper()
-	select {
-	case err := <-source.Failed():
-		t.Fatalf("unexpected failure: %v", err)
-	default:
-	}
-}
-
-func assertFailure(t *testing.T, source media.Source, want error) {
-	t.Helper()
-	select {
-	case err := <-source.Failed():
-		if !errors.Is(err, want) {
-			t.Fatalf("failed with %v, want %v", err, want)
-		}
-	default:
-		t.Fatal("no failure was reported")
-	}
-	assertNoFailure(t, source)
 }
 
 func TestMissingPermissionNeverTouchesTheDisplay(t *testing.T) {
@@ -278,9 +260,9 @@ func TestScreenWakesTheDisplayBeforeCapturing(t *testing.T) {
 		mac.sleeping = true
 		source, _ := startScreen(t, t.Context(), mac)
 		assertHistory(t, mac, "wake", "hold", "start")
-		mustClose(t, source)
+		mediatest.MustClose(t, source)
 		assertHistory(t, mac, "wake", "hold", "start", "stop", "release")
-		assertNoFailure(t, source)
+		mediatest.AssertNoFailure(t, source)
 	})
 }
 
@@ -311,7 +293,7 @@ func TestStartWaitsForTheDisplayToBeListed(t *testing.T) {
 			return nil
 		}
 		source, _ := startScreen(t, t.Context(), mac)
-		defer mustClose(t, source)
+		defer mediatest.MustClose(t, source)
 		if mac.count("hold") != 1 || mac.count("start") != 1 {
 			t.Fatalf("history is %q", mac.history())
 		}
@@ -335,8 +317,8 @@ func TestCancellationReleasesTheDisplaySilently(t *testing.T) {
 		cancel()
 		synctest.Wait()
 		assertHistory(t, mac, "wake", "hold", "start", "stop", "release")
-		assertNoFailure(t, source)
-		mustClose(t, source)
+		mediatest.AssertNoFailure(t, source)
+		mediatest.MustClose(t, source)
 	})
 }
 
@@ -344,16 +326,16 @@ func TestScreenRecoversWhenTheDisplaySleeps(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		mac := newFakeMac()
 		source, recorded := startScreen(t, t.Context(), mac)
-		defer mustClose(t, source)
+		defer mediatest.MustClose(t, source)
 		mac.change(func() { mac.sleeping = true })
 		time.Sleep(3 * time.Second)
 		assertHistory(t, mac, "wake", "hold", "start", "stop", "wake", "start")
 		mac.show(t)
 		synctest.Wait()
-		if recorded.count() != 1 {
+		if recorded.Count() != 1 {
 			t.Fatal("no picture after the display woke up")
 		}
-		assertNoFailure(t, source)
+		mediatest.AssertNoFailure(t, source)
 	})
 }
 
@@ -361,22 +343,22 @@ func TestScreenFollowsAResolutionChange(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		mac := newFakeMac()
 		source, recorded := startScreen(t, t.Context(), mac)
-		defer mustClose(t, source)
+		defer mediatest.MustClose(t, source)
 		mac.show(t)
 		synctest.Wait()
 		mac.change(func() { mac.display = media.Size{Width: 1920, Height: 1080} })
 		time.Sleep(time.Second)
-		before := recorded.count()
+		before := recorded.Count()
 		mac.show(t)
 		synctest.Wait()
-		first, changed := recorded.since(0)[0], recorded.since(before)
+		first, changed := recorded.Since(0)[0], recorded.Since(before)
 		if want := (media.Size{Width: 1108, Height: 720}); first.Size != want {
 			t.Fatalf("first frame is %v, want %v", first.Size, want)
 		}
 		if want := (media.Size{Width: 1280, Height: 720}); len(changed) != 1 || changed[0].Size != want || !changed[0].Keyframe {
 			t.Fatalf("got %d frames after the change, want one keyframe of %v", len(changed), want)
 		}
-		assertNoFailure(t, source)
+		mediatest.AssertNoFailure(t, source)
 	})
 }
 
@@ -385,23 +367,25 @@ func TestScreenSizeFollowsTheBitrate(t *testing.T) {
 		mac := newFakeMac()
 		mac.display = retina
 		source, recorded := startScreenWith(t, mac, media.Config{FPS: 60, BitrateKbps: 6000})
-		defer mustClose(t, source)
-		shownAt := func(kbps int, settle time.Duration) media.Frame {
-			source.SetBitrate(kbps)
-			time.Sleep(settle)
-			before := recorded.count()
+		defer mediatest.MustClose(t, source)
+		for _, step := range []struct {
+			kbps    int
+			settle  time.Duration
+			want    media.Size
+			resized bool
+		}{
+			{6000, 0, media.Size{Width: 1786, Height: 1160}, false},
+			{2000, 3 * time.Second, media.Size{Width: 1518, Height: 986}, true},
+			{10000, 6 * time.Second, media.Size{Width: 2526, Height: 1640}, true},
+		} {
+			source.SetBitrate(step.kbps)
+			time.Sleep(step.settle)
+			before := recorded.Count()
 			mac.show(t)
 			synctest.Wait()
-			return recorded.since(before)[0]
-		}
-		if got := shownAt(6000, 0); got.Size != sizeFor(6000, 60) {
-			t.Fatalf("started at %v", got.Size)
-		}
-		if got := shownAt(2000, lowerAfter+time.Second); got.Size != sizeFor(2000, 60) || !got.Keyframe {
-			t.Fatalf("at 2000 kbps got %v, keyframe %v", got.Size, got.Keyframe)
-		}
-		if got := shownAt(10000, raiseAfter+time.Second); got.Size != sizeFor(10000, 60) || !got.Keyframe {
-			t.Fatalf("at 10000 kbps got %v, keyframe %v", got.Size, got.Keyframe)
+			if got := recorded.Since(before)[0]; got.Size != step.want || got.Keyframe != step.resized {
+				t.Fatalf("at %d kbps got %v, keyframe %v", step.kbps, got.Size, got.Keyframe)
+			}
 		}
 		if mac.count("start") != 1 {
 			t.Fatal("resizing restarted the capture")
@@ -416,10 +400,10 @@ func TestRevokedPermissionFailsOnce(t *testing.T) {
 		mac.change(func() { mac.denied = true })
 		mac.endCapture(errTemporary)
 		time.Sleep(time.Second)
-		assertFailure(t, source, media.ErrPermission)
+		mediatest.AssertFailure(t, source, media.ErrPermission)
 		assertHistory(t, mac, "wake", "hold", "start", "stop", "release")
-		mustClose(t, source)
-		assertNoFailure(t, source)
+		mediatest.MustClose(t, source)
+		mediatest.AssertNoFailure(t, source)
 	})
 }
 
@@ -427,10 +411,10 @@ func TestStoppingFromTheMenuBarIsFinal(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		mac := newFakeMac()
 		source, _ := startScreen(t, t.Context(), mac)
-		defer mustClose(t, source)
+		defer mediatest.MustClose(t, source)
 		mac.endCapture(errStoppedByUser)
 		time.Sleep(time.Second)
-		assertFailure(t, source, errStoppedByUser)
+		mediatest.AssertFailure(t, source, errStoppedByUser)
 		if mac.count("start") != 1 {
 			t.Fatal("capture restarted against the user's wish")
 		}
@@ -441,20 +425,20 @@ func TestScreenRecoversFromAShortOutageButNotALongOne(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		mac := newFakeMac()
 		source, _ := startScreen(t, t.Context(), mac)
-		defer mustClose(t, source)
+		defer mediatest.MustClose(t, source)
 		mac.change(func() { mac.startFails = func() error { return errTemporary } })
 		mac.endCapture(errTemporary)
-		time.Sleep(recoveryWindow / 2)
-		assertNoFailure(t, source)
+		time.Sleep(pipeline.RecoveryWindow / 2)
+		mediatest.AssertNoFailure(t, source)
 		mac.change(func() { mac.startFails = nil })
 		time.Sleep(time.Minute)
-		assertNoFailure(t, source)
+		mediatest.AssertNoFailure(t, source)
 		mac.change(func() { mac.startFails = func() error { return errTemporary } })
 		mac.endCapture(errTemporary)
-		time.Sleep(recoveryWindow / 2)
-		assertNoFailure(t, source)
-		time.Sleep(recoveryWindow)
-		assertFailure(t, source, errTemporary)
+		time.Sleep(pipeline.RecoveryWindow / 2)
+		mediatest.AssertNoFailure(t, source)
+		time.Sleep(pipeline.RecoveryWindow)
+		mediatest.AssertFailure(t, source, errTemporary)
 	})
 }
 
@@ -472,8 +456,8 @@ func TestRestartedCaptureKeepsTheLatestSettings(t *testing.T) {
 		synctest.Wait()
 		mac.endCapture(errTemporary)
 		time.Sleep(time.Second)
-		mustClose(t, source)
-		if mac.count("start") != 2 || !mac.config.HideCursor || mac.wanted.fps != 24 {
+		mediatest.MustClose(t, source)
+		if mac.count("start") != 2 || !mac.config.HideCursor || mac.wanted.FPS != 24 {
 			t.Fatalf("restarted %d times with %+v and %+v", mac.count("start")-1, mac.config, mac.wanted)
 		}
 		if want := (media.Size{Width: 1662, Height: 1080}); mac.capture.pixels != want {
@@ -486,12 +470,12 @@ func TestAnUnsettledDisplayIsGivenUpOn(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		mac := newFakeMac()
 		source, _ := startScreen(t, t.Context(), mac)
-		defer mustClose(t, source)
+		defer mediatest.MustClose(t, source)
 		mac.change(func() { mac.restless = true })
-		time.Sleep(recoveryWindow / 2)
-		assertNoFailure(t, source)
-		time.Sleep(recoveryWindow)
-		assertFailure(t, source, errDisplayUnsettled)
+		time.Sleep(pipeline.RecoveryWindow / 2)
+		mediatest.AssertNoFailure(t, source)
+		time.Sleep(pipeline.RecoveryWindow)
+		mediatest.AssertFailure(t, source, errDisplayUnsettled)
 	})
 }
 
@@ -505,7 +489,7 @@ func TestCloseDoesNotWaitForAHangingCaptureService(t *testing.T) {
 				source.SetFrameRate(10)
 				synctest.Wait()
 				began := time.Now()
-				mustClose(t, source)
+				mediatest.MustClose(t, source)
 				if waited := time.Since(began); waited != 0 {
 					t.Fatalf("Close took %v", waited)
 				}
@@ -525,7 +509,7 @@ func TestCloseInterruptsAHangingStart(t *testing.T) {
 		go func() { started <- source.Start(t.Context(), hd, func(media.Frame) {}) }()
 		time.Sleep(time.Second)
 		began := time.Now()
-		mustClose(t, source)
+		mediatest.MustClose(t, source)
 		if err := <-started; !errors.Is(err, context.Canceled) || time.Since(began) != 0 {
 			t.Fatalf("Start returned %v after %v", err, time.Since(began))
 		}

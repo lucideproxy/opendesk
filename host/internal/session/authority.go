@@ -57,6 +57,17 @@ func (a Authority) admit(request protocol.SessionRequest, now time.Time) (admitt
 	return admitted, true, nil
 }
 
+func (a Authority) learnName(admitted *viewer, browser *protocol.SignedInBrowser) (learned bool, err error) {
+	if browser == nil || browser.Key != admitted.Issuer || admitted.kind != protocol.IssuerDevice {
+		return false, nil
+	}
+	learned, err = a.Access.NameUnnamed(browser.Key, browser.Label)
+	if learned {
+		admitted.name = browser.Label
+	}
+	return learned, err
+}
+
 func (a Authority) checkGrant(token string, issuer trust.Issuer, now time.Time) (viewer, error) {
 	grant, err := trust.VerifyGrant(token, issuer.Key, a.MachineID, now)
 	if err != nil {

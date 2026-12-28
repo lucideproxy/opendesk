@@ -6,7 +6,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"runtime"
 )
 
 const maxLogBytes = 5 << 20
@@ -18,14 +17,13 @@ type LogFile struct {
 }
 
 func (f Folder) LogPath() (string, error) {
-	if runtime.GOOS != "darwin" {
-		return filepath.Join(string(f), "host.log"), nil
-	}
-	home, err := AccountHome()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(home, "Library", "Logs", "OpenDesk", "host.log"), nil
+	folder, err := f.logs()
+	return filepath.Join(folder, "host.log"), err
+}
+
+func (f Folder) CrashPath() (string, error) {
+	folder, err := f.logs()
+	return filepath.Join(folder, "crash.log"), err
 }
 
 func OpenLog(path string) (*LogFile, error) {

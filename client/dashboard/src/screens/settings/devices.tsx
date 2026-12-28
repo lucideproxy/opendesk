@@ -28,9 +28,9 @@ export function Devices({ login, onSignOut }: DevicesProps) {
   const { data, error, reload } = useResource(load);
 
   return (
-    <Section title="Signed-in browsers">
+    <Section title="Signed-in devices">
       {error ? <ErrorNotice message={error} /> : null}
-      {!data && !error ? <Loading label="Loading browsers" /> : null}
+      {!data && !error ? <Loading label="Loading devices" /> : null}
       {data?.length ? (
         <KeyList
           entries={data}

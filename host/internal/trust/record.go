@@ -24,7 +24,7 @@ func (i Issuer) Name() string {
 	case i.Kind == protocol.IssuerProject:
 		return "Paired service"
 	default:
-		return "Paired browser"
+		return "Paired device"
 	}
 }
 

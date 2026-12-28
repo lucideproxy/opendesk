@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/lucideproxy/opendesk/host/internal/media"
+	"github.com/lucideproxy/opendesk/host/internal/media/mediatest"
+	"github.com/lucideproxy/opendesk/host/internal/media/pipeline"
 )
 
 const rearrangeTime = 270 * time.Millisecond
@@ -25,13 +27,13 @@ func TestReplacingTheDisplayNeverEndsTheSession(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		mac := newFakeMac()
 		source, _ := startScreen(t, t.Context(), mac)
-		defer mustClose(t, source)
+		defer mediatest.MustClose(t, source)
 		const changes = 200
 		for step := range changes {
 			mac.replaceDisplay(media.Size{Width: 1600 + 2*step, Height: 3464})
 			time.Sleep(2 * displayCheckInterval)
 		}
-		assertNoFailure(t, source)
+		mediatest.AssertNoFailure(t, source)
 		if starts := mac.count("start"); starts != changes+1 {
 			t.Fatalf("started %d times for %d changes", starts, changes)
 		}
@@ -42,7 +44,7 @@ func TestCaptureWaitsUntilTheDisplayIsReplaced(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		mac := newFakeMac()
 		source, _ := startScreen(t, t.Context(), mac)
-		defer mustClose(t, source)
+		defer mediatest.MustClose(t, source)
 		mac.change(func() { mac.changing, mac.restless = true, true })
 		mac.endCapture(errTemporary)
 		time.Sleep(time.Second)
@@ -55,7 +57,7 @@ func TestCaptureWaitsUntilTheDisplayIsReplaced(t *testing.T) {
 		if mac.count("start") != 2 {
 			t.Fatal("capture did not continue")
 		}
-		assertNoFailure(t, source)
+		mediatest.AssertNoFailure(t, source)
 	})
 }
 
@@ -63,11 +65,11 @@ func TestARemovedDisplayMovesTheCaptureInsteadOfEndingIt(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		mac := newFakeMac()
 		source, _ := startScreen(t, t.Context(), mac)
-		defer mustClose(t, source)
+		defer mediatest.MustClose(t, source)
 		mac.change(func() { mac.replaced++ })
 		mac.endCapture(errStoppedByUser)
 		time.Sleep(time.Second)
-		assertNoFailure(t, source)
+		mediatest.AssertNoFailure(t, source)
 		assertHistory(t, mac, "wake", "hold", "start", "stop", "wake", "start")
 	})
 }
@@ -76,12 +78,12 @@ func TestAReplacedDisplayThatCannotBeCapturedIsGivenUpOn(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		mac := newFakeMac()
 		source, _ := startScreen(t, t.Context(), mac)
-		defer mustClose(t, source)
+		defer mediatest.MustClose(t, source)
 		mac.change(func() { mac.startFails = func() error { return errNoDisplay } })
 		mac.replaceDisplay(retina)
-		time.Sleep(recoveryWindow / 2)
-		assertNoFailure(t, source)
-		time.Sleep(recoveryWindow)
-		assertFailure(t, source, errNoDisplay)
+		time.Sleep(pipeline.RecoveryWindow / 2)
+		mediatest.AssertNoFailure(t, source)
+		time.Sleep(pipeline.RecoveryWindow)
+		mediatest.AssertFailure(t, source, errNoDisplay)
 	})
 }

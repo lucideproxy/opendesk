@@ -1,0 +1,129 @@
+Unicode true
+ManifestDPIAware true
+ManifestSupportedOS Win10
+RequestExecutionLevel user
+SetCompressor /SOLID lzma
+
+!include FileFunc.nsh
+!include LogicLib.nsh
+!include WinMessages.nsh
+!include WinVer.nsh
+!include x64.nsh
+
+!define PROGRAM "$INSTDIR\OpenDesk.exe"
+!define SHORTCUT "$SMPROGRAMS\OpenDesk.lnk"
+!define CURRENT_VERSION "Software\Microsoft\Windows\CurrentVersion"
+!define UNINSTALL_KEY "${CURRENT_VERSION}\Uninstall\OpenDesk"
+!define WINDOW_CLASS "OpenDesk.Host"
+
+Name "OpenDesk"
+Caption "OpenDesk"
+OutFile "${OUTPUT}"
+Icon "${ICON}"
+UninstallIcon "${ICON}"
+InstallDir "$LOCALAPPDATA\Programs\OpenDesk"
+BrandingText " "
+XPStyle on
+AutoCloseWindow true
+ShowInstDetails nevershow
+ShowUninstDetails nevershow
+
+VIProductVersion "${VERSION}.0"
+VIAddVersionKey "ProductName" "OpenDesk"
+VIAddVersionKey "CompanyName" "OpenDesk"
+VIAddVersionKey "FileDescription" "OpenDesk setup"
+VIAddVersionKey "FileVersion" "${VERSION}"
+VIAddVersionKey "LegalCopyright" "OpenDesk contributors, Apache-2.0"
+
+Var WasRunning
+
+Page instfiles
+UninstPage uninstConfirm
+UninstPage instfiles
+
+Function .onInit
+  ${IfNot} ${AtLeastWin10}
+    MessageBox MB_OK|MB_ICONSTOP "OpenDesk needs Windows 10 or newer." /SD IDOK
+    Abort
+  ${EndIf}
+  ${IfNot} ${IsNativeAMD64}
+  ${AndIfNot} ${IsNativeARM64}
+    MessageBox MB_OK|MB_ICONSTOP "OpenDesk needs a 64-bit PC." /SD IDOK
+    Abort
+  ${EndIf}
+FunctionEnd
+
+!macro CloseProgram prefix
+  Function ${prefix}CloseProgram
+    StrCpy $WasRunning no
+    ${Do}
+      ${For} $1 1 50
+        FindWindow $0 "${WINDOW_CLASS}"
+        ${If} $0 != 0
+          StrCpy $WasRunning yes
+          SendMessage $0 ${WM_CLOSE} 0 0 /TIMEOUT=2000
+        ${ElseIf} ${FileExists} "${PROGRAM}"
+          ClearErrors
+          FileOpen $2 "${PROGRAM}" a
+          ${IfNot} ${Errors}
+            FileClose $2
+            Return
+          ${EndIf}
+        ${Else}
+          Return
+        ${EndIf}
+        Sleep 200
+      ${Next}
+      MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Quit OpenDesk, then try again." /SD IDCANCEL IDRETRY retry
+      Abort
+      retry:
+    ${Loop}
+  FunctionEnd
+!macroend
+!insertmacro CloseProgram ""
+!insertmacro CloseProgram "un."
+
+Section
+  Call CloseProgram
+  SetOutPath "$INSTDIR"
+  ${If} ${IsNativeARM64}
+    File "${BUILD}/arm64/OpenDesk.exe"
+  ${Else}
+    File "${BUILD}/amd64/OpenDesk.exe"
+  ${EndIf}
+  WriteUninstaller "$INSTDIR\uninstall.exe"
+  CreateShortcut "${SHORTCUT}" "${PROGRAM}"
+
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "OpenDesk"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "${VERSION}"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayIcon" "${PROGRAM}"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "Publisher" "OpenDesk"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "URLInfoAbout" "https://github.com/lucideproxy/opendesk"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "InstallLocation" "$INSTDIR"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "UninstallString" '"$INSTDIR\uninstall.exe"'
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "QuietUninstallString" '"$INSTDIR\uninstall.exe" /S'
+  WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoModify" 1
+  WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoRepair" 1
+  ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
+  WriteRegDWORD HKCU "${UNINSTALL_KEY}" "EstimatedSize" $0
+
+  ${IfNot} ${Silent}
+    Exec '"${PROGRAM}"'
+  ${ElseIf} $WasRunning == yes
+    Exec '"${PROGRAM}" --at-login'
+  ${EndIf}
+SectionEnd
+
+Section Uninstall
+  Call un.CloseProgram
+  DeleteRegValue HKCU "${CURRENT_VERSION}\Run" "OpenDesk"
+  DeleteRegValue HKCU "${CURRENT_VERSION}\Explorer\StartupApproved\Run" "OpenDesk"
+  DeleteRegKey HKCU "${UNINSTALL_KEY}"
+  Delete "${SHORTCUT}"
+  Delete "${PROGRAM}"
+  Delete "$INSTDIR\uninstall.exe"
+  RMDir "$INSTDIR"
+  MessageBox MB_YESNO|MB_DEFBUTTON2 "Also forget this PC's pairing and settings?" /SD IDNO IDNO keep
+  RMDir /r "$LOCALAPPDATA\OpenDesk"
+  keep:
+SectionEnd

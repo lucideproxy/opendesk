@@ -61,7 +61,7 @@ describe("machine list", () => {
     machinesServer([]);
     await renderMachines();
     await see("No machines yet");
-    expect(text()).toContain("Install OpenDesk on your Mac");
+    expect(text()).toContain("Install OpenDesk on a computer");
     expect(field("Server address").value).toBe("https://desk.example.com");
   });
 

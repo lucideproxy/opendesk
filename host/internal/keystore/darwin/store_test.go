@@ -122,7 +122,7 @@ func TestASecretOfAnotherBuildCanOnlyBeDeleted(t *testing.T) {
 		`cp "$PROGRAM" other && codesign --force --sign - --identifier dev.opendesk.test.other other`))
 	run(exec.CommandContext(t.Context(), "./other", "-test.run", "^TestSaveAsAnotherBuild$"))
 
-	if _, err := store.Get("host-key"); !errors.Is(err, keystore.ErrOtherBuild) {
+	if _, err := store.Get("host-key"); !errors.Is(err, keystore.ErrUnreadable) {
 		t.Errorf("reading: %v", err)
 	}
 	if err := store.Delete("host-key"); err != nil {

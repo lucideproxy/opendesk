@@ -13,68 +13,58 @@ import (
 	"errors"
 	"unsafe"
 
+	"github.com/lucideproxy/opendesk/host/internal/cursor/shapes"
 	displaydarwin "github.com/lucideproxy/opendesk/host/internal/display/darwin"
 )
 
-type point struct{ x, y float64 }
-
-type display struct {
-	origin        point
-	width, height float64
-}
-
-type system struct {
-	sharedDisplay func() (display, error)
-	location      func() (point, error)
-	visible       func() bool
-	readLook      func(*look) error
-}
-
-func macSystem(shared *displaydarwin.Shared) system {
-	return system{
-		sharedDisplay: func() (display, error) { return areaOf(shared) },
-		location:      cursorLocation,
-		visible:       func() bool { return bool(C.od_cursor_visible()) },
-		readLook:      readLook,
+func macSource(shared *displaydarwin.Shared) shapes.Source {
+	return shapes.Source{
+		Display:  func() (shapes.Area, error) { return areaOf(shared) },
+		Location: cursorLocation,
+		Visible:  func() bool { return bool(C.od_cursor_visible()) },
+		Look:     readLook,
+		Scale:    scalePixels,
 	}
 }
 
-func areaOf(shared *displaydarwin.Shared) (display, error) {
+func areaOf(shared *displaydarwin.Shared) (shapes.Area, error) {
 	shown, err := shared.Current()
-	return display{origin: point{shown.X, shown.Y}, width: shown.Width, height: shown.Height}, err
+	return shapes.Area{
+		X: shown.X, Y: shown.Y, Width: shown.Width, Height: shown.Height, PointWidth: shown.Width,
+	}, err
 }
 
-func cursorLocation() (point, error) {
+func cursorLocation() (shapes.Point, error) {
 	var location C.CGPoint
 	if !C.od_cursor_location(&location) {
-		return point{}, errors.New("CoreGraphics could not read the cursor position")
+		return shapes.Point{}, errors.New("CoreGraphics could not read the cursor position")
 	}
-	return point{float64(location.x), float64(location.y)}, nil
+	return shapes.Point{X: float64(location.x), Y: float64(location.y)}, nil
 }
 
-func readLook(into *look) error {
+func readLook(into *shapes.Look) error {
 	var image C.CursorImage
-	buffer := into.buffer()
-	switch C.od_cursor_read(&image, (*C.uint8_t)(unsafe.Pointer(unsafe.SliceData(buffer))), maxPixelSide) {
+	buffer := into.Buffer()
+	switch C.od_cursor_read(&image, (*C.uint8_t)(unsafe.Pointer(unsafe.SliceData(buffer))), shapes.MaxPixelSide) {
 	case C.CursorRead:
 	case C.CursorMissing:
 		return errors.New("macOS reported no system cursor")
 	default:
 		return errors.New("the system cursor image could not be drawn")
 	}
-	into.width, into.height = float64(image.width), float64(image.height)
-	into.hotspot = point{float64(image.hotspotX), float64(image.hotspotY)}
-	into.pixels.resize(int(image.pixelWidth), int(image.pixelHeight))
+	into.Width, into.Height = float64(image.width), float64(image.height)
+	into.Hotspot = shapes.Point{X: float64(image.hotspotX), Y: float64(image.hotspotY)}
+	into.Pixels.Resize(int(image.pixelWidth), int(image.pixelHeight))
 	return nil
 }
 
-func scalePixels(source bitmap, width, height int) (bitmap, error) {
-	target := newBitmap(width, height)
+func scalePixels(source shapes.Bitmap, width, height int) (shapes.Bitmap, error) {
+	target := shapes.NewBitmap(width, height)
 	if !C.od_cursor_scale(
-		(*C.uint8_t)(unsafe.Pointer(unsafe.SliceData(source.data))), C.int(source.width), C.int(source.height),
-		(*C.uint8_t)(unsafe.Pointer(unsafe.SliceData(target.data))), C.int(width), C.int(height),
+		(*C.uint8_t)(unsafe.Pointer(unsafe.SliceData(source.Data))), C.int(source.Width), C.int(source.Height),
+		(*C.uint8_t)(unsafe.Pointer(unsafe.SliceData(target.Data))), C.int(width), C.int(height),
 	) {
-		return bitmap{}, errors.New("CoreGraphics could not scale the cursor")
+		return shapes.Bitmap{}, errors.New("CoreGraphics could not scale the cursor")
 	}
 	return target, nil
 }

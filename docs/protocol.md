@@ -24,7 +24,7 @@ This is the contract between the viewer SDK, the server and the host app. The sc
 
 A token may live for at most 300 seconds. Verifiers reject a longer `exp - iat`. They don't remember `jti`, so a token can be used again until it expires. A repeated grant is of no use without the `vk` key, which has to sign the answer.
 
-An issuer is either a `device` (a browser key owned by a dashboard user) or a `project` (a backend that embeds OpenDesk). The host keeps its own list of trusted issuers. The server checks grants too, to turn away unwanted traffic, but the host's decision is the one that counts.
+An issuer is either a `device` (the key of a browser or iPhone app where a dashboard user signed in) or a `project` (a backend that embeds OpenDesk). The host keeps its own list of trusted issuers. The server checks grants too, to turn away unwanted traffic, but the host's decision is the one that counts.
 
 People compare keys by their fingerprint: the first 60 bits of the SHA-256 of the raw public key, written as 12 Crockford characters in groups of 4, like `ABCD-EFGH-JKMN`.
 
@@ -53,13 +53,13 @@ A pairing lasts 5 minutes and can be claimed once. If someone else claims a code
 
 ## Signed-in browsers
 
-A dashboard browser makes its key once and registers it after every sign-in. The registration belongs to that sign-in: the server admits the key while the sign-in lasts, and `GET /api/devices` lists only browsers that are signed in.
+The iPhone app counts as a browser everywhere in this section. A dashboard browser makes its key once and registers it after every sign-in. The registration belongs to that sign-in: the server admits the key while the sign-in lasts, and `GET /api/devices` lists only browsers that are signed in.
 
 The server checks the grant of every `session.request` again. It has to be signed by the key that opened the socket, and that key still has to be signed in, or still be the project's. Otherwise the server answers `session.reject` with `unauthorized` and the host hears nothing.
 
 For a signed-in browser, the server adds `browser` to the `session.request` it passes on, with the browser's `key`, its `label` and `signedInAt`, the time of the sign-in in Unix milliseconds. A viewer can't add it itself, because the server drops fields that a viewer isn't allowed to send.
 
-A host paired by a `device` admits a grant from a key it doesn't know yet when `browser.key` is the grant's issuer and the grant's signature is valid. It adds the key to its trusted issuers and announces it to the person using the computer. A host paired by a `project` never does this, so there the server can't let anyone in.
+A host paired by a `device` admits a grant from a key it doesn't know yet when `browser.key` is the grant's issuer and the grant's signature is valid. It adds the key to its trusted issuers and announces it to the person using the computer. The key that did the pairing has no name yet, so it takes the `label` from its first session. A host paired by a `project` never does this, so there the server can't let anyone in.
 
 ## Removing access
 

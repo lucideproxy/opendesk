@@ -13,7 +13,7 @@ import (
 	"github.com/lucideproxy/opendesk/host/internal/app"
 )
 
-func TestNoArgumentsRunTheMenuBarApp(t *testing.T) {
+func TestNoArgumentsRunTheApp(t *testing.T) {
 	parsed, err := parse(nil, io.Discard)
 	if err != nil {
 		t.Fatal(err)
@@ -25,6 +25,17 @@ func TestNoArgumentsRunTheMenuBarApp(t *testing.T) {
 	}
 	if !filepath.IsAbs(string(options.Folder)) {
 		t.Fatalf("the config folder %s depends on the working directory", options.Folder)
+	}
+}
+
+func TestTheAppStartsAtLogin(t *testing.T) {
+	parsed, err := parseForApp([]string{"--at-login"}, io.Discard)
+	if err != nil || !parsed.options.MenuOnly || !parsed.options.StartAtLogin {
+		t.Fatalf("parsed %+v, %v", parsed, err)
+	}
+	refused, err := parseForApp([]string{"--at-login", "--headless"}, io.Discard)
+	if !errors.Is(err, errAppTakesNoArg) || !refused.options.MenuOnly {
+		t.Fatalf("parsed %+v, %v", refused, err)
 	}
 }
 

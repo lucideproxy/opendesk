@@ -17,19 +17,20 @@ import (
 	"sync"
 
 	"github.com/lucideproxy/opendesk/host/internal/tray"
+	"github.com/lucideproxy/opendesk/host/internal/tray/panel"
 )
 
 func init() { runtime.LockOSThread() }
 
 type surface interface {
 	show()
-	render(items []item, image icon)
+	render(items []panel.Item, image icon)
 	release()
 }
 
 type Tray struct {
 	newSurface func(cgo.Handle) surface
-	newWindows func(cgo.Handle) windows
+	newWindows func(cgo.Handle) panel.Views
 	prepare    func(cgo.Handle)
 	access     func() access
 	handle     cgo.Handle
@@ -38,9 +39,9 @@ type Tray struct {
 	state   tray.State
 	running bool
 
-	effects effects
+	effects panel.Effects
 	surface surface
-	guide   *guide
+	guide   *panel.Guide
 	answers chan error
 }
 
@@ -49,13 +50,13 @@ var _ tray.Tray = (*Tray)(nil)
 func New() *Tray {
 	created := newTray(
 		func(handle cgo.Handle) surface { return newMenuView(handle) },
-		func(handle cgo.Handle) windows { return newAppWindows(handle) },
+		func(handle cgo.Handle) panel.Views { return newAppWindows(handle) },
 	)
 	created.prepare = becomeApp
 	return created
 }
 
-func newTray(newSurface func(cgo.Handle) surface, newWindows func(cgo.Handle) windows) *Tray {
+func newTray(newSurface func(cgo.Handle) surface, newWindows func(cgo.Handle) panel.Views) *Tray {
 	created := &Tray{
 		newSurface: newSurface, newWindows: newWindows, prepare: func(cgo.Handle) {},
 		access: systemAccess, effects: systemEffects(),
@@ -75,12 +76,12 @@ func (t *Tray) Run(ctx context.Context, actions tray.Actions) error {
 
 	t.prepare(t.handle)
 	shown := t.newWindows(t.handle)
-	defer shown.release()
-	t.guide, t.answers = newGuide(shown), make(chan error, 1)
-	t.effects.actions = actions
-	t.effects.editServer, t.effects.keepServer = t.guide.editServer, t.guide.keepServer
-	t.effects.submitServer = t.submitServer
-	t.effects.showHome, t.effects.showSettings = func() { shown.showHome(true) }, shown.showSettings
+	defer shown.Release()
+	t.guide, t.answers = panel.NewGuide(words, shown), make(chan error, 1)
+	t.effects.Actions = actions
+	t.effects.EditServer, t.effects.KeepServer = t.guide.EditServer, t.guide.KeepServer
+	t.effects.SubmitServer = t.submitServer
+	t.effects.ShowHome, t.effects.ShowSettings = func() { shown.ShowHome(true) }, shown.ShowSettings
 	t.surface = t.newSurface(t.handle)
 	defer t.surface.release()
 	t.surface.show()
@@ -123,18 +124,18 @@ func (t *Tray) render() {
 	}
 	select {
 	case err := <-t.answers:
-		t.guide.answered(err)
+		t.guide.Answered(err)
 	default:
 	}
-	granted := t.access()
-	t.surface.render(menu(state, granted), iconFor(state, granted))
-	t.guide.review(state, granted)
+	missing := t.access().missing()
+	t.surface.render(panel.Menu(state, missing), iconFor(panel.SignalFor(state, missing)))
+	t.guide.Review(state, missing)
 }
 
 func (t *Tray) submitServer(address string) {
 	state, running := t.current()
-	set, answers := t.effects.actions.SetServer, t.answers
-	if !running || set == nil || !t.guide.submit(state) {
+	set, answers := t.effects.Actions.SetServer, t.answers
+	if !running || set == nil || !t.guide.Submit(state) {
 		return
 	}
 	go func() {
@@ -152,21 +153,21 @@ func trayRender(handle C.uintptr_t) {
 func trayItemChosen(handle C.uintptr_t, chosen C.int, payload *C.char) {
 	target := cgo.Handle(handle).Value().(*Tray)
 	state, _ := target.current()
-	target.effects.perform(command(chosen), C.GoString(payload), state)
+	target.effects.Perform(panel.Command(chosen), C.GoString(payload), state)
 	renderOnMainThread(target.handle)
 }
 
 //export trayLaunched
 func trayLaunched(handle C.uintptr_t, byLoginItem C.bool) {
 	target := cgo.Handle(handle).Value().(*Tray)
-	target.guide.launch(bool(byLoginItem))
+	target.guide.Launch(bool(byLoginItem))
 	target.render()
 }
 
 //export trayTerminating
 func trayTerminating(handle C.uintptr_t) {
 	target := cgo.Handle(handle).Value().(*Tray)
-	if stop := target.effects.actions.Stop; stop != nil {
+	if stop := target.effects.Actions.Stop; stop != nil {
 		stop()
 	}
 }

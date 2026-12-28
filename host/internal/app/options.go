@@ -2,12 +2,10 @@ package app
 
 import (
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"unicode"
 
@@ -58,18 +56,11 @@ type Options struct {
 }
 
 func DefaultFolder() (string, error) {
-	if runtime.GOOS != "darwin" {
-		base, err := os.UserConfigDir()
-		if err != nil {
-			return "", fmt.Errorf("find the config folder: %w", err)
-		}
-		return filepath.Join(base, "OpenDesk"), nil
-	}
-	home, err := config.AccountHome()
+	data, err := config.AccountData()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(home, "Library", "Application Support", "OpenDesk"), nil
+	return filepath.Join(data, "OpenDesk"), nil
 }
 
 func CheckName(name string) error {

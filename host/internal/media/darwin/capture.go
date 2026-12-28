@@ -17,6 +17,7 @@ import (
 
 	displaydarwin "github.com/lucideproxy/opendesk/host/internal/display/darwin"
 	"github.com/lucideproxy/opendesk/host/internal/media"
+	"github.com/lucideproxy/opendesk/host/internal/media/pipeline"
 )
 
 var (
@@ -34,7 +35,7 @@ type displayCapture interface {
 	size() media.Size
 	stopped() <-chan error
 	change() displayChange
-	reconfigure(ctx context.Context, wanted demand) error
+	reconfigure(ctx context.Context, wanted pipeline.Demand) error
 	detach()
 	finish()
 }
@@ -64,7 +65,7 @@ func stateOf(shared *displaydarwin.Shared) displayState {
 }
 
 func startScreenCapture(
-	shared *displaydarwin.Shared, waiting mailbox, config media.Config, wanted demand,
+	shared *displaydarwin.Shared, waiting mailbox, config media.Config, wanted pipeline.Demand,
 ) (displayCapture, error) {
 	watch := newDisplayWatch(func() displayState { return stateOf(shared) })
 	expected := watch.expected
@@ -83,8 +84,8 @@ func startScreenCapture(
 		display:  media.Size{Width: int(display.width), Height: int(display.height)},
 		config:   config,
 	}
-	capture.pixels = fit(capture.display, wanted.limit, wanted.area)
-	settings := nativeSettings(capture.pixels, wanted.fps, config.HideCursor)
+	capture.pixels = pipeline.Fit(capture.display, wanted.Limit, wanted.Area)
+	settings := nativeSettings(capture.pixels, wanted.FPS, config.HideCursor)
 	failure := C.od_capture_start(display, settings, C.uintptr_t(capture.handle), &capture.native)
 	if err := captureError(failure); err != nil {
 		capture.handle.Delete()
@@ -99,10 +100,10 @@ func (s *screenCapture) stopped() <-chan error { return s.receiver.stopped }
 
 func (s *screenCapture) change() displayChange { return s.receiver.watch.change() }
 
-func (s *screenCapture) reconfigure(ctx context.Context, wanted demand) error {
-	settings := nativeSettings(fit(s.display, wanted.limit, wanted.area), wanted.fps, s.config.HideCursor)
+func (s *screenCapture) reconfigure(ctx context.Context, wanted pipeline.Demand) error {
+	settings := nativeSettings(pipeline.Fit(s.display, wanted.Limit, wanted.Area), wanted.FPS, s.config.HideCursor)
 	s.calls.Add(1)
-	return awaitDone(ctx, func() error {
+	return pipeline.AwaitDone(ctx, func() error {
 		defer s.calls.Done()
 		return captureError(C.od_capture_reconfigure(s.native, settings))
 	})
@@ -123,13 +124,13 @@ func (s *screenCapture) finish() {
 func odPictureCaptured(receiver C.uintptr_t, buffer *C.struct___CVBuffer, age C.int64_t, shown C.od_geometry) {
 	captured := &surface{buffer: buffer}
 	receiving := cgo.Handle(receiver).Value().(*captureReceiver)
-	receiving.watch.pictureShown(captured.size(), geometry{
+	receiving.watch.pictureShown(captured.Size(), geometry{
 		width:        float64(shown.width),
 		height:       float64(shown.height),
 		contentScale: float64(shown.content_scale),
 		displayScale: float64(shown.display_scale),
 	})
-	receiving.waiting.put(picture{surface: captured, capturedAt: time.Now().Add(-time.Duration(age))})
+	receiving.waiting.Put(picture{Surface: captured, CapturedAt: time.Now().Add(-time.Duration(age))})
 }
 
 //export odCaptureStopped

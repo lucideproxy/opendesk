@@ -5,53 +5,37 @@ package darwin
 import (
 	"slices"
 	"testing"
-	"testing/synctest"
 	"time"
 
 	"github.com/lucideproxy/opendesk/host/internal/media"
 	"github.com/lucideproxy/opendesk/host/internal/media/darwin/decoder"
+	"github.com/lucideproxy/opendesk/host/internal/media/mediatest"
+	"github.com/lucideproxy/opendesk/host/internal/media/pipeline"
 	"github.com/lucideproxy/opendesk/host/internal/timing"
 )
 
-var hd = media.Config{MaxSize: media.Size{Width: 1280, Height: 720}, FPS: 60, BitrateKbps: 6000}
+var (
+	hd     = media.Config{MaxSize: media.Size{Width: 1280, Height: 720}, FPS: 60, BitrateKbps: 6000}
+	retina = media.Size{Width: 3326, Height: 2160}
+)
 
-func TestPatternPaintsExactlyTheConfiguredFrameRate(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		recorded := &recorder{}
-		source := newSource(openPattern, workingEncoder)
-		if err := source.Start(t.Context(), hd, recorded.deliver); err != nil {
-			t.Fatal(err)
-		}
-		defer mustClose(t, source)
-		time.Sleep(time.Second - frameInterval(60)/2)
-		assertSpacing(t, recorded.since(0), 60, frameInterval(60))
-		source.SetFrameRate(30)
-		time.Sleep(time.Second)
-		assertSpacing(t, recorded.since(60), 30, frameInterval(30))
-	})
-}
-
-func assertSpacing(t *testing.T, frames []media.Frame, count int, interval time.Duration) {
+func startPattern(t *testing.T, config media.Config) (media.Source, *mediatest.Recorder) {
 	t.Helper()
-	if len(frames) != count {
-		t.Fatalf("got %d frames in a second, want %d", len(frames), count)
-	}
-	for index := 1; index < count; index++ {
-		if gap := frames[index].CapturedAt.Sub(frames[index-1].CapturedAt); gap != interval {
-			t.Fatalf("frame %d came after %v, want %v", index, gap, interval)
-		}
-	}
+	started := NewPatternSource()
+	recorded := mediatest.Start(t, started, config)
+	t.Cleanup(func() { mediatest.MustClose(t, started) })
+	return started, recorded
 }
 
 func TestEncodedPicturesStayOnSchedule(t *testing.T) {
 	_, recorded := startPattern(t, hd)
-	recorded.waitForCount(t, 90)
+	recorded.WaitForCount(t, 90)
 	decoding := decoder.New()
 	defer decoding.Close()
-	interval := frameInterval(hd.FPS)
+	interval := pipeline.FrameInterval(hd.FPS)
 	var firstNumber, previous uint32
 	var firstCapture time.Time
-	for index, frame := range recorded.since(0) {
+	for index, frame := range recorded.Since(0) {
 		picture, err := decoding.Decode(frame.Data)
 		if err != nil {
 			t.Fatal(err)
@@ -75,23 +59,22 @@ func TestOnlyTheFirstFrameIsAKeyframe(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			config := media.Config{FPS: 60, BitrateKbps: 8000, Profile: profile}
 			_, recorded := startPattern(t, config)
-			recorded.waitForCount(t, 90)
-			frames := recorded.since(0)
-			parameters := assertKeyframe(t, frames[0])
-			if parameters.size != patternSize || frames[0].Size != patternSize {
-				t.Fatalf("stream is %v and frame is %v, want %v", parameters.size, frames[0].Size, patternSize)
+			recorded.WaitForCount(t, 90)
+			frames := recorded.Since(0)
+			parameters := mediatest.AssertKeyframe(t, frames[0])
+			if parameters.Size != pipeline.PatternSize || frames[0].Size != pipeline.PatternSize {
+				t.Fatalf("stream is %v and frame is %v, want %v", parameters.Size, frames[0].Size, pipeline.PatternSize)
 			}
-			if total := keyframes(frames); total != 1 {
+			if total := mediatest.Keyframes(frames); total != 1 {
 				t.Fatalf("got %d keyframes without asking", total)
 			}
-			const constrained = 0x40
 			switch {
-			case profile == media.ProfileHigh && parameters.profile != profileHigh:
-				t.Fatalf("profile is %d, want High", parameters.profile)
+			case profile == media.ProfileHigh && parameters.Profile != mediatest.ProfileHigh:
+				t.Fatalf("profile is %d, want High", parameters.Profile)
 			case profile == media.ProfileBaseline &&
-				(parameters.profile != profileBaseline || parameters.constraints&constrained == 0):
+				(parameters.Profile != mediatest.ProfileBaseline || parameters.Constraints&mediatest.ConstrainedBaseline == 0):
 				t.Fatalf("profile is %d with constraints %#x, want Constrained Baseline",
-					parameters.profile, parameters.constraints)
+					parameters.Profile, parameters.Constraints)
 			}
 		})
 	}
@@ -103,12 +86,12 @@ func TestRequestedKeyframeArrivesPromptly(t *testing.T) {
 			config := hd
 			config.Profile = profile
 			source, recorded := startPattern(t, config)
-			recorded.waitForCount(t, 20)
-			before := recorded.count()
+			recorded.WaitForCount(t, 20)
+			before := recorded.Count()
 			source.RequestKeyframe()
-			recorded.waitForCount(t, before+30)
-			frames := recorded.since(before)
-			if total := keyframes(frames); total != 1 {
+			recorded.WaitForCount(t, before+30)
+			frames := recorded.Since(before)
+			if total := mediatest.Keyframes(frames); total != 1 {
 				t.Fatalf("got %d keyframes for one request", total)
 			}
 			for index, frame := range frames {
@@ -118,7 +101,7 @@ func TestRequestedKeyframeArrivesPromptly(t *testing.T) {
 				if index > 3 {
 					t.Fatalf("keyframe came %d frames late", index)
 				}
-				assertKeyframe(t, frame)
+				mediatest.AssertKeyframe(t, frame)
 			}
 		})
 	}
@@ -128,12 +111,12 @@ func TestBitrateChangesOutputSize(t *testing.T) {
 	config := hd
 	config.BitrateKbps = 300
 	source, recorded := startPattern(t, config)
-	recorded.waitForCount(t, 60)
-	low := averageBytes(recorded.since(30))
+	recorded.WaitForCount(t, 60)
+	low := mediatest.AverageBytes(recorded.Since(30))
 	source.SetBitrate(20000)
-	raised := recorded.count()
-	recorded.waitForCount(t, raised+90)
-	high := averageBytes(recorded.since(raised + 30))
+	raised := recorded.Count()
+	recorded.WaitForCount(t, raised+90)
+	high := mediatest.AverageBytes(recorded.Since(raised + 30))
 	t.Logf("average frame: %d bytes at 300 kbps, %d bytes at 20000 kbps", low, high)
 	if high < 2*low {
 		t.Fatalf("raising the bitrate moved the average frame from %d to %d bytes", low, high)
@@ -142,16 +125,16 @@ func TestBitrateChangesOutputSize(t *testing.T) {
 
 func TestTheSizeChangesWhileStreaming(t *testing.T) {
 	source, recorded := startPattern(t, hd)
-	recorded.waitForCount(t, 10)
+	recorded.WaitForCount(t, 10)
 	source.SetMaxSize(media.Size{Width: 1920, Height: 1080}, true)
 	source.SetFrameRate(120)
-	raised := recorded.count()
-	recorded.waitForCount(t, raised+60)
-	assertNoFailure(t, source)
+	raised := recorded.Count()
+	recorded.WaitForCount(t, raised+60)
+	mediatest.AssertNoFailure(t, source)
 	decoding := decoder.New()
 	defer decoding.Close()
 	var sizes []media.Size
-	for _, frame := range recorded.since(0) {
+	for _, frame := range recorded.Since(0) {
 		picture, err := decoding.Decode(frame.Data)
 		if err != nil {
 			t.Fatal(err)
@@ -160,16 +143,16 @@ func TestTheSizeChangesWhileStreaming(t *testing.T) {
 			sizes = append(sizes, size)
 		}
 	}
-	if want := []media.Size{hd.MaxSize, patternSize}; !slices.Equal(sizes, want) {
+	if want := []media.Size{hd.MaxSize, pipeline.PatternSize}; !slices.Equal(sizes, want) {
 		t.Fatalf("the picture was %v, want %v", sizes, want)
 	}
 }
 
 func TestTheEncoderAcceptsEverySizeAtEveryFrameRate(t *testing.T) {
 	for _, profile := range []media.Profile{media.ProfileHigh, media.ProfileBaseline} {
-		for _, native := range []media.Size{{Width: 8000, Height: 8000}, {Width: 9000, Height: 3000}, {Width: 3840, Height: 2160}, retina, patternSize} {
-			size := fit(native, media.Size{}, largestArea)
-			encoder, err := newEncoder(encoderSettings{size: size, fps: 30, kbps: 20000, profile: profile})
+		for _, native := range []media.Size{{Width: 8000, Height: 8000}, {Width: 9000, Height: 3000}, {Width: 3840, Height: 2160}, retina, pipeline.PatternSize} {
+			size := pipeline.Fit(native, media.Size{}, pipeline.LargestArea)
+			encoder, err := newEncoder(pipeline.EncoderSettings{Size: size, FPS: 30, Kbps: 20000, Profile: profile})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -178,20 +161,20 @@ func TestTheEncoderAcceptsEverySizeAtEveryFrameRate(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, fps := range []int{120, 240} {
-				if err := encoder.setRate(20000, fps); err != nil {
+				if err := encoder.SetRate(20000, fps); err != nil {
 					t.Fatal(err)
 				}
-				shown, err := pool.take()
+				shown, err := pool.Take()
 				if err != nil {
 					t.Fatal(err)
 				}
-				if _, err := encoder.encode(shown, true); err != nil {
+				if _, err := encoder.Encode(shown, true); err != nil {
 					t.Errorf("%v at %d fps with profile %d: %v", size, fps, profile, err)
 				}
-				shown.release()
+				shown.Release()
 			}
-			encoder.close()
-			pool.release()
+			encoder.Close()
+			pool.Release()
 		}
 	}
 }
@@ -201,19 +184,19 @@ func TestDecodedPicturesCarryTheirTimingCode(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			config := media.Config{FPS: 60, BitrateKbps: 8000, Profile: profile}
 			source, recorded := startPattern(t, config)
-			recorded.waitForCount(t, 30)
+			recorded.WaitForCount(t, 30)
 			source.RequestKeyframe()
-			recorded.waitForCount(t, 60)
+			recorded.WaitForCount(t, 60)
 			decoding := decoder.New()
 			defer decoding.Close()
 			previous := -1
 			var shown [timing.Cells]bool
-			for index, frame := range recorded.since(0) {
+			for index, frame := range recorded.Since(0) {
 				picture, err := decoding.Decode(frame.Data)
 				if err != nil {
 					t.Fatalf("frame %d: %v", index, err)
 				}
-				if picture.Width != patternSize.Width || picture.Height != patternSize.Height {
+				if picture.Width != pipeline.PatternSize.Width || picture.Height != pipeline.PatternSize.Height {
 					t.Fatalf("decoded %dx%d", picture.Width, picture.Height)
 				}
 				cells, number := readCells(picture), readFrameNumber(picture)
@@ -265,7 +248,7 @@ func TestSlowConsumerSkipsPictures(t *testing.T) {
 		t.Fatal(err)
 	}
 	time.Sleep(time.Second)
-	mustClose(t, source)
+	mediatest.MustClose(t, source)
 	close(received)
 	decoding := decoder.New()
 	defer decoding.Close()
@@ -291,4 +274,12 @@ func BenchmarkEncodeLatency(b *testing.B) {
 	for name, profile := range map[string]media.Profile{"high": media.ProfileHigh, "baseline": media.ProfileBaseline} {
 		b.Run(name, func(b *testing.B) { measureLatency(b, profile) })
 	}
+}
+
+func TestPatternIsSilentAfterCloseAndCancellation(t *testing.T) {
+	mediatest.CheckSilenceAfterTheEnd(t, NewPatternSource, hd)
+}
+
+func TestSourceCanBeClosedAndStartedRepeatedly(t *testing.T) {
+	mediatest.CheckRepeatedStarts(t, NewPatternSource(), hd, 10)
 }

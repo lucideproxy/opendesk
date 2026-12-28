@@ -103,6 +103,22 @@ func (a *Access) Acknowledge(key string) error {
 	return a.replaceWhenSaved(next)
 }
 
+func (a *Access) NameUnnamed(key, label string) (named bool, err error) {
+	a.lock.Lock()
+	defer a.lock.Unlock()
+	index := a.record.indexOf(key)
+	if index < 0 || label == "" || a.record.Issuers[index].Label != "" {
+		return false, nil
+	}
+	next := a.record
+	next.Issuers = slices.Clone(a.record.Issuers)
+	next.Issuers[index].Label = label
+	if err := a.replaceWhenSaved(next); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
 func (a *Access) keep(wanted func(Issuer) bool) error {
 	var kept []Issuer
 	for _, issuer := range a.record.Issuers {

@@ -19,6 +19,10 @@ func WriteFile(path string, value any) error {
 	if err != nil {
 		return fmt.Errorf("encode %s: %w", filepath.Base(path), err)
 	}
+	return WriteBytes(path, append(data, '\n'))
+}
+
+func WriteBytes(path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), privateFolder); err != nil {
 		return fmt.Errorf("create config folder: %w", err)
 	}
@@ -26,9 +30,9 @@ func WriteFile(path string, value any) error {
 	if err != nil {
 		return fmt.Errorf("create draft of %s: %w", filepath.Base(path), err)
 	}
-	err = errors.Join(fill(draft, append(data, '\n')), draft.Close())
+	err = errors.Join(fill(draft, data), draft.Close())
 	if err == nil {
-		err = os.Rename(draft.Name(), path)
+		err = replaceFile(draft.Name(), path)
 	}
 	if err != nil {
 		return errors.Join(fmt.Errorf("save %s: %w", filepath.Base(path), err), os.Remove(draft.Name()))
@@ -36,10 +40,18 @@ func WriteFile(path string, value any) error {
 	return nil
 }
 
-func ReadFile(path string, target any) error {
+func ReadBytes(path string) ([]byte, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return fmt.Errorf("read %s: %w", filepath.Base(path), err)
+		return nil, fmt.Errorf("read %s: %w", filepath.Base(path), err)
+	}
+	return data, nil
+}
+
+func ReadFile(path string, target any) error {
+	data, err := ReadBytes(path)
+	if err != nil {
+		return err
 	}
 	if err := json.Unmarshal(data, target); err != nil {
 		return fmt.Errorf("%s is damaged: %w", path, err)

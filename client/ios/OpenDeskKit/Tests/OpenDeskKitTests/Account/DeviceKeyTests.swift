@@ -1,0 +1,156 @@
+import Foundation
+import Testing
+
+@testable import OpenDeskKit
+
+@MainActor
+struct DeviceKeyTests {
+  private struct Pairing: Decodable {
+    let printed: String
+    let host: JSONValue
+    let hostProof: String
+  }
+
+  private let stage: AccountStage
+
+  init() throws {
+    stage = try AccountStage()
+  }
+
+  private func machine(_ json: JSONValue) throws -> Machine {
+    let decoder = JSONDecoder()
+    decoder.dateDecodingStrategy = .millisecondsSince1970
+    return try decoder.decode(Machine.self, from: Data(json.text.utf8))
+  }
+
+  @Test func theKeyIsRegisteredOncePerSignInWithAProofForThisServer() async throws {
+    let account = try await stage.signedIn()
+    async let first: Void = account.register()
+    async let second: Void = account.register()
+    _ = try await (first, second)
+    let calls = stage.server.calls(to: "POST /api/devices")
+    #expect(calls.count == 1)
+    let call = try #require(calls.first)
+    #expect(call.body.string("label") == "OpenDesk on iPhone")
+    let verifier = TokenVerifier(
+      kind: "key", issuer: try #require(account.deviceKey), audience: "https://desk.example.com",
+      now: Date())
+    #expect(verifier.accepts(try #require(call.body.string("proof"))))
+  }
+
+  @Test func aFailedRegistrationIsTriedAgain() async throws {
+    let account = try await stage.signedIn()
+    stage.server.on("POST /api/devices") { _ in FakeServer.refusal(500, "internal") }
+    await #expect(throws: ServerFailure.self) { try await account.register() }
+    stage.server.on("POST /api/devices") { _ in FakeServer.Answer(status: 201) }
+    try await account.register()
+    #expect(stage.server.calls(to: "POST /api/devices").count == 2)
+  }
+
+  @Test func aNewPasswordRegistersTheKeyWithTheNewSession() async throws {
+    let account = try await stage.signedIn()
+    try await account.register()
+    stage.server.on("POST /api/auth/change-password") { _ in
+      FakeServer.Answer(cookie: "token=changed; Path=/")
+    }
+    stage.server.on("GET /api/auth/get-session") { _ in FakeServer.session("session-2") }
+    try await account.changePassword(from: "a long password", to: "another password")
+    let change = try #require(stage.server.calls(to: "POST /api/auth/change-password").first)
+    #expect(change.body.bool("revokeOtherSessions") == true)
+    #expect(account.login?.sessionId == "session-2")
+    let registrations = stage.server.calls(to: "POST /api/devices")
+    #expect(registrations.count == 2)
+    #expect(registrations.last?.headers["Cookie"] == "token=changed")
+  }
+
+  @Test func aMachinesFirstKeyIsKeptEvenWhenTheServerNamesAnother() async throws {
+    let account = try await stage.signedIn()
+    let id = Identifier.random()
+    let (first, second) = (SigningKey().publicKey, SigningKey().publicKey)
+    let original = try machine(FakeServer.machine(id, key: first))
+    let swapped = try machine(FakeServer.machine(id, key: second))
+    #expect(account.sessionHost(for: original)?.key == first)
+    #expect(account.sessionHost(for: swapped)?.key == first)
+    #expect(stage.launch().sessionHost(for: swapped)?.key == first)
+  }
+
+  @Test func pairingTrustsTheKeyTheCodeVouchedFor() async throws {
+    let account = try await stage.signedIn()
+    let pairing: Pairing = try Fixtures.read("pairing")
+    let code = try #require(PairingCode(typed: pairing.printed))
+    let id = try #require(pairing.host.string("machineId").flatMap(Identifier.init))
+    let hostKey = try #require(pairing.host.string("hostKey").flatMap(PublicKey.init))
+    guard case .object(var found) = pairing.host else { return }
+    found["pairingId"] = .string("pairing_0123456789AB")
+    found["hostProof"] = .string(pairing.hostProof)
+    stage.server.on("POST /api/pairings/lookup") { [found] _ in
+      FakeServer.Answer(body: .object(found))
+    }
+    stage.server.on("POST /api/pairings/pairing_0123456789AB/claim") { _ in
+      FakeServer.Answer(body: .object(["machineId": .string(id.text)]))
+    }
+    let preview = try await account.lookUp(code)
+    #expect(preview.host.name == "Büro Mac")
+    #expect(stage.server.calls.last?.body == .object(["lookup": .string("ABCDE")]))
+    try await account.pair(preview)
+    let claim = try #require(stage.server.calls.last)
+    let deviceKey = try #require(account.deviceKey)
+    #expect(claim.body.string("issuerKey") == deviceKey.text)
+    #expect(
+      claim.body.string("claimProof")
+        == PairingProof(code: code).claim(preview.host, for: deviceKey).text)
+    let swapped = try machine(FakeServer.machine(id, key: SigningKey().publicKey))
+    #expect(account.sessionHost(for: swapped)?.key == hostKey)
+  }
+
+  @Test func aServerThatSwapsTheMachineIsCaught() async throws {
+    let account = try await stage.signedIn()
+    let pairing: Pairing = try Fixtures.read("pairing")
+    guard case .object(var found) = pairing.host else { return }
+    found["pairingId"] = .string("pairing_0123456789AB")
+    found["hostProof"] = .string(pairing.hostProof)
+    found["hostKey"] = .string(SigningKey().publicKey.text)
+    stage.server.on("POST /api/pairings/lookup") { [found] _ in
+      FakeServer.Answer(body: .object(found))
+    }
+    await #expect(throws: PairingFailure.wrongCode) {
+      try await account.lookUp(try #require(PairingCode(typed: pairing.printed)))
+    }
+  }
+
+  @Test(arguments: [
+    (404, PairingFailure.noSuchCode), (409, .alreadyUsed), (410, .expired),
+  ])
+  func pairingRefusalsAreTold(status: Int, failure: PairingFailure) async throws {
+    let account = try await stage.signedIn()
+    stage.server.on("POST /api/pairings/lookup") { _ in FakeServer.refusal(status, "x") }
+    await #expect(throws: failure) {
+      try await account.lookUp(try #require(PairingCode(typed: "ABCDE-01234-56789-FGHJK")))
+    }
+  }
+
+  @Test func removingThisDeviceSignsOutAndRemovingAnotherDoesNot() async throws {
+    let account = try await stage.signedIn()
+    let other = SigningKey().publicKey
+    func device(_ key: PublicKey) -> JSONValue {
+      .object([
+        "key": .string(key.text), "label": .string("Safari on macOS"), "createdAt": .number(1),
+      ])
+    }
+    let own = try #require(account.deviceKey)
+    stage.server.on("GET /api/devices") { _ in
+      FakeServer.Answer(body: .array([device(own), device(other)]))
+    }
+    stage.server.on("DELETE /api/devices/\(other)") { _ in FakeServer.Answer(status: 200) }
+    stage.server.on("POST /api/auth/sign-out") { _ in FakeServer.Answer() }
+    let list = DeviceList(account: account)
+    await list.refresh()
+    let devices = try #require(list.devices)
+    #expect(devices.map(list.isThisDevice) == [true, false])
+    try await list.remove(devices[1])
+    #expect(list.devices?.count == 1)
+    #expect(account.phase == .signedIn)
+    try await list.remove(devices[0])
+    #expect(account.phase == .signedOut)
+  }
+}

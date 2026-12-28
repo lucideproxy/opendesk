@@ -139,7 +139,7 @@ func (f *fakeSecrets) Get(name string) ([]byte, error) {
 	case !ok:
 		return nil, keystore.ErrNotFound
 	case f.disowned:
-		return nil, keystore.ErrOtherBuild
+		return nil, keystore.ErrUnreadable
 	}
 	return value, nil
 }

@@ -12,13 +12,15 @@ The mark is a screen with a pointer cut out of it. The pointer's tail runs throu
 | `app-icon.svg`                         | The app icon at 32 px and up, on Apple's 1024 px canvas.                                  |
 | `app-icon-16.svg`                      | The app icon at 16 px, redrawn on whole pixels.                                           |
 | `OpenDesk.icns`                        | The macOS app icon, 16 to 512 pt in 1x and 2x.                                            |
+| `app-icon-windows.svg`                 | The app icon on Windows from 32 px up, where icons fill more of their square.             |
+| `OpenDesk.ico`                         | The Windows app icon, 16 to 256 px.                                                       |
 | `apple-touch-icon.png`                 | Home screen icon, 180 px and square, because iOS rounds it.                               |
 | `tray.svg`                             | Source for `trayTemplate.png` and `trayTemplate@2x.png`: the host is running.             |
 | `tray-connected.svg`                   | Source for `trayConnectedTemplate.png` and its `@2x`: a person stands next to the screen. |
 | `social.svg`, `social.png`             | Link preview, 1200 by 630.                                                                |
-| `desk.png`, `deskAsleep.png`           | The picture in the Mac app's window, online and offline. Draw it at 3x without smoothing. |
+| `desk.png`, `deskAsleep.png`           | The picture in the host app's window, online and offline. Draw it at 3x, unsmoothed.      |
 | `scene.ts`                             | Draws both desk pictures from the dither scene in `client/ui`.                            |
-| `build.ts`, `render.ts`, `render.html` | Regenerate every PNG and the `.icns`.                                                     |
+| `build.ts`, `render.ts`, `render.html` | Regenerate every PNG, the `.icns` and the `.ico`.                                         |
 
 ## Rebuild
 
@@ -28,6 +30,8 @@ bun test ./brand
 ```
 
 The build needs macOS and Google Chrome. Set `CHROME_PATH` if Chrome is somewhere else. If you change the mark, change it in `mark.ts` and in every SVG that draws it; the test fails when they differ.
+
+The Windows app keeps its own copy of `desk.png` in `host/internal/tray/windows/draw`, because Go only embeds files from below its own folder. Copy the new file there after a rebuild; its test compares both pictures with the ones here.
 
 ## Spacing
 

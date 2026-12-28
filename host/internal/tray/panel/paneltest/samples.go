@@ -1,0 +1,100 @@
+package paneltest
+
+import (
+	"fmt"
+	"time"
+
+	"github.com/lucideproxy/opendesk/host/internal/tray"
+	"github.com/lucideproxy/opendesk/host/internal/tray/panel"
+)
+
+const (
+	Server      = "https://desk.example.com"
+	PairingCode = "ABCDE-FGHJK-MNPQR-STVWX"
+)
+
+type Sample struct {
+	Name     string
+	Settings bool
+	State    tray.State
+	Form     panel.ServerForm
+}
+
+func (s Sample) Page(words panel.Words) panel.Page {
+	if s.Settings {
+		return panel.SettingsPage(words, s.State)
+	}
+	return panel.HomePage(words, s.State, nil, s.Form)
+}
+
+func Samples() []Sample { return append(homes(), settings()...) }
+
+func homes() []Sample {
+	unpaired := tray.State{MachineName: "Studio PC", Server: Server, CanChangeServer: true}
+	asking := tray.State{MachineName: "Studio PC", NeedsServer: true, CanChangeServer: true}
+	ready := tray.State{Status: tray.StatusReady, MachineName: "Studio PC", Server: Server}
+	const name = "Chrome on Android"
+	home := func(name string, state tray.State, change func(*tray.State)) Sample {
+		change(&state)
+		return Sample{Name: name, State: state}
+	}
+	form := func(name string, state tray.State, form panel.ServerForm) Sample {
+		return Sample{Name: name, State: state, Form: form}
+	}
+	return []Sample{
+		{Name: "starting", State: tray.State{MachineName: "Studio PC"}},
+		{Name: "cannot-start", State: tray.State{MachineName: "Studio PC", Problem: "The settings folder can't be opened."}},
+		{Name: "start-over", State: tray.State{MachineName: "Studio PC", CanStartOver: true, Problem: "x"}},
+		form("needs-server", asking, panel.ServerForm{}),
+		form("checking", asking, panel.ServerForm{Checking: true}),
+		form("refused", asking, panel.ServerForm{Failure: "Plain http works only for this computer."}),
+		form("changing", unpaired, panel.ServerForm{Editing: true}),
+		form("waiting-code", unpaired, panel.ServerForm{}),
+		home("pairing", unpaired, func(s *tray.State) { s.PairingCode = PairingCode }),
+		home("pairing-failed", unpaired, func(s *tray.State) { s.Problem = "The server didn't answer." }),
+		home("ready", ready, func(*tray.State) {}),
+		home("offline", ready, func(s *tray.State) { s.Status = tray.StatusOffline }),
+		home("connected", ready, func(s *tray.State) { s.Status, s.ViewerName = tray.StatusConnected, name }),
+		home("connected-notice", ready, func(s *tray.State) {
+			s.Status, s.ViewerName, s.PairingCode = tray.StatusConnected, name, PairingCode
+			s.Notice = name + " got access by signing in to your account. Its key is AB12 CD34. If this wasn't you, " +
+				"remove it and change your password."
+		}),
+		home("notice", ready, func(s *tray.State) {
+			s.Notice = name + " got access by pairing. Its key is AB12 CD34. If this wasn't you, remove its access."
+		}),
+		home("long-names", ready, func(s *tray.State) {
+			s.Status, s.MachineName = tray.StatusConnected, "Reception desktop computer, second floor, left"
+			s.ViewerName = "Firefox on a borrowed Windows laptop computer"
+			s.Problem = "The screen can't be captured: access is denied (0x80070005)."
+		}),
+		home("right-to-left", ready, func(s *tray.State) {
+			s.Status, s.MachineName, s.ViewerName = tray.StatusConnected, "המחשב של דנה (משרד)", "هاتف سارة"
+			s.Notice = s.ViewerName + " got access by pairing. Its key is AB12 CD34. If this wasn't you, remove its access."
+		}),
+	}
+}
+
+func settings() []Sample {
+	added := time.Date(2026, time.December, 22, 12, 0, 0, 0, time.UTC)
+	paired := tray.State{
+		Status: tray.StatusReady, MachineName: "Studio PC", Server: Server, CanStartAtLogin: true, StartAtLogin: true,
+		Access: []tray.Access{
+			{ID: "1", Name: "Sam's laptop", Fingerprint: "AB12 CD34 EF56 7890", AddedAt: added},
+			{ID: "2", Name: "Paired device", Fingerprint: "EF56 7890 AB12 CD34", AddedAt: added, IsService: true},
+		},
+	}
+	crowded := paired
+	crowded.CanUseVirtualMonitor, crowded.Access = true, nil
+	for index := range 12 {
+		crowded.Access = append(crowded.Access, tray.Access{
+			ID: fmt.Sprint(index), Name: fmt.Sprintf("Browser %d", index+1), Fingerprint: "AB12 CD34 EF56 7890", AddedAt: added,
+		})
+	}
+	return []Sample{
+		{Name: "settings", Settings: true, State: paired},
+		{Name: "settings-crowded", Settings: true, State: crowded},
+		{Name: "settings-empty", Settings: true, State: tray.State{Server: Server, CanChangeServer: true, CanStartAtLogin: true}},
+		{Name: "settings-unset", Settings: true, State: tray.State{NeedsServer: true, CanChangeServer: true}},
+	}
+}

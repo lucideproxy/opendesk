@@ -7,6 +7,9 @@ const ALLOWED_GO = [
 ];
 const SCRIPT = /\.(ts|tsx|js|jsx|mjs)$/;
 const NATIVE = /\.(go|m|h|c)$/;
+const SWIFT = /\.swift$/;
+const SWIFT_TOKENS = /"""[\s\S]*?"""|#"[^\n]*?"#|"(?:\\.|[^"\\\n])*"|\/\/[^\n]*|\/\*[\s\S]*?\*\//g;
+const SWIFT_TOOLS_VERSION = /^\/\/ swift-tools-version:/;
 
 type Finding = { file: string; line: number; text: string };
 
@@ -37,6 +40,19 @@ function scanNative(file: string, source: string): Finding[] {
   });
 }
 
+function scanSwift(file: string, source: string): Finding[] {
+  return [...source.matchAll(SWIFT_TOKENS)].flatMap(({ 0: text, index }) => {
+    if (!text.startsWith("//") && !text.startsWith("/*")) return [];
+    if (index === 0 && file.endsWith("Package.swift") && SWIFT_TOOLS_VERSION.test(text)) return [];
+    return [{ file, line: lineOf(source, index), text }];
+  });
+}
+
+function scan(file: string, source: string): Finding[] {
+  if (SCRIPT.test(file)) return scanScript(file, source);
+  return SWIFT.test(file) ? scanSwift(file, source) : scanNative(file, source);
+}
+
 function scanCgo(file: string, source: string, offset: number, block: string): Finding[] {
   const body = block.slice(2, -2);
   return [...body.matchAll(/(^|\s)\/\/[^\n]*/g)].map((match) => ({
@@ -52,11 +68,10 @@ const files = listed
   .filter((file) => file && !file.endsWith("worker-configuration.d.ts"));
 const findings: Finding[] = [];
 for (const file of files) {
-  if (!SCRIPT.test(file) && !NATIVE.test(file)) continue;
+  if (![SCRIPT, NATIVE, SWIFT].some((pattern) => pattern.test(file))) continue;
   const handle = Bun.file(file);
   if (!(await handle.exists())) continue;
-  const source = await handle.text();
-  findings.push(...(SCRIPT.test(file) ? scanScript(file, source) : scanNative(file, source)));
+  findings.push(...scan(file, await handle.text()));
 }
 for (const { file, line, text } of findings)
   console.error(`${file}:${line} ${text.split("\n", 1).join("")}`);

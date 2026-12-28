@@ -1,0 +1,52 @@
+package panel_test
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/lucideproxy/opendesk/host/internal/tray"
+	"github.com/lucideproxy/opendesk/host/internal/tray/panel"
+	"github.com/lucideproxy/opendesk/host/internal/tray/panel/paneltest"
+)
+
+var words = panel.Words{
+	ThisMachine: "this Mac", LockedPairing: "The saved pairing is locked.", StartAtLogin: "Start at login",
+}
+
+var permissions = panel.Card{
+	{Kind: panel.KindRow, Text: "Seeing is off", Buttons: []panel.Button{{Title: "Turn On…", Command: panel.FirstSystemCommand}}},
+	{Kind: panel.KindRow, Text: "Touching is off", Buttons: []panel.Button{{Title: "Turn On…", Command: panel.FirstSystemCommand + 1}}},
+}
+
+func TestEverySentenceNamesTheMachineTheSystemsWay(t *testing.T) {
+	other := panel.Words{ThisMachine: "this toaster", LockedPairing: "Crumbs.", StartAtLogin: "Start at toast"}
+	r := paneltest.NewRecorder()
+	var said []string
+	for _, state := range []tray.State{
+		{CanStartOver: true}, {Server: server}, {Server: server, PairingCode: "CODE"},
+		{Status: tray.StatusReady, Server: server, CanStartAtLogin: true, Access: []tray.Access{{ID: "1", IsService: true}}},
+	} {
+		said = append(said, paneltest.Texts(panel.HomePage(other, state, nil, panel.ServerForm{}))...)
+		said = append(said, paneltest.Texts(panel.SettingsPage(other, state))...)
+		for _, chosen := range []panel.Command{panel.CommandStartOver, panel.CommandUnpair, panel.CommandRemoveAccess} {
+			r.Effects(other).Perform(chosen, "1", state)
+		}
+	}
+	for _, asked := range r.Asked {
+		said = append(said, asked.Question, asked.Detail)
+	}
+	for _, want := range []string{
+		"Pair this toaster again", "Pair this toaster", "Unpair this toaster", "Start over on this toaster?",
+		"Unpair this toaster?", "Start at toast", "Keeps this toaster reachable after a restart.",
+		"Crumbs. Start over to get a new code, then remove the old entry in your dashboard.",
+		"Nobody yet. Pair this toaster to add a device.",
+	} {
+		if !slices.Contains(said, want) {
+			t.Errorf("nothing says %q", want)
+		}
+	}
+	if all := strings.Join(said, "\n"); strings.Contains(all, "Mac") {
+		t.Errorf("another system's word is left in:\n%s", all)
+	}
+}

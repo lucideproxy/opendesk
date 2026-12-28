@@ -1,3 +1,4 @@
+import type { Platform } from "@opendesk/protocol";
 import type { KeyboardState, ModifierKey } from "@opendesk/react";
 import {
   ArrowBigUp,
@@ -8,30 +9,44 @@ import {
   ArrowUp,
   ChevronUp,
   Command,
+  Grid2x2,
   KeyboardOff,
-  type LucideIcon,
   Option,
 } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 
-type Key<Code extends string> = { code: Code; label: string; icon: LucideIcon };
+type Key<Code extends string> = { code: Code; label: string; face: ReactNode };
 
-const MODIFIERS: Key<ModifierKey>[] = [
-  { code: "ControlLeft", label: "Control", icon: ChevronUp },
-  { code: "AltLeft", label: "Option", icon: Option },
-  { code: "ShiftLeft", label: "Shift", icon: ArrowBigUp },
-  { code: "MetaLeft", label: "Command", icon: Command },
+const SHIFT: Key<ModifierKey> = {
+  code: "ShiftLeft",
+  label: "Shift",
+  face: <ArrowBigUp aria-hidden="true" />,
+};
+
+const MAC_MODIFIERS: Key<ModifierKey>[] = [
+  { code: "ControlLeft", label: "Control", face: <ChevronUp aria-hidden="true" /> },
+  { code: "AltLeft", label: "Option", face: <Option aria-hidden="true" /> },
+  SHIFT,
+  { code: "MetaLeft", label: "Command", face: <Command aria-hidden="true" /> },
+];
+
+const PC_MODIFIERS: Key<ModifierKey>[] = [
+  { code: "ControlLeft", label: "Control", face: "ctrl" },
+  { code: "AltLeft", label: "Alt", face: "alt" },
+  SHIFT,
+  { code: "MetaLeft", label: "Windows key", face: <Grid2x2 aria-hidden="true" /> },
 ];
 
 const ARROWS: Key<string>[] = [
-  { code: "ArrowLeft", label: "Left", icon: ArrowLeft },
-  { code: "ArrowUp", label: "Up", icon: ArrowUp },
-  { code: "ArrowDown", label: "Down", icon: ArrowDown },
-  { code: "ArrowRight", label: "Right", icon: ArrowRight },
+  { code: "ArrowLeft", label: "Left", face: <ArrowLeft aria-hidden="true" /> },
+  { code: "ArrowUp", label: "Up", face: <ArrowUp aria-hidden="true" /> },
+  { code: "ArrowDown", label: "Down", face: <ArrowDown aria-hidden="true" /> },
+  { code: "ArrowRight", label: "Right", face: <ArrowRight aria-hidden="true" /> },
 ];
 
 type KeyRowProps = {
+  platform: Platform;
   modifiers: KeyboardState["modifiers"];
   onPress: (code: string) => void;
   onModifier: (modifier: ModifierKey) => void;
@@ -52,7 +67,8 @@ function KeyButton({ label, ...rest }: KeyButtonProps) {
   );
 }
 
-export function KeyRow({ modifiers, onPress, onModifier, onClose }: KeyRowProps) {
+export function KeyRow({ platform, modifiers, onPress, onModifier, onClose }: KeyRowProps) {
+  const modifierKeys = platform === "macos" ? MAC_MODIFIERS : PC_MODIFIERS;
   return (
     <div
       role="group"
@@ -65,19 +81,19 @@ export function KeyRow({ modifiers, onPress, onModifier, onClose }: KeyRowProps)
       <KeyButton label="Tab" onClick={() => onPress("Tab")}>
         <ArrowRightToLine aria-hidden="true" />
       </KeyButton>
-      {MODIFIERS.map(({ code, label, icon: Icon }) => (
+      {modifierKeys.map(({ code, label, face }) => (
         <KeyButton
           key={code}
           label={label}
           aria-pressed={modifiers.includes(code)}
           onClick={() => onModifier(code)}
         >
-          <Icon aria-hidden="true" />
+          {face}
         </KeyButton>
       ))}
-      {ARROWS.map(({ code, label, icon: Icon }) => (
+      {ARROWS.map(({ code, label, face }) => (
         <KeyButton key={code} label={label} onClick={() => onPress(code)}>
-          <Icon aria-hidden="true" />
+          {face}
         </KeyButton>
       ))}
       <KeyButton label="Hide keyboard" onClick={onClose}>

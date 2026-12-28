@@ -1,35 +1,20 @@
 package platform
 
 import (
-	"errors"
+	"log/slog"
+	"os"
 
-	"github.com/lucideproxy/opendesk/host/internal/autostart"
-	"github.com/lucideproxy/opendesk/host/internal/cursor"
-	"github.com/lucideproxy/opendesk/host/internal/display"
-	"github.com/lucideproxy/opendesk/host/internal/input"
-	"github.com/lucideproxy/opendesk/host/internal/keystore"
-	"github.com/lucideproxy/opendesk/host/internal/media"
-	"github.com/lucideproxy/opendesk/host/internal/tray"
+	autostartwindows "github.com/lucideproxy/opendesk/host/internal/autostart/windows"
+	displaywindows "github.com/lucideproxy/opendesk/host/internal/display/windows"
 )
 
-type native struct{}
+type native struct{ startedAtLogin bool }
 
-func New() Platform { return native{} }
+func New() Platform {
+	if err := displaywindows.UsePhysicalPixels(); err != nil {
+		slog.Warn("the picture may be scaled", "error", err)
+	}
+	return native{startedAtLogin: autostartwindows.StartedAtLogin(os.Args[1:])}
+}
 
 func (native) Name() string { return "windows" }
-
-func (native) ScreenSource() (media.Source, error) { return nil, errors.ErrUnsupported }
-
-func (native) PatternSource() (media.Source, error) { return nil, errors.ErrUnsupported }
-
-func (native) Cursor() (cursor.Watcher, error) { return nil, errors.ErrUnsupported }
-
-func (native) Injector() (input.Injector, error) { return nil, errors.ErrUnsupported }
-
-func (native) Keystore() (keystore.Store, error) { return nil, errors.ErrUnsupported }
-
-func (native) Tray() (tray.Tray, error) { return nil, errors.ErrUnsupported }
-
-func (native) Autostart() (autostart.Setting, error) { return nil, errors.ErrUnsupported }
-
-func (native) VirtualMonitor() (display.Opener, error) { return nil, errors.ErrUnsupported }

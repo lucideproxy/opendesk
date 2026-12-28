@@ -41,7 +41,7 @@ describe("signed-in browsers", () => {
     await renderDevices();
     expect(calls[0]?.method).toBe("POST");
     expect(calls.filter(({ method }) => method === "POST")).toHaveLength(1);
-    expect(text()).toContain("Signed-in browsers");
+    expect(text()).toContain("Signed-in devices");
     expect(text()).toContain("Chrome on macOSThis browser");
     expect(text()).toContain(await fingerprint(OTHER_KEY));
     expect(text()).toContain(await fingerprint(DEVICE_KEY));

@@ -174,7 +174,7 @@ func (h *Host) work(ctx context.Context) error {
 		case command := <-h.commands:
 			err = h.obey(ctx, command)
 		case <-h.startingOver:
-			err = h.replaceOtherBuild(ctx)
+			err = h.replaceUnreadable(ctx)
 		case result := <-paired:
 			err = h.finishPairing(result)
 		case reason := <-ended:

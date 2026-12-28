@@ -1,0 +1,116 @@
+package panel
+
+import (
+	"slices"
+	"strconv"
+
+	"github.com/lucideproxy/opendesk/host/internal/tray"
+)
+
+type Confirmation struct{ Question, Detail, Action string }
+
+type Effects struct {
+	Words        Words
+	Actions      tray.Actions
+	Copy         func(text string)
+	OpenURL      func(url string)
+	Confirm      func(Confirmation) bool
+	EditServer   func()
+	KeepServer   func()
+	SubmitServer func(address string)
+	ShowHome     func()
+	ShowSettings func()
+	AskSystem    func(Command)
+}
+
+func (e Effects) Perform(chosen Command, payload string, state tray.State) {
+	switch chosen {
+	case CommandNone:
+	case CommandPair:
+		start(e.Actions.Pair)
+	case CommandStartOver:
+		e.startOver()
+	case CommandUnpair:
+		e.unpair()
+	case CommandDisconnect:
+		start(e.Actions.Disconnect)
+	case CommandRemoveAccess:
+		e.removeAccess(payload, state.Access)
+	case CommandDismissNotice:
+		start(e.Actions.DismissNotice)
+	case CommandSetStartAtLogin:
+		startWith(e.Actions.SetStartAtLogin, payload == strconv.FormatBool(true))
+	case CommandSetVirtualMonitor:
+		startWith(e.Actions.SetVirtualMonitor, payload == strconv.FormatBool(true))
+	case CommandCopy:
+		e.Copy(payload)
+	case CommandAskServer:
+		e.EditServer()
+	case CommandCancelServer:
+		e.KeepServer()
+	case CommandSubmitServer:
+		e.SubmitServer(payload)
+	case CommandOpenPage:
+		e.OpenURL(payload)
+	case CommandShowHome:
+		e.ShowHome()
+	case CommandShowSettings:
+		e.ShowSettings()
+	case CommandQuit:
+		start(e.Actions.Quit)
+	default:
+		if e.AskSystem != nil {
+			e.AskSystem(chosen)
+		}
+	}
+}
+
+func (e Effects) startOver() {
+	if e.Confirm(Confirmation{
+		Question: "Start over on " + e.Words.ThisMachine + "?",
+		Detail:   "The old pairing is erased. You enter your server and a new pairing code again.",
+		Action:   "Start Over",
+	}) {
+		start(e.Actions.StartOver)
+	}
+}
+
+func (e Effects) unpair() {
+	if e.Confirm(Confirmation{
+		Question: "Unpair " + e.Words.ThisMachine + "?",
+		Detail:   "Nobody can connect until you pair it again. Remove the old entry in your dashboard too.",
+		Action:   "Unpair",
+	}) {
+		start(e.Actions.Unpair)
+	}
+}
+
+func (e Effects) removeAccess(id string, list []tray.Access) {
+	index := slices.IndexFunc(list, func(entry tray.Access) bool { return entry.ID == id })
+	if index < 0 {
+		return
+	}
+	entry, consequence := list[index], "It can't connect until it signs in again."
+	if entry.IsService {
+		consequence = "It can't connect until you pair " + e.Words.ThisMachine + " again."
+	}
+	if e.Confirm(Confirmation{
+		Question: "Remove access for “" + DisplayName(entry.Name) + "”?",
+		Detail:   "Fingerprint " + Printable(entry.Fingerprint) + ". " + consequence,
+		Action:   "Remove Access",
+	}) {
+		startWith(e.Actions.RemoveAccess, id)
+	}
+}
+
+func start(action func()) {
+	if action != nil {
+		go action()
+	}
+}
+
+func startWith[T any](action func(T), value T) {
+	if action != nil {
+		go action(value)
+	}
+}

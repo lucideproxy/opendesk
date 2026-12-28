@@ -93,7 +93,7 @@ export function Pair({ login, onPaired }: { login: Login; onPaired: () => void }
           focusTitle
           scene="pointer"
           title={`Pair ${step.machine.name}?`}
-          description="Continue only if this is your Mac."
+          description="Continue only if this is your computer."
         >
           {task.error ? <ErrorNotice message={task.error} /> : null}
           <div className="grid grid-cols-2 gap-2">
@@ -120,7 +120,7 @@ export function Pair({ login, onPaired }: { login: Login; onPaired: () => void }
       <CenteredCard
         scene="pointer"
         title="Pair a machine"
-        description="Enter the code OpenDesk shows on your Mac."
+        description="Enter the code OpenDesk shows on that computer."
       >
         <form className="grid gap-4" onSubmit={submit} noValidate>
           <CodeField

@@ -4,7 +4,7 @@ import "errors"
 
 var (
 	ErrNotFound   = errors.New("secret not found")
-	ErrOtherBuild = errors.New("the secret belongs to another build of this app")
+	ErrUnreadable = errors.New("this app can't open the saved secret")
 )
 
 type Store interface {

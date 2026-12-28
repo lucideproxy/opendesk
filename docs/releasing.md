@@ -1,6 +1,6 @@
 # Releasing OpenDesk
 
-Pushing a tag such as `v1.2.3` or `v1.2.3-rc.1` builds a disk image for Apple silicon and Intel, publishes the server image to GitHub's container registry and drafts a release for you to publish. The disk images are signed and notarized when the Apple secrets exist. Without them the release still builds, the file names end in `-unsigned` and the draft starts with a warning. If only some of the Apple secrets are set, the release fails and names the missing ones.
+Pushing a tag such as `v1.2.3` or `v1.2.3-rc.1` builds a disk image for Apple silicon and Intel and an installer for Windows, publishes the server image to GitHub's container registry and drafts a release for you to publish. The disk images are signed and notarized when the Apple secrets exist. Without them the release still builds, the file names end in `-unsigned` and the draft says how to check and open them. If only some of the Apple secrets are set, the release fails and names the missing ones. The Windows installer is never signed.
 
 ```sh
 git tag v1.2.3

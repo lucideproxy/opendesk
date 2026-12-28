@@ -18,6 +18,10 @@ bun scripts/check.ts lint typecheck
 bun run format
 ```
 
+`lint:windows` and `vet:windows` check the Windows host from any system. Its tests need Windows, where `go test ./...` in `host` runs them. The ones that press real keys and move the real mouse only run with `OPENDESK_LIVE_INPUT=1`.
+
+On a Mac with Xcode 26, `format:swift`, `test:ios` and `build:ios` cover the iPhone app. Its protocol and account code is a Swift package in `client/ios/OpenDeskKit`, so `swift test` runs most of it without a simulator. The tests that talk to a real server and host are skipped unless you point them at one.
+
 Tests that need Google Chrome are separate:
 
 ```sh
@@ -35,10 +39,10 @@ bun run --filter @opendesk/dashboard dev
 
 ## Code
 
-- **No code comments**, in any language. Use names that carry the meaning, and split a function when it needs explaining. The only exceptions are directives a compiler reads, such as `//go:build` and the cgo preamble, and `bun scripts/no-comments.ts` enforces this.
+- **No code comments**, in any language. Use names that carry the meaning, and split a function when it needs explaining. The only exceptions are directives a compiler reads, such as `//go:build`, the cgo preamble and the tools version of a Swift package, and `bun scripts/no-comments.ts` enforces this.
 - **Small files with one job**, with no options nothing uses yet. Errors are wrapped with context and never swallowed.
 - **Tests that would fail** if the behaviour broke. Don't skip or weaken one to get a pass.
-- **The protocol comes first.** A change to what goes over the wire starts in [`docs/protocol.md`](docs/protocol.md), then the schemas in `shared/`, then fixtures (`bun run fixtures`), so Go and TypeScript can't disagree.
+- **The protocol comes first.** A change to what goes over the wire starts in [`docs/protocol.md`](docs/protocol.md), then the schemas in `shared/`, then fixtures (`bun run fixtures`), so Go, TypeScript and Swift can't disagree.
 - **Original code only.** Contributions are under [Apache-2.0](LICENSE), so don't copy from GPL projects or anything you can't license that way.
 
 ## Commits

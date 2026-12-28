@@ -44,7 +44,7 @@ const ENDINGS: Record<CloseReason, (name: string) => Ending> = {
   }),
   tampered: (name) => ({
     title: "Security check failed",
-    detail: `The connection didn't prove it reached ${name}, so it was closed. Something between you and the Mac may have changed it. Try again from a network you trust.`,
+    detail: `The connection didn't prove it reached ${name}, so it was closed. Something in between may have changed it. Try again from a network you trust.`,
     next: "retry",
   }),
   unauthorized: (name) => ({
@@ -65,13 +65,13 @@ const ENDINGS: Record<CloseReason, (name: string) => Ending> = {
   }),
   "host-stopped": (name) => ({
     title: `${name} ended the session`,
-    detail: "Someone disconnected you on the Mac, or OpenDesk was closed there.",
+    detail: "Someone disconnected you there, or OpenDesk was closed.",
     next: "retry",
     retryLabel: "Reconnect",
   }),
   "capture-unavailable": (name) => ({
     title: `${name} can't share its screen`,
-    detail: "Allow screen recording for OpenDesk on that Mac, then try again.",
+    detail: "On a Mac, allow screen recording for OpenDesk there, then try again.",
     next: "retry",
   }),
   "unsupported-codec": () => ({

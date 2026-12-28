@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/lucideproxy/opendesk/host/internal/app"
+	"github.com/lucideproxy/opendesk/host/internal/autostart"
 	"github.com/lucideproxy/opendesk/host/internal/config"
 )
 
@@ -24,8 +25,8 @@ const (
 
 var commands = []command{commandRun, commandPair, commandStatus, commandReset}
 
-const appHelp = `OpenDesk is used from its window and menu bar icon and takes no commands or options,
-because another program could use them to borrow its permissions.
+const appHelp = `OpenDesk is used from its window and icon and takes no commands or options, because another
+program could use them to borrow its permissions.
 To use the command line, build it yourself: go build ./cmd/opendesk-host
 `
 
@@ -61,7 +62,7 @@ flags:
 
 var (
 	errVersion       = errors.New("version requested")
-	errAppTakesNoArg = errors.New("the OpenDesk app takes no commands or options, use its menu, or build opendesk-host from source")
+	errAppTakesNoArg = errors.New("the OpenDesk app takes no commands or options, use its window, or build opendesk-host from source")
 )
 
 type request struct {
@@ -80,8 +81,8 @@ func parseForApp(arguments []string, output io.Writer) (request, error) {
 			return request{}, errVersion
 		}
 	}
-	if len(arguments) > 0 {
-		return request{}, errAppTakesNoArg
+	if len(arguments) > 0 && !slices.Equal(arguments, []string{autostart.LaunchFlag}) {
+		return request{options: app.Options{MenuOnly: true}}, errAppTakesNoArg
 	}
 	parsed, err := parse(nil, output)
 	parsed.options.MenuOnly = true
@@ -108,7 +109,7 @@ func parse(arguments []string, output io.Writer) (request, error) {
 	source := flags.String("source", string(app.SourceScreen), "what to show: screen or pattern")
 	input := flags.String("input", string(app.InputNative), "where input goes: native, log or none")
 	name := flags.String("name", app.DefaultName(), "name shown in the dashboard")
-	flags.BoolVar(&parsed.options.Headless, "headless", false, "print to stdout instead of using the menu bar")
+	flags.BoolVar(&parsed.options.Headless, "headless", false, "print to stdout instead of opening a window")
 	version := flags.Bool("version", false, "print the version")
 	flags.TextVar(&parsed.logLevel, "log-level", slog.LevelInfo, "debug, info, warn or error")
 	if err := flags.Parse(arguments); err != nil {

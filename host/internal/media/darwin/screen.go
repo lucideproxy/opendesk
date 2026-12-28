@@ -12,6 +12,7 @@ import (
 
 	displaydarwin "github.com/lucideproxy/opendesk/host/internal/display/darwin"
 	"github.com/lucideproxy/opendesk/host/internal/media"
+	"github.com/lucideproxy/opendesk/host/internal/media/pipeline"
 )
 
 const (
@@ -25,20 +26,20 @@ type captureSystem struct {
 	permitted  func() bool
 	power      displayPower
 	isChanging func() bool
-	start      func(waiting mailbox, config media.Config, wanted demand) (displayCapture, error)
+	start      func(waiting mailbox, config media.Config, wanted pipeline.Demand) (displayCapture, error)
 }
 
 type screenFeed struct {
 	system      captureSystem
 	config      media.Config
-	wanted      demand
+	wanted      pipeline.Demand
 	initialSize media.Size
 	capture     displayCapture
 	startedAt   time.Time
-	recovery    recovery
+	recovery    pipeline.Recovery
 	letSleep    func()
 	waiting     mailbox
-	demands     latest[demand]
+	demands     pipeline.Latest[pipeline.Demand]
 	failures    chan error
 	cancel      context.CancelFunc
 	supervising sync.WaitGroup
@@ -49,25 +50,29 @@ func NewScreenSource(shared *displaydarwin.Shared) media.Source {
 		permitted:  screenCapturePermitted,
 		power:      &systemPower{shared: shared},
 		isChanging: shared.IsChanging,
-		start: func(waiting mailbox, config media.Config, wanted demand) (displayCapture, error) {
+		start: func(waiting mailbox, config media.Config, wanted pipeline.Demand) (displayCapture, error) {
 			return startScreenCapture(shared, waiting, config, wanted)
 		},
 	}, newEncoder)
 }
 
-func newScreenSource(system captureSystem, newEncoder encoderFactory) *source {
-	return newSource(func(ctx context.Context, config media.Config, wanted demand) (feed, error) {
+func newScreenSource(system captureSystem, newEncoder encoderFactory) media.Source {
+	return pipeline.NewSource(func(
+		ctx context.Context, config media.Config, wanted pipeline.Demand,
+	) (pipeline.Feed[*surface], error) {
 		return openScreen(ctx, system, config, wanted)
 	}, newEncoder)
 }
 
-func openScreen(ctx context.Context, system captureSystem, config media.Config, wanted demand) (feed, error) {
+func openScreen(
+	ctx context.Context, system captureSystem, config media.Config, wanted pipeline.Demand,
+) (pipeline.Feed[*surface], error) {
 	opened := &screenFeed{
 		system:   system,
 		config:   config,
 		wanted:   wanted,
-		waiting:  newMailbox(),
-		demands:  newLatest[demand](),
+		waiting:  pipeline.NewMailbox[*surface](),
+		demands:  pipeline.NewLatest[pipeline.Demand](),
 		failures: make(chan error, 1),
 	}
 	if err := opened.startFirstCapture(ctx); err != nil {
@@ -103,11 +108,11 @@ func (s *screenFeed) startCapture(ctx context.Context) error {
 		return err
 	}
 	s.preventSleep()
-	capture, err := await(ctx, func() (displayCapture, error) {
+	capture, err := pipeline.Await(ctx, func() (displayCapture, error) {
 		return s.system.start(s.waiting, s.config, s.wanted)
 	}, func(abandoned displayCapture) {
 		abandoned.detach()
-		s.waiting.discard()
+		s.waiting.Discard()
 		abandoned.finish()
 	})
 	if err != nil {
@@ -154,7 +159,7 @@ func (s *screenFeed) captureStopped(ctx context.Context, cause error) error {
 	wasReplaced := s.system.isChanging() || s.capture.change() == displayReplaced
 	s.stopCapture(ctx)
 	if wasReplaced {
-		s.recovery.succeeded()
+		s.recovery.Succeeded()
 		return nil
 	}
 	return s.giveUpOn(cause)
@@ -171,14 +176,14 @@ func (s *screenFeed) checkCapture(ctx context.Context) error {
 	if s.capture != nil {
 		if change == displaySteady && !s.system.power.asleep() {
 			if time.Since(s.startedAt) >= stablePeriod {
-				s.recovery.succeeded()
+				s.recovery.Succeeded()
 			}
 			return nil
 		}
 		s.stopCapture(ctx)
 		if change == displayReplaced {
-			s.recovery.succeeded()
-		} else if s.recovery.exhausted() {
+			s.recovery.Succeeded()
+		} else if s.recovery.Exhausted() {
 			return errDisplayUnsettled
 		}
 	}
@@ -193,7 +198,7 @@ func (s *screenFeed) giveUpOn(err error) error {
 	if isPermanent(err) {
 		return err
 	}
-	if s.recovery.exhausted() {
+	if s.recovery.Exhausted() {
 		return fmt.Errorf("screen capture did not recover: %w", err)
 	}
 	return nil
@@ -219,7 +224,7 @@ func (s *screenFeed) stopCapture(ctx context.Context) {
 	stopping := s.capture
 	s.capture = nil
 	stopping.detach()
-	if err := awaitDone(ctx, func() error {
+	if err := pipeline.AwaitDone(ctx, func() error {
 		stopping.finish()
 		return nil
 	}); err != nil {
@@ -246,16 +251,16 @@ func (s *screenFeed) allowSleep() {
 	}
 }
 
-func (s *screenFeed) size() media.Size { return s.initialSize }
+func (s *screenFeed) Size() media.Size { return s.initialSize }
 
-func (s *screenFeed) pictures() <-chan picture { return s.waiting }
+func (s *screenFeed) Pictures() <-chan picture { return s.waiting }
 
-func (s *screenFeed) failed() <-chan error { return s.failures }
+func (s *screenFeed) Failed() <-chan error { return s.failures }
 
-func (s *screenFeed) adjust(wanted demand) { s.demands.set(wanted) }
+func (s *screenFeed) Adjust(wanted pipeline.Demand) { s.demands.Set(wanted) }
 
-func (s *screenFeed) close() {
+func (s *screenFeed) Close() {
 	s.cancel()
 	s.supervising.Wait()
-	s.waiting.discard()
+	s.waiting.Discard()
 }

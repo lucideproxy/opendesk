@@ -1,9 +1,11 @@
 package main
 
 import (
+	"errors"
 	"io"
 	"log/slog"
 	"os"
+	"runtime"
 
 	"github.com/lucideproxy/opendesk/host/internal/app/quietlog"
 	"github.com/lucideproxy/opendesk/host/internal/config"
@@ -20,7 +22,29 @@ func openLog(request request) (log *slog.Logger, closeLog func() error) {
 		log.Warn("logging to the terminal only", "error", err)
 		return log, func() error { return nil }
 	}
-	return newLogger(io.MultiWriter(file, os.Stderr), level), file.Close
+	log = newLogger(io.MultiWriter(file, os.Stderr), level)
+	log.Info("started", "version", version(), "system", runtime.GOOS, "architecture", runtime.GOARCH)
+	if request.options.MenuOnly {
+		if err := keepCrashes(request.options.Folder); err != nil {
+			log.Warn("a crash would not be recorded", "error", err)
+		}
+	}
+	return log, func() error {
+		log.Info("stopped")
+		return file.Close()
+	}
+}
+
+func keepCrashes(folder config.Folder) error {
+	path, err := folder.CrashPath()
+	if err != nil {
+		return err
+	}
+	file, err := config.OpenForAppending(path)
+	if err != nil {
+		return err
+	}
+	return errors.Join(recordCrashes(file), file.Close())
 }
 
 func openLogFile(folder config.Folder) (*config.LogFile, error) {

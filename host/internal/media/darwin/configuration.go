@@ -7,13 +7,16 @@ package darwin
 */
 import "C"
 
-import "github.com/lucideproxy/opendesk/host/internal/media"
+import (
+	"github.com/lucideproxy/opendesk/host/internal/media"
+	"github.com/lucideproxy/opendesk/host/internal/media/pipeline"
+)
 
 func nativeSettings(size media.Size, fps int, hideCursor bool) C.od_capture_settings {
 	return C.od_capture_settings{
 		width:       C.int(size.Width),
 		height:      C.int(size.Height),
-		fps:         C.int(allowedFrameRate(size, fps)),
+		fps:         C.int(pipeline.AllowedFrameRate(size, fps)),
 		hide_cursor: C.bool(hideCursor),
 	}
 }

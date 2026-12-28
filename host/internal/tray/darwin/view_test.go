@@ -10,29 +10,19 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/lucideproxy/opendesk/host/internal/tray"
+	"github.com/lucideproxy/opendesk/host/internal/tray/panel"
+	"github.com/lucideproxy/opendesk/host/internal/tray/panel/paneltest"
 )
 
-func receive[T any](t *testing.T, channel <-chan T) T {
-	t.Helper()
-	select {
-	case value := <-channel:
-		return value
-	case <-time.After(5 * time.Second):
-		t.Fatal("nothing arrived")
-		panic("unreachable")
-	}
-}
-
 func TestChoosingMenuItemsRunsTheirEffects(t *testing.T) {
-	r := newRecorder()
+	r := paneltest.NewRecorder()
 	target := New()
-	target.effects = r.effects()
+	target.effects = r.Effects(words)
 	state := tray.State{Status: tray.StatusConnected, ViewerName: "Zoë’s “Mac” \xff"}
 	target.Update(state)
-	items := menu(state, access{})
+	items := panel.Menu(state, access{}.missing())
 
 	var shown []string
 	onMain(func() {
@@ -47,7 +37,7 @@ func TestChoosingMenuItemsRunsTheirEffects(t *testing.T) {
 	if len(shown) != len(items) || shown[0] != "Zoë’s “Mac” \uFFFD is connected" {
 		t.Errorf("shown %q", shown)
 	}
-	r.expectAnyOrder(t, "disconnect", "quit", "show home", "show home", "show settings")
+	r.ExpectAnyOrder(t, "disconnect", "quit", "show home", "show home", "show settings")
 }
 
 func TestRenderingReplacesTheMenu(t *testing.T) {
@@ -56,9 +46,9 @@ func TestRenderingReplacesTheMenu(t *testing.T) {
 	onMain(func() {
 		view := newMenuView(target.handle)
 		defer view.release()
-		view.render(menu(tray.State{Status: tray.StatusConnected}, allGranted), icon{symbol: "display"})
+		view.render(panel.Menu(tray.State{Status: tray.StatusConnected}, nil), icon{symbol: "display"})
 		first = titlesOf(view.root())
-		view.render(menu(tray.State{Status: tray.StatusReady}, allGranted), icon{symbol: "display"})
+		view.render(panel.Menu(tray.State{Status: tray.StatusReady}, nil), icon{symbol: "display"})
 		second = titlesOf(view.root())
 	})
 	if !slices.Contains(first, "Disconnect") || slices.Contains(second, "Disconnect") || len(second) >= len(first) {
@@ -70,7 +60,7 @@ func TestOpeningTheMenuReadsPermissionsAgain(t *testing.T) {
 	target := New()
 	granted := access{}
 	target.access = func() access { return granted }
-	target.guide = newGuide(&recordingWindows{})
+	target.guide = panel.NewGuide(words, &paneltest.Views{})
 	pretendRunning(t, target)
 	var before, after []string
 	onMain(func() {
@@ -91,7 +81,7 @@ func TestOpeningTheMenuReadsPermissionsAgain(t *testing.T) {
 func TestReturnDoesNotConfirmADestructiveChange(t *testing.T) {
 	var got string
 	onMain(func() {
-		got = describeConfirmation(confirmation{question: "Remove?", detail: "Gone.", action: "Remove Access"})
+		got = describeConfirmation(panel.Confirmation{Question: "Remove?", Detail: "Gone.", Action: "Remove Access"})
 	})
 	if want := "Remove?\nGone.\nRemove Access []\nCancel [escape]"; got != want {
 		t.Errorf("confirmation %q, want %q", got, want)
@@ -107,7 +97,7 @@ func TestEveryIconSymbolExists(t *testing.T) {
 			{Status: tray.StatusUnpaired}, {Status: tray.StatusOffline}, {Status: tray.StatusReady},
 			{Status: tray.StatusConnected}, {Problem: "x"}, {Notice: "x"},
 		} {
-			if image := iconFor(state, allGranted); !view.setIcon(image) {
+			if image := iconOf(state, allGranted); !view.setIcon(image) {
 				t.Errorf("no system symbol named %q", image.symbol)
 			}
 		}
@@ -120,12 +110,12 @@ func printBundledIcons() {
 	view := newMenuView(New().handle)
 	defer view.release()
 	for _, status := range []tray.Status{tray.StatusReady, tray.StatusConnected} {
-		view.setIcon(iconFor(tray.State{Status: status}, access{screenRecording: true, accessibility: true}))
+		view.setIcon(iconOf(tray.State{Status: status}, allGranted))
 		width, scales := view.iconSize()
 		fmt.Printf("%dpt@%d ", width, scales)
 	}
 	for _, state := range []tray.State{{Status: tray.StatusReady}, {Status: tray.StatusOffline}} {
-		if name := homePage(state, allGranted, serverForm{}).Picture; hasPicture(name) {
+		if name := panel.HomePage(words, state, nil, panel.ServerForm{}).Picture; hasPicture(name) {
 			fmt.Printf("%s ", name)
 		}
 	}

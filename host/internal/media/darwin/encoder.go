@@ -12,37 +12,16 @@ import (
 	"log/slog"
 
 	"github.com/lucideproxy/opendesk/host/internal/media"
+	"github.com/lucideproxy/opendesk/host/internal/media/pipeline"
 )
-
-type encoderSettings struct {
-	size    media.Size
-	fps     int
-	kbps    int
-	profile media.Profile
-}
-
-type accessUnit struct {
-	data     []byte
-	keyframe bool
-}
-
-func (u accessUnit) dropped() bool { return len(u.data) == 0 }
-
-type videoEncoder interface {
-	encode(picture *surface, forceKeyframe bool) (accessUnit, error)
-	setRate(kbps, fps int) error
-	close()
-}
-
-type encoderFactory func(encoderSettings) (videoEncoder, error)
 
 type compressionSession struct {
 	handle *C.od_encoder
 	size   media.Size
 }
 
-func newEncoder(settings encoderSettings) (videoEncoder, error) {
-	if settings.profile == media.ProfileBaseline {
+func newEncoder(settings pipeline.EncoderSettings) (videoEncoder, error) {
+	if settings.Profile == media.ProfileBaseline {
 		return newCompressionSession(settings, false)
 	}
 	encoder, err := newCompressionSession(settings, true)
@@ -53,14 +32,14 @@ func newEncoder(settings encoderSettings) (videoEncoder, error) {
 	return newCompressionSession(settings, false)
 }
 
-func newCompressionSession(settings encoderSettings, lowLatency bool) (videoEncoder, error) {
-	session := &compressionSession{size: settings.size}
+func newCompressionSession(settings pipeline.EncoderSettings, lowLatency bool) (videoEncoder, error) {
+	session := &compressionSession{size: settings.Size}
 	status := C.od_encoder_create(C.od_encoder_settings{
-		width:       C.int(settings.size.Width),
-		height:      C.int(settings.size.Height),
-		fps:         C.int(allowedFrameRate(settings.size, settings.fps)),
-		kbps:        C.int(settings.kbps),
-		baseline:    C.bool(settings.profile == media.ProfileBaseline),
+		width:       C.int(settings.Size.Width),
+		height:      C.int(settings.Size.Height),
+		fps:         C.int(pipeline.AllowedFrameRate(settings.Size, settings.FPS)),
+		kbps:        C.int(settings.Kbps),
+		baseline:    C.bool(settings.Profile == media.ProfileBaseline),
 		low_latency: C.bool(lowLatency),
 	}, &session.handle)
 	if err := encoderError("create encoder", status); err != nil {
@@ -69,32 +48,32 @@ func newCompressionSession(settings encoderSettings, lowLatency bool) (videoEnco
 	return session, nil
 }
 
-func (s *compressionSession) encode(picture *surface, forceKeyframe bool) (accessUnit, error) {
+func (s *compressionSession) Encode(shown *surface, forceKeyframe bool) (pipeline.AccessUnit, error) {
 	var unit C.od_access_unit
-	status := C.od_encoder_encode(s.handle, picture.buffer, C.bool(forceKeyframe), &unit)
+	status := C.od_encoder_encode(s.handle, shown.buffer, C.bool(forceKeyframe), &unit)
 	if err := encoderError("encode picture", status); err != nil {
-		return accessUnit{}, err
+		return pipeline.AccessUnit{}, err
 	}
 	if unit.unit_bytes == 0 {
-		return accessUnit{}, nil
+		return pipeline.AccessUnit{}, nil
 	}
 	data := make([]byte, int(unit.parameter_bytes+unit.unit_bytes))
 	status = C.od_encoder_copy(s.handle, (*C.uint8_t)(&data[0]), unit)
 	if err := encoderError("copy encoded picture", status); err != nil {
-		return accessUnit{}, err
+		return pipeline.AccessUnit{}, err
 	}
 	if err := replaceLengthsWithStartCodes(data[unit.parameter_bytes:]); err != nil {
-		return accessUnit{}, err
+		return pipeline.AccessUnit{}, err
 	}
-	return accessUnit{data: data, keyframe: bool(unit.keyframe)}, nil
+	return pipeline.AccessUnit{Data: data, Keyframe: bool(unit.keyframe)}, nil
 }
 
-func (s *compressionSession) setRate(kbps, fps int) error {
-	allowed := allowedFrameRate(s.size, fps)
+func (s *compressionSession) SetRate(kbps, fps int) error {
+	allowed := pipeline.AllowedFrameRate(s.size, fps)
 	return encoderError("set encoder rate", C.od_encoder_set_rate(s.handle, C.int(kbps), C.int(allowed)))
 }
 
-func (s *compressionSession) close() { C.od_encoder_destroy(s.handle) }
+func (s *compressionSession) Close() { C.od_encoder_destroy(s.handle) }
 
 func encoderError(action string, status C.OSStatus) error {
 	if status == 0 {

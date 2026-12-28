@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/signal"
 	"runtime"
@@ -13,7 +14,6 @@ import (
 
 	"github.com/lucideproxy/opendesk/host/internal/app"
 	"github.com/lucideproxy/opendesk/host/internal/app/bundle"
-	"github.com/lucideproxy/opendesk/host/internal/config"
 	"github.com/lucideproxy/opendesk/host/internal/platform"
 )
 
@@ -31,16 +31,24 @@ func start(arguments []string) int {
 		return 0
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "opendesk-host:", err)
+		report(request, err)
 		return 2
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err := run(ctx, request, platform.New()); err != nil && !errors.Is(err, context.Canceled) {
-		fmt.Fprintln(os.Stderr, "opendesk-host:", err)
-		return 1
+	err = run(ctx, request, platform.New())
+	if err == nil || errors.Is(err, context.Canceled) || request.options.MenuOnly && handedOver(err) {
+		return 0
 	}
-	return 0
+	report(request, err)
+	return 1
+}
+
+func report(request request, err error) {
+	fmt.Fprintln(os.Stderr, "opendesk-host:", err)
+	if request.options.MenuOnly {
+		showFailure(err)
+	}
 }
 
 func read(arguments []string) (request, error) {
@@ -57,14 +65,6 @@ func read(arguments []string) (request, error) {
 	return parseForApp(arguments, os.Stderr)
 }
 
-func pinHome() error {
-	home, err := config.AccountHome()
-	if err != nil {
-		return err
-	}
-	return errors.Join(os.Setenv("HOME", home), os.Unsetenv("CFFIXED_USER_HOME"))
-}
-
 func version() string {
 	build, ok := debug.ReadBuildInfo()
 	if !ok {
@@ -76,6 +76,7 @@ func version() string {
 func run(ctx context.Context, request request, system platform.Platform) (err error) {
 	log, closeLog := openLog(request)
 	defer func() { err = errors.Join(err, closeLog()) }()
+	slog.SetDefault(log)
 	request.options.Log, request.options.Output = log, os.Stdout
 	switch request.command {
 	case commandPair:

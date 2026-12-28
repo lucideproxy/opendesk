@@ -131,7 +131,7 @@ describe("signing in", () => {
     await until(() => registrations(calls) === 1, "the registration");
 
     await click(find("a", "Settings"));
-    await see("Signed-in browsers");
+    await see("Signed-in devices");
     await see("Chrome on macOS");
     expect(registrations(calls)).toBe(1);
 

@@ -127,7 +127,7 @@ func TestTheAppTakesNoOverrides(t *testing.T) {
 		}
 	}
 	var help bytes.Buffer
-	if _, err := parseForApp([]string{"--help"}, &help); !errors.Is(err, flag.ErrHelp) || !strings.Contains(help.String(), "menu bar") {
+	if _, err := parseForApp([]string{"--help"}, &help); !errors.Is(err, flag.ErrHelp) || !strings.Contains(help.String(), "takes no commands") {
 		t.Errorf("help is %q, %v", help.String(), err)
 	}
 	if err := pinHome(); err != nil || os.Getenv("HOME") == planted {

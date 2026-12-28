@@ -135,6 +135,8 @@ func (m *Manager) request(request protocol.SessionRequest) {
 	if added {
 		m.config.Log.Info("a signed-in browser got access", "label", admitted.name)
 		m.config.OnAccess(nil)
+	} else if learned, err := m.config.Authority.learnName(&admitted, request.Browser); learned || err != nil {
+		m.config.OnAccess(err)
 	}
 	if !m.grants.allow(request.Grant, time.Now()) {
 		m.config.Log.Warn("one grant started too many sessions", "session", request.SessionID)

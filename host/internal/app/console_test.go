@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"regexp"
 	"strings"
 	"testing"
@@ -87,7 +88,7 @@ func TestEveryNewKeyIsAnnounced(t *testing.T) {
 		Key: trust.NewSigningKey().PublicKey(), Kind: protocol.IssuerDevice, Label: "Laptop", SignedInAt: 1,
 	}
 	shown := view{issuers: []trust.Issuer{first, second}}
-	if text := shown.state().Notice; text != "Paired browser got access by pairing. Its key is "+fingerprint(first)+
+	if text := shown.state().Notice; text != "Paired device got access by pairing. Its key is "+fingerprint(first)+
 		". If this wasn't you, remove its access." {
 		t.Fatalf("announces %q", text)
 	}
@@ -99,6 +100,18 @@ func TestEveryNewKeyIsAnnounced(t *testing.T) {
 	shown.issuers[1].Acknowledged = true
 	if text := shown.state().Notice; text != "" {
 		t.Fatalf("announces %q", text)
+	}
+}
+
+func TestAShownProblemIsOneSentence(t *testing.T) {
+	for text, want := range map[string]string{
+		"reach the server: refused":      "Reach the server: refused.",
+		"the target machine refused it.": "The target machine refused it.",
+		"two\n  lines":                   "Two lines.",
+	} {
+		if shown := sentence(errors.New(text)); shown != want {
+			t.Errorf("shows %q as %q", text, shown)
+		}
 	}
 }
 

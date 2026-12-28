@@ -42,6 +42,10 @@ linters:
         path: internal/tray/darwin/permission\.go
         text: "G204:"
       - linters:
+          - gosec
+        path: internal/(win32|[a-z/]+/windows)/
+        text: "G103:"
+      - linters:
           - bodyclose
         path: internal/signaling/dial\.go
 

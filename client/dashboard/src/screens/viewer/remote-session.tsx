@@ -124,6 +124,7 @@ export function RemoteSession(props: RemoteSessionProps) {
       </div>
       {keyboard.open ? (
         <KeyRow
+          platform={machine.platform}
           modifiers={keyboard.modifiers}
           onPress={(code) => desktop.current?.pressKey(code)}
           onModifier={(modifier) => desktop.current?.toggleModifier(modifier)}

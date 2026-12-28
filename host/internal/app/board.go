@@ -124,7 +124,7 @@ func (v *view) problem() string {
 func sentence(err error) string {
 	text := strings.Join(strings.Fields(err.Error()), " ")
 	first, size := utf8.DecodeRuneInString(text)
-	return string(unicode.ToUpper(first)) + text[size:] + "."
+	return string(unicode.ToUpper(first)) + strings.TrimSuffix(text[size:], ".") + "."
 }
 
 func accessList(issuers []trust.Issuer) []tray.Access {

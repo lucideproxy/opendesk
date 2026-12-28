@@ -274,6 +274,20 @@ describe("viewer", () => {
     expect(document.querySelector('[aria-label="Keyboard"]')).toBeNull();
   });
 
+  test("names the remote keys after a PC's when the computer is one", async () => {
+    serve({
+      "GET /api/machines": () => json([{ ...studio, platform: "windows" }]),
+      "POST /api/devices": () => json({}, 201),
+    });
+    await openViewer();
+    await emit("state", connected);
+    await click(button("Keyboard"));
+    await click(button("Windows key"));
+    expect(button("Windows key").getAttribute("aria-pressed")).toBe("true");
+    expect(button("Alt").textContent).toBe("alt");
+    expect(document.querySelector('[aria-label="Command"]')).toBeNull();
+  });
+
   test("shows route, path, latency, frame rate, bitrate and loss", async () => {
     await openViewer();
     await emit("state", connected);

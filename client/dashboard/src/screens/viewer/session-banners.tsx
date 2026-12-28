@@ -18,10 +18,10 @@ function bannerText({ machineName, notice, problem }: Omit<BannerProps, "onDismi
     return "System shortcuts stay with this computer while you're in full screen.";
   }
   if (notice === "screen-permission-missing") {
-    return `${machineName} hasn't allowed screen recording, so there may be no picture. Allow it on that Mac.`;
+    return `${machineName} hasn't allowed screen recording, so there may be no picture. Allow it there.`;
   }
   if (notice === "input-permission-missing") {
-    return `${machineName} hasn't allowed control, so clicks and keys do nothing. Allow it on that Mac.`;
+    return `${machineName} hasn't allowed control, so clicks and keys do nothing. Allow it there.`;
   }
   return null;
 }

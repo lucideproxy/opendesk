@@ -131,6 +131,27 @@ func TestUnknownBrowsersAreRefused(t *testing.T) {
 	}
 }
 
+func TestThePairedDeviceTakesItsNameFromItsFirstSession(t *testing.T) {
+	h := startHost(t)
+	v := h.newViewer(t, "user-1")
+	for _, label := range []string{"iPhone", "Renamed"} {
+		v.browser = &protocol.SignedInBrowser{
+			Key: h.issuer.PublicKey(), Label: label, SignedInAt: time.Now().UnixMilli(),
+		}
+		v.connect()
+		if issuer, _ := h.access.Find(h.issuer.PublicKey()); issuer.Name() != "iPhone" {
+			t.Fatalf("is called %q", issuer.Name())
+		}
+	}
+	must(t, await(t, h.changes, "the name to be reported"))
+	if len(h.changes) != 0 {
+		t.Error("a second name was reported")
+	}
+	if names := h.viewerNames(); names[0] != "iPhone" {
+		t.Errorf("viewers were %q", names)
+	}
+}
+
 func TestAGrantSignedBySomeoneElseAddsNothing(t *testing.T) {
 	h := startHost(t)
 	v := h.newSignedInViewer(t, time.Now())

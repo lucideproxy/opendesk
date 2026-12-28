@@ -10,21 +10,23 @@ import (
 	"testing"
 
 	"github.com/lucideproxy/opendesk/host/internal/tray"
+	"github.com/lucideproxy/opendesk/host/internal/tray/panel"
+	"github.com/lucideproxy/opendesk/host/internal/tray/panel/paneltest"
 )
 
 type recordingSurface struct{ rendered chan []string }
 
 func (recordingSurface) show() {}
 
-func (s recordingSurface) render(items []item, _ icon) { s.rendered <- titles(items) }
+func (s recordingSurface) render(items []panel.Item, _ icon) { s.rendered <- paneltest.Titles(items) }
 
 func (recordingSurface) release() {}
 
-func newHiddenTray() (*Tray, chan []string, *recordingWindows) {
-	rendered, shown := make(chan []string, 16), &recordingWindows{}
+func newHiddenTray() (*Tray, chan []string, *paneltest.Views) {
+	rendered, shown := make(chan []string, 16), &paneltest.Views{}
 	target := newTray(
 		func(cgo.Handle) surface { return recordingSurface{rendered} },
-		func(cgo.Handle) windows { return shown },
+		func(cgo.Handle) panel.Views { return shown },
 	)
 	return target, rendered, shown
 }
@@ -51,26 +53,26 @@ func TestASlowServerCheckLeavesTheMenuResponsive(t *testing.T) {
 	returned := make(chan error, 1)
 	mainThreadWork <- func() { returned <- target.Run(ctx, actions) }
 
-	receive(t, rendered)
+	paneltest.Receive(t, rendered)
 	submit <- "  desk.example.com \n"
 	target.Update(tray.State{Status: tray.StatusOffline, NeedsServer: true})
-	if address := receive(t, asked); address != "desk.example.com" {
+	if address := paneltest.Receive(t, asked); address != "desk.example.com" {
 		t.Errorf("asked for %q", address)
 	}
-	if menu := receive(t, rendered); !slices.Contains(menu, "OpenDesk: Offline") {
+	if menu := paneltest.Receive(t, rendered); !slices.Contains(menu, "OpenDesk: Offline") {
 		t.Errorf("menu %q", menu)
 	}
 
 	answer <- errors.New("that isn't an address")
-	receive(t, rendered)
+	paneltest.Receive(t, rendered)
 	cancel()
-	if err := receive(t, returned); err != nil {
+	if err := paneltest.Receive(t, returned); err != nil {
 		t.Error(err)
 	}
-	if texts := textsOf(shown.home); !slices.Contains(texts, "That isn't an address.") {
+	if texts := paneltest.Texts(shown.Home); !slices.Contains(texts, "That isn't an address.") {
 		t.Errorf("page %q", texts)
 	}
-	shown.expect(t, "release")
+	shown.Expect(t, "release")
 }
 
 func TestRunRendersUpdatesUntilCancelled(t *testing.T) {
@@ -81,20 +83,20 @@ func TestRunRendersUpdatesUntilCancelled(t *testing.T) {
 		returned := make(chan error, 1)
 		mainThreadWork <- func() { returned <- target.Run(ctx, tray.Actions{}) }
 
-		if first := receive(t, rendered); !slices.Contains(first, "OpenDesk: Offline") {
+		if first := paneltest.Receive(t, rendered); !slices.Contains(first, "OpenDesk: Offline") {
 			t.Errorf("first render %q", first)
 		}
 		target.Update(tray.State{Status: tray.StatusReady})
-		if second := receive(t, rendered); !slices.Contains(second, "OpenDesk: Ready") {
+		if second := paneltest.Receive(t, rendered); !slices.Contains(second, "OpenDesk: Ready") {
 			t.Errorf("second render %q", second)
 		}
 		target.Update(tray.State{Status: tray.StatusConnected})
-		if third := receive(t, rendered); !slices.Contains(third, "Someone is connected") {
+		if third := paneltest.Receive(t, rendered); !slices.Contains(third, "Someone is connected") {
 			t.Errorf("third render %q", third)
 		}
 
 		cancel()
-		if err := receive(t, returned); err != nil {
+		if err := paneltest.Receive(t, returned); err != nil {
 			t.Error(err)
 		}
 		target.Update(tray.State{})
@@ -107,7 +109,7 @@ func TestRunReturnsWhenAlreadyCancelled(t *testing.T) {
 	cancel()
 	returned := make(chan error, 1)
 	mainThreadWork <- func() { returned <- target.Run(ctx, tray.Actions{}) }
-	if err := receive(t, returned); err != nil {
+	if err := paneltest.Receive(t, returned); err != nil {
 		t.Error(err)
 	}
 }

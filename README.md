@@ -1,14 +1,15 @@
 # OpenDesk
 
-Open-source remote desktop that runs in the browser. Control your own computers through Cloudflare Workers or your own server, or embed the viewer in your product.
+Open-source remote desktop that runs in the browser and on your iPhone. Control your own computers through Cloudflare Workers or your own server, or embed the viewer in your product.
 
-Video and input go over WebRTC, through a relay or straight between the two machines, and never through the OpenDesk server. Any browser signed in to your account can connect to your computers, so your password and your server are what protect them. [The architecture document](docs/architecture.md#who-is-trusted-with-what) says who is trusted with what.
+Video and input go over WebRTC, through a relay or straight between the two machines, and never through the OpenDesk server. Any browser or phone signed in to your account can connect to your computers, so your password and your server are what protect them. [The architecture document](docs/architecture.md#who-is-trusted-with-what) says who is trusted with what.
 
 ## Status
 
 OpenDesk is under active development and isn't ready for real use yet.
 
-- The host app is for macOS. Windows and Linux hosts are planned.
+- The host app runs on macOS and Windows. The Windows version is new: it passes its tests under Wine but hasn't run on a real PC yet. A Linux host is planned.
+- The iPhone and iPad app is new too, and has only run in Apple's simulator so far.
 - It hasn't had an independent security audit.
 - There are no releases and nothing is published to npm, so you build from source.
 
@@ -24,19 +25,33 @@ bun install
 
 ### The host app
 
+This is the app for the computer you want to control. Open it, and it asks for the address of your server, which is one of the two below. It then shows a pairing code to type into the server's dashboard, or into your own app if you embed OpenDesk. Closing its window leaves it running in the menu bar, or next to the clock on Windows.
+
+#### Mac
+
 Building it needs macOS 13 or later, the Go version in [`host/go.mod`](host/go.mod) and the Xcode command line tools.
 
 ```sh
 bash host/packaging/macos/build-app.sh build
 ```
 
-That writes `build/OpenDesk.app`. Open it, and it asks for the address of your server, which is one of the two below. It then shows a pairing code to type into the server's dashboard, or into your own app if you embed OpenDesk.
-
-Closing its window leaves it running in the menu bar. macOS asks you to allow Screen Recording and Accessibility before it can show the screen or take input.
+That writes `build/OpenDesk.app`. macOS asks you to allow Screen Recording and Accessibility before it can show the screen or take input.
 
 Turn on **Virtual monitor** in its settings to share a separate screen that fits the device you connect from. It relies on an undocumented part of macOS, so an update could break it, and the app then shares your main screen instead.
 
 The app is unsigned, so macOS treats every new build as a different app. After an update you pair the Mac again and click **Turn On…** for both permissions again. To avoid that on a Mac you build for yourself, sign with your own certificate by setting `OPENDESK_SIGNING_IDENTITY` to its SHA-1 from `security find-identity -v -p codesigning`.
+
+#### Windows
+
+The installer builds on a Mac, on Linux or in Git Bash on Windows. It needs Go and [NSIS](https://nsis.sourceforge.io), which is `makensis` in Homebrew and `nsis` in apt.
+
+```sh
+bash host/packaging/windows/build-installer.sh build
+```
+
+That writes `build/OpenDesk-0.1.0-setup.exe` for 64-bit Windows 10 and 11, on Intel, AMD and ARM. It isn't signed, so Windows says it protected your PC. Choose **More info**, then **Run anyway**. If Windows also asks about network access, either answer works.
+
+OpenDesk installs for your account only and runs without administrator rights. It can't show or control the lock screen, elevation prompts, or programs that run as administrator.
 
 ### Hosted on Cloudflare
 
@@ -102,6 +117,22 @@ cp .env.example .env
 
 Set `OPENDESK_URL` in `.env` to your server's address and run `bun run key`. Add the key it prints to `.env`, register the proof it prints in your server's dashboard within five minutes, then start the example with `bun run start`. [The embedding guide](docs/embedding.md) walks through it, including the single endpoint to add to an existing backend.
 
+### On your iPhone or iPad
+
+The dashboard works in any phone's browser. The app adds a full screen without browser bars, and support for hardware keyboards and trackpads. It needs iOS 26, a Mac with Xcode 26 or later, and one of the two servers above.
+
+Create `client/ios/Config/Local.xcconfig`, which Git ignores:
+
+```
+DEVELOPMENT_TEAM = ABCDE12345
+OPENDESK_BUNDLE_ID = com.example.opendesk
+OPENDESK_SERVER = https:/$()/desk.example.com
+```
+
+The team ID is on your [Apple developer account page](https://developer.apple.com/account), and the bundle ID can be anything nobody else uses. The server line is optional and saves typing the address in the app. It needs the odd `/$()/`, because these files treat `//` as a comment.
+
+Open `client/ios/OpenDesk.xcodeproj` in Xcode, choose your iPhone and press Run. A free Apple account works, but its apps stop opening after seven days and need another Run.
+
 ## Repository layout
 
 | Folder                                 | Contents                                               |
@@ -110,6 +141,7 @@ Set `OPENDESK_URL` in `.env` to your server's address and run `bun run key`. Add
 | [`client/sdk`](client/sdk)             | `@opendesk/client`, the viewer in plain TypeScript     |
 | [`client/react`](client/react)         | `@opendesk/react`                                      |
 | [`client/dashboard`](client/dashboard) | The web app for accounts, pairing and viewing          |
+| [`client/ios`](client/ios)             | The iPhone and iPad app, in Swift                      |
 | [`client/site`](client/site)           | The project's website                                  |
 | [`client/ui`](client/ui)               | Components and styles the dashboard and website share  |
 | [`server/core`](server/core)           | API, accounts and signaling, shared by both servers    |
@@ -127,7 +159,7 @@ Set `OPENDESK_URL` in `.env` to your server's address and run `bun run key`. Add
 bun run check
 ```
 
-This runs formatting, lint, the no-comments rule, type checks, TypeScript and Go tests, and the dashboard build. The browser tests are separate and need Google Chrome:
+This runs formatting, lint, the no-comments rule, type checks, TypeScript and Go tests, and the dashboard build. On a Mac with Xcode 26 it also tests and builds the iPhone app. The browser tests are separate and need Google Chrome:
 
 ```sh
 bun run --filter @opendesk/client test:browser
@@ -146,4 +178,4 @@ bun run e2e
 
 ## License
 
-[Apache-2.0](LICENSE). The bundled Geist fonts are under the [SIL Open Font License](client/ui/src/fonts/LICENSE.txt).
+[Apache-2.0](LICENSE). The bundled Geist fonts are under the [SIL Open Font License](client/ui/src/fonts/LICENSE.txt), and the iPhone app uses [WebRTC](https://webrtc.org/support/license) through [prebuilt binaries](https://github.com/stasel/WebRTC).

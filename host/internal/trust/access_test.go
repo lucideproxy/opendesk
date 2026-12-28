@@ -153,6 +153,34 @@ func TestFailedSavesNeverGrantAndAlwaysRevoke(t *testing.T) {
 	}
 }
 
+func TestOnlyAnUnnamedKeyTakesAName(t *testing.T) {
+	store := &memory{}
+	access := NewAccess(AccessRecord{}, store.save)
+	unnamed, named := browser(removedAt), browser(removedAt)
+	unnamed.Label, named.Label = "", "Laptop"
+	must(t, access.Add(unnamed))
+	must(t, access.Add(named))
+	store.err = errors.New("keychain is locked")
+	if learned, err := access.NameUnnamed(unnamed.Key, "iPhone"); learned || !errors.Is(err, store.err) {
+		t.Fatalf("returned %v, %v", learned, err)
+	}
+	store.err = nil
+	for _, item := range []struct {
+		key, label string
+		want       bool
+	}{
+		{unnamed.Key, "", false}, {named.Key, "Other", false}, {NewSigningKey().PublicKey(), "Stranger", false},
+		{unnamed.Key, "iPhone", true}, {unnamed.Key, "Other", false},
+	} {
+		if learned, err := access.NameUnnamed(item.key, item.label); learned != item.want || err != nil {
+			t.Errorf("%q: returned %v, %v", item.label, learned, err)
+		}
+	}
+	if saved := store.record.Issuers; saved[0].Label != "iPhone" || saved[1].Label != "Laptop" {
+		t.Errorf("saved %+v", saved)
+	}
+}
+
 func TestAccessIsLimited(t *testing.T) {
 	access := NewAccess(AccessRecord{}, (&memory{}).save)
 	for range maxIssuers {

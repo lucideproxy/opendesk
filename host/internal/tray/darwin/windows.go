@@ -14,16 +14,18 @@ import (
 	"reflect"
 	"runtime/cgo"
 	"unsafe"
+
+	"github.com/lucideproxy/opendesk/host/internal/tray/panel"
 )
 
 type appWindow struct {
 	ref   unsafe.Pointer
-	shown *page
+	shown *panel.Page
 }
 
 type appWindows struct{ home, settings *appWindow }
 
-var _ windows = appWindows{}
+var _ panel.Views = appWindows{}
 
 func newAppWindows(handle cgo.Handle) appWindows {
 	return appWindows{home: newAppWindow(handle, "OpenDesk", true), settings: newAppWindow(handle, "Settings", false)}
@@ -37,21 +39,21 @@ func newAppWindow(handle cgo.Handle, title string, isMain bool) *appWindow {
 	return created
 }
 
-func (w appWindows) fill(home, settings page) {
+func (w appWindows) Fill(home, settings panel.Page) {
 	w.home.fill(home)
 	w.settings.fill(settings)
 }
 
-func (w appWindows) showHome(takeFocus bool) { C.trayWindowShow(w.home.ref, C.bool(takeFocus)) }
+func (w appWindows) ShowHome(takeFocus bool) { C.trayWindowShow(w.home.ref, C.bool(takeFocus)) }
 
-func (w appWindows) showSettings() { C.trayWindowShow(w.settings.ref, true) }
+func (w appWindows) ShowSettings() { C.trayWindowShow(w.settings.ref, true) }
 
-func (w appWindows) release() {
+func (w appWindows) Release() {
 	C.trayWindowRelease(w.home.ref)
 	C.trayWindowRelease(w.settings.ref)
 }
 
-func (w *appWindow) fill(content page) {
+func (w *appWindow) fill(content panel.Page) {
 	if w.shown != nil && reflect.DeepEqual(*w.shown, content) {
 		return
 	}
@@ -79,7 +81,7 @@ func hasPicture(name string) (found bool) {
 }
 
 func becomeApp(handle cgo.Handle) {
-	C.trayBecomeApp(C.uintptr_t(handle), C.int(commandShowHome), C.int(commandShowSettings))
+	C.trayBecomeApp(C.uintptr_t(handle), C.int(panel.CommandShowHome), C.int(panel.CommandShowSettings))
 }
 
 func describeMenus() string { return takeString(C.trayDescribeMenus()) }

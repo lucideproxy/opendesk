@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <clipPath id="tile">
+      <rect x="64" y="64" width="896" height="896" rx="208"/>
+    </clipPath>
+    <pattern id="sparse" width="64" height="64" patternUnits="userSpaceOnUse">
+      <path fill="#4421c9" d="M0 0h16v16H0zM32 32h16v16H32z"/>
+    </pattern>
+    <pattern id="half" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path fill="#4421c9" d="M0 0h16v16H0zM16 16h16v16H16z"/>
+    </pattern>
+    <pattern id="dense" width="64" height="64" patternUnits="userSpaceOnUse">
+      <path fill="#4421c9" d="M0 0h64v64H0z"/>
+      <path fill="#5f3bf5" d="M16 0h16v16H16zM48 32h16v16H48z"/>
+    </pattern>
+  </defs>
+  <g clip-path="url(#tile)">
+    <path fill="#5f3bf5" d="M64 64h896v896H64z"/>
+    <path fill="#4421c9" d="M64 64h896v64H64z"/>
+    <path fill="url(#dense)" d="M64 128h896v64H64z"/>
+    <path fill="url(#half)" d="M64 192h896v96H64z"/>
+    <path fill="url(#sparse)" d="M64 288h896v128H64z"/>
+    <path fill="#f5f3fb" transform="scale(64)" d="M4 4h1v1h1v1h1v1h1v1h1v1h1v1h1v1H9v4H5v-4H4z"/>
+  </g>
+</svg>

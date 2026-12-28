@@ -21,17 +21,17 @@ export type Pairing = { machine: PairedMachine; fingerprint: string };
 export type ViewerCredentials = { hostKey: string; getGrant: GetGrant };
 
 const WRONG_CODE =
-  "That code is wrong. Compare it with the one on the Mac, character by character.";
+  "That code is wrong. Compare it with the one OpenDesk shows, character by character.";
 const NO_SUCH_CODE =
-  "No Mac is waiting with this code. Check for typos. Codes work once and expire after 5 minutes, so you may need a new one. If the Mac shows that someone has access and it wasn't you, remove it in the OpenDesk settings there first.";
+  "No computer is waiting with this code. Check for typos. Codes work once and expire after 5 minutes, so you may need a new one. If the computer shows that someone has access and it wasn't you, remove it in the OpenDesk settings there first.";
 
 const PAIRING_MESSAGES: ErrorMessages = {
   "invalid-code": "The pairing code is 20 characters.",
   "proof-failed": WRONG_CODE,
   "pairing-not-found": NO_SUCH_CODE,
-  "pairing-expired": "This code has expired. Get a new one on the Mac and enter that.",
+  "pairing-expired": "This code has expired. Get a new one on the computer and enter that.",
   "pairing-claimed":
-    "Someone else already used this code, so they may have access to that Mac. Open the OpenDesk settings on the Mac, remove that access, then pair again.",
+    "Someone else already used this code, so they may have access to that computer. Open the OpenDesk settings there, remove that access, then pair again.",
   unauthorized: "Your session ended. Sign in again, then enter the code.",
 };
 

@@ -1,9 +1,11 @@
 import { resolve } from "node:path";
 import {
   actionlint,
+  canBuildIos,
   clangFormat,
   goModules,
   golangciLint,
+  golangciLintForWindows,
   nativeSources,
   projectFiles,
   shellcheck,
@@ -19,20 +21,34 @@ type Task = {
 
 const HOST = "host";
 const RELAY = "tests/e2e/turn";
+const IOS = "client/ios";
 
-function goLint(id: string, cwd: string): Task {
+function goLint(id: string, cwd: string, linter = golangciLint): Task {
   const config = resolve(".golangci.yml");
-  const command = [...golangciLint, "run", "--allow-parallel-runners", "--config", config, "./..."];
+  const command = [...linter, "run", "--allow-parallel-runners", "--config", config, "./..."];
   return { id, command, cwd };
 }
 
-function crossVet(target: "linux" | "windows"): Task {
+function crossVet(id: string, system: "linux" | "windows", architecture: "amd64" | "arm64"): Task {
   return {
-    id: `vet:${target}`,
+    id,
     command: ["go", "vet", "./..."],
     cwd: HOST,
-    env: { GOOS: target, CGO_ENABLED: "0" },
+    env: { GOOS: system, GOARCH: architecture, CGO_ENABLED: "0" },
   };
+}
+
+async function iosTasks(): Promise<Task[]> {
+  const project = ["-project", `${IOS}/OpenDesk.xcodeproj`, "-scheme", "OpenDesk"];
+  const simulator = ["-destination", "generic/platform=iOS Simulator"];
+  return [
+    {
+      id: "format:swift",
+      command: ["xcrun", "swift-format", "lint", "--strict", ...(await projectFiles("*.swift"))],
+    },
+    { id: "test:ios", command: ["swift", "test", "--package-path", `${IOS}/OpenDeskKit`] },
+    { id: "build:ios", command: ["xcodebuild", "build", "-quiet", ...project, ...simulator] },
+  ];
 }
 
 const sources = await nativeSources();
@@ -47,6 +63,7 @@ const tasks: Task[] = [
   { id: "comments", command: ["bun", "scripts/no-comments.ts"] },
   { id: "lint:typescript", command: ["bun", "run", "oxlint"] },
   goLint("lint:go", HOST),
+  goLint("lint:windows", HOST, golangciLintForWindows),
   goLint("lint:relay", RELAY),
   ...(scripts.length > 0 ? [{ id: "lint:shell", command: [...shellcheck, ...scripts] }] : []),
   { id: "lint:actions", command: actionlint },
@@ -64,8 +81,10 @@ const tasks: Task[] = [
     env: { OPENDESK_SITE_DOMAIN: "opendesk.example" },
   },
   { id: "vet:host", command: ["go", "vet", "./..."], cwd: HOST },
-  crossVet("linux"),
-  crossVet("windows"),
+  crossVet("vet:linux", "linux", "amd64"),
+  crossVet("vet:windows", "windows", "amd64"),
+  crossVet("vet:windows-arm", "windows", "arm64"),
+  ...(canBuildIos ? await iosTasks() : []),
 ];
 
 function matches(task: Task, selector: string): boolean {

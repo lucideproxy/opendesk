@@ -14,6 +14,8 @@ import (
 	"runtime/cgo"
 	"strings"
 	"unsafe"
+
+	"github.com/lucideproxy/opendesk/host/internal/tray/panel"
 )
 
 const generalPasteboard = ""
@@ -28,15 +30,15 @@ func (v menuView) release() { C.trayViewRelease(v.ref) }
 
 func (v menuView) show() { C.trayViewShowStatusItem(v.ref) }
 
-func (v menuView) render(items []item, image icon) {
+func (v menuView) render(items []panel.Item, image icon) {
 	C.trayViewClear(v.ref)
 	for _, entry := range items {
-		if entry.separator {
+		if entry.Separator {
 			C.trayMenuAddSeparator(v.root())
 			continue
 		}
-		withCString(entry.title, func(title *C.char) {
-			C.trayMenuAddItem(v.ref, title, C.int(entry.command))
+		withCString(entry.Title, func(title *C.char) {
+			C.trayMenuAddItem(v.ref, title, C.int(entry.Command))
 		})
 	}
 	v.setIcon(image)
@@ -88,10 +90,6 @@ func openURL(url string) {
 	withCString(url, func(value *C.char) { C.trayOpenURL(value) })
 }
 
-type access struct{ screenRecording, accessibility bool }
-
-func (a access) everything() bool { return a.screenRecording && a.accessibility }
-
 func systemAccess() access {
 	return access{
 		screenRecording: bool(C.trayScreenRecordingGranted()),
@@ -105,24 +103,24 @@ func requestScreenRecording() { C.trayRequestScreenRecording() }
 
 func requestAccessibility() { C.trayRequestAccessibility() }
 
-func confirmWithUser(asked confirmation) (confirmed bool) {
+func confirmWithUser(asked panel.Confirmation) (confirmed bool) {
 	withConfirmation(asked, func(question, detail, action *C.char) {
 		confirmed = bool(C.trayConfirm(question, detail, action))
 	})
 	return confirmed
 }
 
-func describeConfirmation(asked confirmation) (description string) {
+func describeConfirmation(asked panel.Confirmation) (description string) {
 	withConfirmation(asked, func(question, detail, action *C.char) {
 		description = takeString(C.trayDescribeConfirmation(question, detail, action))
 	})
 	return description
 }
 
-func withConfirmation(asked confirmation, use func(question, detail, action *C.char)) {
-	withCString(asked.question, func(question *C.char) {
-		withCString(asked.detail, func(detail *C.char) {
-			withCString(asked.action, func(action *C.char) { use(question, detail, action) })
+func withConfirmation(asked panel.Confirmation, use func(question, detail, action *C.char)) {
+	withCString(asked.Question, func(question *C.char) {
+		withCString(asked.Detail, func(detail *C.char) {
+			withCString(asked.Action, func(action *C.char) { use(question, detail, action) })
 		})
 	})
 }

@@ -39,6 +39,20 @@ test("the window pictures match the scene", async () => {
   expect(await Bun.file(inBrand("deskAsleep.png")).bytes()).toEqual(new Uint8Array(asleep));
 });
 
+test("OpenDesk.ico holds every size Windows asks for", async () => {
+  const icon = await Bun.file(inBrand("OpenDesk.ico")).arrayBuffer();
+  const view = new DataView(icon);
+  const found = Array.from({ length: view.getUint16(4, true) }, (_, index) => {
+    const entry = 6 + 16 * index;
+    const start = view.getUint32(entry + 12, true);
+    const png = new DataView(icon, start, view.getUint32(entry + 8, true));
+    expect(png.getUint32(0)).toBe(0x89504e47);
+    expect(view.getUint8(entry)).toBe(png.getUint32(16) % 256);
+    return png.getUint32(16);
+  });
+  expect(found).toEqual([16, 20, 24, 32, 40, 48, 64, 96, 128, 256]);
+});
+
 describe.if(process.platform === "darwin")("OpenDesk.icns", () => {
   let work = "";
   beforeAll(async () => {

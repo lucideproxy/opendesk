@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"testing"
 )
 
@@ -180,20 +179,5 @@ func TestAnOpenLogCannotFillTheDisk(t *testing.T) {
 	}
 	if len(entries) != 2 || total > 2*maxLogBytes {
 		t.Fatalf("%d files hold %d bytes", len(entries), total)
-	}
-}
-
-func TestHomeComesFromTheAccount(t *testing.T) {
-	if runtime.GOOS != "darwin" {
-		t.Skip("only the Mac app pins its home folder")
-	}
-	planted := t.TempDir()
-	t.Setenv("HOME", planted)
-	home, err := AccountHome()
-	if err != nil || home == planted {
-		t.Fatalf("home is %s, %v", home, err)
-	}
-	if path, err := Folder(planted).LogPath(); err != nil || !strings.HasPrefix(path, home) {
-		t.Fatalf("logs to %s, %v", path, err)
 	}
 }

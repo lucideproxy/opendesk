@@ -20,12 +20,13 @@ Each operating system implements the interfaces in `host/internal/media`, `host/
 - `Shape` keeps the same pointer while the cursor looks the same. It's nil when the cursor is hidden or on another display.
 - `X` and `Y` use the same 0 to 1 range as `MoveTo`.
 - `DisplayWidth` is the shared display's width in points, and is set even when `Shape` is nil.
+- A Windows app can delete its cursor while it's still showing. The host then sends the standard arrow, so the viewer never loses the pointer.
 
 ## Input
 
 - `MoveTo` takes 0 to 1 across the shared display, with the origin at the top left.
 - When the pointer is on another display, relative movement, clicks and scrolling start from the middle of the shared one, so nothing lands where the viewer can't see it.
-- `MoveBy` takes whole display points.
+- `MoveBy` takes whole display points on a Mac. On Windows it takes mouse counts, so the pointer speed in the Windows settings applies as it does to a real mouse.
 - `Wheel` takes DOM pixels. Positive `dy` scrolls down and positive `dx` scrolls right.
 - `Close` releases every held key and button.
 
@@ -42,6 +43,7 @@ Each operating system implements the interfaces in `host/internal/media`, `host/
 ## Start at login
 
 - `Autostart` returns `errors.ErrUnsupported` when the host can't register itself, for example when it runs outside an app bundle. The settings window then leaves the option out.
+- On Windows it's an entry in the account's `Run` key. Turning OpenDesk off in Task Manager or the Windows settings counts as off here too.
 - The host turns it on once, right after its first successful pairing, because people pair a machine to reach it later. After that only the settings window changes it.
 
 ## Command line
@@ -50,11 +52,14 @@ Each operating system implements the interfaces in `host/internal/media`, `host/
 - The host treats itself as the app when its real path is inside an `.app` bundle, or when its own code signature is the app's. A copy or a link of the app's binary is refused in the same way.
 - A binary from `go build ./cmd/opendesk-host` has neither, so it keeps the commands for tests and development.
 - On a Mac, settings and logs live in the home folder from the account record, and `HOME` has no effect on them.
+- On Windows the installer's build is marked as the app when it's built, and takes no commands either. Windows starts it with `--at-login` when the account signs in. A second start brings the running app's window forward and exits.
+- The app has no terminal, so on Windows a crash is written to `crash.log` next to `host.log`, and a failed start shows a message box.
 
 ## Key storage
 
 - `keystore.ErrNotFound` means the secret was never saved. A locked or unreachable store must return a different error, because the host creates a new identity when it sees `ErrNotFound` and would lose its pairing. The host shows the problem and tries again every 10 seconds.
-- `keystore.ErrOtherBuild` means another build of the app saved the secret. macOS ties a secret to the build that saved it when the app has no Developer ID, so a rebuilt app can delete the old pairing but never read it. The host then sets `CanStartOver`, and `StartOver` erases that pairing only if it still can't be read.
+- `keystore.ErrUnreadable` means the secret is there but this app can never open it. macOS ties a secret to the build that saved it when the app has no Developer ID, so a rebuilt app can delete the old pairing but never read it. The host then sets `CanStartOver`, and `StartOver` erases that pairing only if it still can't be read.
+- On Windows a secret is a file in `%LOCALAPPDATA%\OpenDesk\Secrets`, encrypted by Windows for this account. A file that Windows can't decrypt counts as `keystore.ErrUnreadable`, for example after an administrator reset the account's password.
 - A removal that can't be saved still ends that access at once. The host keeps the problem visible and tries to save it again until it works.
 - Everything that decides who gets in lives in the key store and never in a plain file: the host key, whether an account paired it, trusted issuers, the time of the last removal, and the server address. Otherwise any program running as the user could add its own key and borrow the host's screen and input permissions.
 
@@ -69,9 +74,9 @@ Each operating system implements the interfaces in `host/internal/media`, `host/
 
 ## Window and menu
 
-- The main window shows what matters now: the status, a code to type in, a new access to review, or a permission that's off. Everything else is in the settings window. The menu bar item only has the status, Disconnect, and ways to open the two windows.
-- Opening the app shows the main window. Started at login, it stays closed unless the computer still has to be set up. Closing the window leaves the host running, and the Dock icon or the menu brings it back.
-- Quitting calls `Stop`, which ends the session and waits up to three seconds for the host to finish.
+- The main window shows what matters now: the status, a code to type in, a new access to review, or a permission that's off. Everything else is in the settings window. The menu bar item, or the icon in the notification area on Windows, only has the status, Disconnect, and ways to open the two windows.
+- Opening the app shows the main window. Started at login, it stays closed unless the computer still has to be set up. Closing the window leaves the host running, and the Dock icon, the menu or a second start on Windows brings it back.
+- Quitting calls `Stop`, which ends the session and waits up to three seconds for the host to finish. On Windows, `WM_CLOSE` sent to the hidden window of class `OpenDesk.Host` quits the app in the same way, which is how the installer closes it before an update.
 
 - `Access` lists every key the host trusts. Another browser signed in to the account joins the list when it first connects. Removing an entry works while the server is unreachable.
 - `Notice` reports a browser that got in by pairing or by signing in until someone dismisses it. It can't be dismissed while a viewer is connected, because the notice may be about that viewer.
