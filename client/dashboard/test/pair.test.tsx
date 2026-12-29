@@ -78,6 +78,15 @@ describe("pairing", () => {
     expect(window.location.hash).toBe("");
   });
 
+  test("explains that the code in an old link may be expired", async () => {
+    serve({ "POST /api/pairings/lookup": () => refusal(404, "not-found") });
+    window.history.replaceState(null, "", `/pair#${CODE}`);
+    await render(<Pair login={newLogin()} onPaired={() => undefined} />);
+    await see("Codes work once and expire after 5 minutes");
+    expect(field("Pairing code").value).toBe(CODE);
+    expect(window.location.hash).toBe("");
+  });
+
   test("never sends the secret part of the code", async () => {
     const calls = await pairingServer();
     await render(<Pair login={newLogin()} onPaired={() => undefined} />);

@@ -10,6 +10,7 @@ import { CenteredCard, CenteredPage, Standalone } from "./components/page.tsx";
 import { PendingButton } from "./components/pending-button.tsx";
 import { AppShell } from "./components/shell/app-shell.tsx";
 import { MachinesProvider, useMachines } from "./lib/machines.tsx";
+import { pageAfterConfirming } from "./lib/pairing-link.ts";
 import { HOME, matchPage, navigate, type Page, usePathname } from "./lib/router.ts";
 import { useResource } from "./lib/use-resource.ts";
 import { useTask } from "./lib/use-task.ts";
@@ -152,7 +153,7 @@ export function App() {
   if (page === "verify-email") {
     const enter = async () => {
       await session.refetch();
-      navigate(HOME, { replace: true });
+      navigate(pageAfterConfirming(), { replace: true });
     };
     return (
       <Standalone>

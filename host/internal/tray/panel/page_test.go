@@ -95,8 +95,13 @@ func TestSettingUpTakesOneStepAtATime(t *testing.T) {
 }
 
 func TestPairingShowsWhereToEnterTheCode(t *testing.T) {
-	const code = "ABCDE-FGHJK-MNPQR-STVWX"
-	got := home(tray.State{Server: server, PairingCode: code})
+	for _, code := range []string{"ABCDE-FGHJK-MNPQR-STVWX", "22222-22222-22222-22222"} {
+		expectPairing(t, home(tray.State{Server: server, PairingCode: code}), code)
+	}
+}
+
+func expectPairing(t *testing.T, got panel.Page, code string) {
+	t.Helper()
 	if !slices.Contains(paneltest.Texts(got), "Sign in at desk.example.com/pair and enter this code.") ||
 		!slices.Contains(paneltest.Texts(got), code) {
 		t.Errorf("page %q", paneltest.Texts(got))
@@ -104,7 +109,7 @@ func TestPairingShowsWhereToEnterTheCode(t *testing.T) {
 	if press := buttonTitled(t, got, "Copy Code"); press.Command != panel.CommandCopy || press.Payload != code {
 		t.Errorf("copy %+v", press)
 	}
-	if press := buttonTitled(t, got, "Open Page"); press.Command != panel.CommandOpenPage || press.Payload != pairingLink {
+	if press := buttonTitled(t, got, "Open Page"); press.Command != panel.CommandOpenPage || press.Payload != pairingLink+"#"+code {
 		t.Errorf("open %+v", press)
 	}
 }
@@ -154,7 +159,7 @@ func TestNoCodeAppearsWhileSomeoneIsConnected(t *testing.T) {
 		state.Status = tray.StatusConnected
 		for _, content := range []panel.Page{home(state), panel.HomePage(words, state, permissions, panel.ServerForm{Editing: true}), panel.SettingsPage(words, state)} {
 			for _, press := range paneltest.Buttons(content) {
-				if press.Payload == pairing ||
+				if strings.Contains(press.Payload, pairing) ||
 					slices.Contains([]panel.Command{panel.CommandCopy, panel.CommandUnpair, panel.CommandDismissNotice}, press.Command) {
 					t.Errorf("a connected viewer is offered %+v", press)
 				}

@@ -1,5 +1,7 @@
 import { DEVICE_KEY, resetSdk, sessions } from "./support/fake-sdk.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { proveHost } from "@opendesk/grants";
+import { parsePairingCode } from "@opendesk/protocol";
 import { type Call, json, refusal, serve } from "./support/fake-server.ts";
 import {
   button,
@@ -91,7 +93,10 @@ function count(calls: Call[], method: string, path: string): number {
 const registrations = (calls: Call[]) => count(calls, "POST", "/api/devices");
 const sessionChecks = (calls: Call[]) => count(calls, "GET", "/api/auth/get-session");
 
-beforeEach(resetSdk);
+beforeEach(() => {
+  resetSdk();
+  window.sessionStorage.clear();
+});
 afterEach(cleanup);
 
 test("keeps asking for the confirmation while the session is checked again", async () => {
@@ -222,5 +227,118 @@ describe("signing in", () => {
     await see("Invalid email or password");
     await idle();
     expect(sessionChecks(calls)).toBe(before);
+  });
+});
+
+async function signUp(): Promise<void> {
+  await click(button("Create an account"));
+  await type(field("Name"), "Robin");
+  await type(field("Email"), EMAIL);
+  await type(field("Password"), "right-test-password");
+  await click(button("Create account"));
+}
+
+async function openConfirmationInTheSameTab(): Promise<void> {
+  await see("Check your email");
+  await cleanup();
+  window.history.replaceState(null, "", "/verify-email#test-token");
+  await render(<App />);
+  await click(button("Confirm"));
+}
+
+async function expectConfirmStep(calls: Call[]): Promise<void> {
+  await see("Pair Studio Mac?");
+  await idle();
+  expect(window.location.href).toBe("https://desk.example.com/pair");
+  expect(count(calls, "POST", "/api/pairings/pairing-00000001/claim")).toBe(0);
+  expect(JSON.stringify(calls)).not.toContain("ABCDE");
+  expect(JSON.stringify(Object.entries(window.localStorage))).not.toContain("ABCDE");
+  expect(window.sessionStorage.length).toBe(0);
+}
+
+describe("opening a pairing link while signed out", () => {
+  const CODE = "7KQ2M-ABCDE-FGHJK-MNPQR";
+  const LINK = `/pair#${CODE}`;
+  const user = { id: "user-1", email: EMAIL };
+
+  beforeEach(() => {
+    const { session } = auth.$store.atoms;
+    if (!session) throw new Error("no session atom");
+    session.set({ ...session.get(), data: null });
+  });
+
+  async function pairingServer(sendsEmail: boolean) {
+    const code = parsePairingCode(CODE);
+    if (!code) throw new Error("test code is invalid");
+    const { id: machineId, hostKey, name } = studio;
+    const machine = { machineId, hostKey, name, platform: "macos" as const };
+    const hostProof = await proveHost(code, machine);
+    let confirmed = !sendsEmail;
+    let signedIn = false;
+    const enter = () => {
+      signedIn = confirmed;
+      return confirmed
+        ? json({ token: null, user })
+        : json({ code: "EMAIL_NOT_VERIFIED", message: "Email not verified" }, 403);
+    };
+    return serve({
+      "GET /api/config": () =>
+        json({ name: "OpenDesk", routes: ["direct"], signup: true, email: sendsEmail }),
+      "GET /api/auth/get-session": () =>
+        json(signedIn ? { user, session: { id: "session-link", userId: user.id } } : null),
+      "POST /api/auth/sign-in/email": enter,
+      "POST /api/auth/sign-up/email": () => {
+        signedIn = confirmed;
+        return json({ token: null, user });
+      },
+      "POST /api/auth/send-verification-email": () => json({ status: true }),
+      "POST /api/auth/verify-email": () => {
+        confirmed = true;
+        signedIn = true;
+        return json({ status: true, user: null });
+      },
+      "GET /api/machines": () => json([]),
+      "POST /api/devices": () => json({}, 201),
+      "POST /api/pairings/lookup": () =>
+        json({ pairingId: "pairing-00000001", ...machine, hostProof }),
+    });
+  }
+
+  test("asks to pair after signing in", async () => {
+    const calls = await pairingServer(false);
+    await openApp(LINK);
+    await signIn();
+    await expectConfirmStep(calls);
+  });
+
+  test("asks to pair after signing up", async () => {
+    const calls = await pairingServer(false);
+    await openApp(LINK);
+    await signUp();
+    await expectConfirmStep(calls);
+  });
+
+  test("asks to pair after a new account confirms its email in the same tab", async () => {
+    const calls = await pairingServer(true);
+    await openApp(LINK);
+    await signUp();
+    await openConfirmationInTheSameTab();
+    await expectConfirmStep(calls);
+  });
+
+  test("asks to pair after an existing account confirms its email in the same tab", async () => {
+    const calls = await pairingServer(true);
+    await openApp(LINK);
+    await signIn();
+    await openConfirmationInTheSameTab();
+    await expectConfirmStep(calls);
+  });
+
+  test("goes to the machines after confirming an email without a link", async () => {
+    await pairingServer(true);
+    await openApp("/machines");
+    await signUp();
+    await openConfirmationInTheSameTab();
+    await until(() => window.location.pathname === "/machines", "the machines");
   });
 });

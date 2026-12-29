@@ -232,7 +232,7 @@ func pairingCard(words Words, state tray.State) Card {
 		{Kind: KindCode, Text: state.PairingCode},
 		{Kind: KindButtons, Buttons: []Button{
 			{Title: "Copy Code", Command: CommandCopy, Payload: state.PairingCode, Style: StylePlain, Feedback: "Copied"},
-			{Title: "Open Page", Command: CommandOpenPage, Payload: address, Style: StylePrimary},
+			{Title: "Open Page", Command: CommandOpenPage, Payload: address + "#" + state.PairingCode, Style: StylePrimary},
 		}},
 	}
 }

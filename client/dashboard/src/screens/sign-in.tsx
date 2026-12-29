@@ -10,6 +10,7 @@ import { PendingButton } from "../components/pending-button.tsx";
 import { TextField } from "../components/text-field.tsx";
 import { UserFacingError } from "../lib/errors.ts";
 import { formText } from "../lib/form-text.ts";
+import { keepPairingCode } from "../lib/pairing-link.ts";
 import { useTask } from "../lib/use-task.ts";
 import { CheckEmail } from "./check-email.tsx";
 import { ForgotPassword, requestReset } from "./forgot-password.tsx";
@@ -40,6 +41,7 @@ export function SignIn({ name, signupAllowed, sendsEmail, onSignupChanged }: Sig
   }
 
   function awaitConfirmation(email: string) {
+    keepPairingCode();
     setStep({
       name: "check-email",
       description: `Open the link we sent to ${email}.`,

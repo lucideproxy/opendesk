@@ -97,11 +97,12 @@ func TestTheCodeIsCopiedAndTheButtonSaysSo(t *testing.T) {
 		copied = built.home.describe()
 		built.home.fill(pairingPage("22222-22222-22222-22222"))
 		renewed = built.home.describe()
+		built.home.click("Open Page")
 	})
 	describes(t, first, "label ABCDE-FGHJK-MNPQR-STVWX", "button Copy Code", "button Open Page [return]")
 	describes(t, copied, "button Copied")
 	describes(t, renewed, "label 22222-22222-22222-22222", "button Copy Code")
-	r.Expect(t, "copy ABCDE-FGHJK-MNPQR-STVWX")
+	r.Expect(t, "copy ABCDE-FGHJK-MNPQR-STVWX", "open "+server+"/pair#22222-22222-22222-22222")
 }
 
 func TestSettingsSwitchesAndButtonsWork(t *testing.T) {

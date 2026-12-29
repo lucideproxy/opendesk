@@ -8,6 +8,7 @@ import { ErrorNotice } from "../components/notice.tsx";
 import { CenteredCard, CenteredPage } from "../components/page.tsx";
 import { PendingButton } from "../components/pending-button.tsx";
 import { codeProblem, formatCodeInput } from "../lib/code-input.ts";
+import { forgetPairingCode } from "../lib/pairing-link.ts";
 import { useTask } from "../lib/use-task.ts";
 import {
   type Login,
@@ -60,6 +61,7 @@ export function Pair({ login, onPaired }: { login: Login; onPaired: () => void }
   });
 
   useEffect(() => {
+    forgetPairingCode();
     if (window.location.hash) {
       window.history.replaceState(null, "", window.location.pathname);
     }
