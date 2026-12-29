@@ -90,7 +90,7 @@ func TestEncodersAreDrivenByTheBook(t *testing.T) {
 		session.Close()
 		steps := slices.DeleteFunc(slices.Clone(fake.calls), func(step string) bool { return step == "set" })
 		want := []string{
-			"activate", "output type", "input type", "input needs", "flush", "begin", "start",
+			"activate", "output type", "input type", "input needs", "begin", "start",
 			"picture", "picture", "flush", "end", "shut down",
 		}
 		if !slices.Equal(steps, want) {
@@ -375,7 +375,7 @@ func TestEncodersThatRefuseTheDeviceReadFromMemory(t *testing.T) {
 
 func TestABrokenStartLeavesNothingBehind(t *testing.T) {
 	const refused win32.Result = 0x80070005
-	for _, step := range []string{"activate", "output type", "input type", "input needs", "flush", "begin", "start"} {
+	for _, step := range []string{"activate", "output type", "input type", "input needs", "begin", "start"} {
 		t.Run(step, func(t *testing.T) {
 			fake := newFakeEncoder(t, true)
 			fake.failing = map[string]win32.Result{step: refused}

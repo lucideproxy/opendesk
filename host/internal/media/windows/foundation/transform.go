@@ -142,7 +142,7 @@ func (t Transform) UseDevice(manager DeviceManager) error {
 func (t Transform) ForgetDevice() error { return t.notify(messageSetManager, 0) }
 
 func (t Transform) BeginStreaming() error {
-	return errors.Join(t.notify(messageFlush, 0), t.notify(messageBeginStreaming, 0), t.notify(messageStartOfStream, 0))
+	return errors.Join(t.notify(messageBeginStreaming, 0), t.notify(messageStartOfStream, 0))
 }
 
 func (t Transform) EndStreaming() error {

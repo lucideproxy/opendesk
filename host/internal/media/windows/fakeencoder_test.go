@@ -19,10 +19,11 @@ import (
 )
 
 const (
-	unexpectedCall  win32.Result = 0x8000ffff
-	lockedEncoder   win32.Result = 0xc00d6d77
-	noEventWaiting  win32.Result = 0xc00d3e80
-	formatNotChosen win32.Result = 0xc00d6d60
+	unexpectedCall     win32.Result = 0x8000ffff
+	lockedEncoder      win32.Result = 0xc00d6d77
+	unspecifiedFailure win32.Result = 0x80004005
+	noEventWaiting     win32.Result = 0xc00d3e80
+	formatNotChosen    win32.Result = 0xc00d6d60
 
 	flushMessage     = 0x0
 	managerMessage   = 0x2
@@ -365,6 +366,10 @@ func (f *fakeEncoder) receive(message uint32, parameter *win32.Object) uintptr {
 		}
 		f.manager.Release()
 		f.manager = parameter
+	case flushMessage:
+		if !slices.Contains(f.calls, "begin") {
+			return uintptr(unspecifiedFailure)
+		}
 	case startMessage:
 		for range inputCredits {
 			f.schedule(foundation.EventNeedInput, 0)
