@@ -8,7 +8,7 @@ Video and input go over WebRTC, through a relay or straight between the two mach
 
 OpenDesk is under active development and isn't ready for real use yet.
 
-- The host app runs on macOS and Windows. The Windows version is new: it passes its tests under Wine but hasn't run on a real PC yet. A Linux host is planned.
+- The host app runs on macOS and Windows. The Windows version is new and has only been tried on one Windows 11 laptop so far. A Linux host is planned.
 - The iPhone and iPad app is new too, and has only run in Apple's simulator so far.
 - It hasn't had an independent security audit.
 - There are no releases and nothing is published to npm, so you build from source.
