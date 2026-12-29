@@ -50,7 +50,7 @@ type testHost struct {
 func loopbackOnly(settings *webrtc.SettingEngine) {
 	settings.SetIncludeLoopbackCandidate(true)
 	settings.SetIPFilter(func(ip net.IP) bool { return ip.IsLoopback() })
-	settings.SetInterfaceFilter(func(name string) bool { return strings.HasPrefix(name, "lo") })
+	settings.SetInterfaceFilter(func(name string) bool { return strings.HasPrefix(strings.ToLower(name), "lo") })
 	settings.SetNetworkTypes([]webrtc.NetworkType{webrtc.NetworkTypeUDP4})
 	settings.SetICEMulticastDNSMode(ice.MulticastDNSModeDisabled)
 }
