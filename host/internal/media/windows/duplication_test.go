@@ -12,10 +12,9 @@ import (
 	"github.com/lucideproxy/opendesk/host/internal/win32"
 )
 
-const (
-	invalidCall win32.Result = 0x887a0001
-	keep                     = 1
-)
+const invalidCall win32.Result = 0x887a0001
+
+const keep = 1
 
 type pointerShape struct {
 	layout bgra.PointerLayout

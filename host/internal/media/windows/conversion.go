@@ -37,7 +37,7 @@ func (b *bestConversion) take(desktop *graphics.Texture, size media.Size) (*surf
 		return taken, err
 	}
 	slog.Warn("converting pictures without the graphics adapter", "error", err)
-	b.conversion.close()
+	b.close()
 	b.conversion, b.inside = newMemoryConversion(b.device, b.turns), false
 	return b.conversion.take(desktop, size)
 }

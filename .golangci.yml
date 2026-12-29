@@ -46,6 +46,18 @@ linters:
         path: internal/(win32|[a-z/]+/windows)/
         text: "G103:"
       - linters:
+          - gosec
+        path: internal/media/bgra/bitmap\.go
+        text: "G103:"
+      - linters:
+          - gosec
+        path: internal/media/(h264/sequence|nv12/converter)_test\.go
+        text: "G404:"
+      - linters:
+          - staticcheck
+        text: "ST1005:"
+        source: 'errors\.New\("Windows '
+      - linters:
           - bodyclose
         path: internal/signaling/dial\.go
 

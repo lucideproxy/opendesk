@@ -244,7 +244,7 @@ func TestCopyingNoticesThatTheScreenIsLocked(t *testing.T) {
 				for err == nil && time.Since(began) < time.Second {
 					_, _, err = copying.Next(copyWait)
 				}
-				if !errors.Is(err, test.want) || errors.Is(err, ErrLocked) != (test.want == ErrLocked) {
+				if !errors.Is(err, test.want) || errors.Is(err, ErrLocked) != errors.Is(test.want, ErrLocked) {
 					t.Fatalf("got %v, want %v", err, test.want)
 				}
 				if took := time.Since(began); took > test.within {

@@ -81,7 +81,7 @@ func (d *Device) Close() {
 	}
 	d.video.close()
 	d.context.Release()
-	d.Object.Release()
+	d.Release()
 	d.Adapter.Release()
 }
 

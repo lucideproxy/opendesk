@@ -443,10 +443,10 @@ func (f *fakeEncoder) encode(at time.Duration) error {
 }
 
 type fakeSlot struct {
-	stream uint32
+	_      uint32
 	sample *win32.Object
-	status uint32
-	events *win32.Object
+	_      uint32
+	_      *win32.Object
 }
 
 func (f *fakeEncoder) give(_, count uint32, slot *fakeSlot, _ *uint32) uintptr {

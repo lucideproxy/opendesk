@@ -78,7 +78,7 @@ func (c *Canvas) CopyScreen(left, top int) error {
 	if screen == 0 {
 		return fmt.Errorf("open the screen: %w", reason(err))
 	}
-	defer closeScreen.Call(wholeScreen, screen)
+	defer func() { _, _, _ = closeScreen.Call(wholeScreen, screen) }()
 	return c.copyFrom(screen, left, top)
 }
 
