@@ -68,9 +68,7 @@ func applyIfPossible(codec foundation.Codec, setting codecSetting) {
 }
 
 func enable(codec foundation.Codec, name string, key *windows.GUID) {
-	if codec.CanChange(key) {
-		logRefusal(name, codec.Enable(key))
-	}
+	logRefusal(name, codec.Enable(key))
 }
 
 func logRefusal(name string, err error) {

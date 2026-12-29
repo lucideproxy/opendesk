@@ -28,7 +28,7 @@ func startSecondProcess(t *testing.T) (code int) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	second := exec.CommandContext(t.Context(), "./windows.test.exe")
+	second := exec.CommandContext(t.Context(), executable)
 	second.Dir, second.Env = filepath.Dir(executable), append(os.Environ(), secondProcess+"=1")
 	output, err := second.CombinedOutput()
 	if second.ProcessState == nil {

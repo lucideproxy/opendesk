@@ -123,6 +123,7 @@ var (
 	})
 	generatorMethods = comtest.NewTable(map[int]any{3: (*fakeGenerator).next})
 	encoderMethods   = comtest.NewTable(map[int]any{
+		5:  (*fakeEncoder).identifyStreams,
 		6:  (*fakeEncoder).describeInput,
 		7:  (*fakeEncoder).describeOutput,
 		8:  (*fakeEncoder).getAttributes,
@@ -220,7 +221,13 @@ func (a *fakeActivation) activate(identity *windows.GUID, created **win32.Object
 
 func (a *fakeActivation) shutDown() uintptr { return a.encoder.called("shut down") }
 
-func (c *fakeCodec) canChange(*windows.GUID) uintptr { return comtest.Succeeded }
+func (c *fakeCodec) canChange(setting *windows.GUID) uintptr {
+	const no = 1
+	if *setting == foundation.SettingLowLatency || *setting == foundation.SettingArithmeticCode {
+		return no
+	}
+	return comtest.Succeeded
+}
 
 func (c *fakeCodec) set(setting *windows.GUID, value *codecVariant) uintptr {
 	given := codecValue{setting: *setting, kind: value.kind, value: value.value}
@@ -313,6 +320,13 @@ func (f *fakeEncoder) offerOutputType(_, index uint32, offered **win32.Object) u
 	f.encodedType.Value(1)
 	*offered = f.encodedType.Object
 	return f.called("offer")
+}
+
+func (f *fakeEncoder) identifyStreams(uint32, *uint32, uint32, *uint32) uintptr {
+	if !f.unlocked() {
+		return uintptr(lockedEncoder)
+	}
+	return comtest.NotImplemented
 }
 
 func (f *fakeEncoder) describeInput(_ uint32, needs *[3]uint64) uintptr {

@@ -65,14 +65,18 @@ type outputSlot struct {
 	events *win32.Object
 }
 
-func newTransform(object *win32.Object) (Transform, error) {
-	made := Transform{Object: object}
-	err := made.Call(methodGetStreamIdentifiers,
-		1, uintptr(unsafe.Pointer(&made.input)), 1, uintptr(unsafe.Pointer(&made.output)))
-	if err != nil && !errors.Is(err, errNotImplemented) {
-		return Transform{}, fmt.Errorf("find the streams of the encoder: %w", err)
+func (t *Transform) FindStreams() error {
+	var input, output uint32
+	err := t.Call(methodGetStreamIdentifiers,
+		1, uintptr(unsafe.Pointer(&input)), 1, uintptr(unsafe.Pointer(&output)))
+	if errors.Is(err, errNotImplemented) {
+		return nil
 	}
-	return made, nil
+	if err != nil {
+		return fmt.Errorf("find the streams of the encoder: %w", err)
+	}
+	t.input, t.output = input, output
+	return nil
 }
 
 func (t Transform) Attributes() (Attributes, error) {
@@ -138,7 +142,7 @@ func (t Transform) UseDevice(manager DeviceManager) error {
 func (t Transform) ForgetDevice() error { return t.notify(messageSetManager, 0) }
 
 func (t Transform) BeginStreaming() error {
-	return errors.Join(t.notify(messageBeginStreaming, 0), t.notify(messageStartOfStream, 0))
+	return errors.Join(t.notify(messageFlush, 0), t.notify(messageBeginStreaming, 0), t.notify(messageStartOfStream, 0))
 }
 
 func (t Transform) EndStreaming() error {

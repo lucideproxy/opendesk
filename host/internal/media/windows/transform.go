@@ -34,6 +34,9 @@ func (e *encoderTransform) prepare(vendor uint32, device *graphics.Device, setti
 	if e.events, err = e.Unlock(); err != nil {
 		return err
 	}
+	if err := e.FindStreams(); err != nil {
+		return err
+	}
 	if e.codec, err = e.Codec(); err != nil {
 		return err
 	}

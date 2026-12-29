@@ -116,12 +116,7 @@ func (a Activation) Activate() (Transform, error) {
 	if err != nil {
 		return Transform{}, fmt.Errorf("start %s: %w", a.Name(), err)
 	}
-	transform, err := newTransform(created)
-	if err != nil {
-		created.Release()
-		return Transform{}, err
-	}
-	return transform, nil
+	return Transform{Object: created}, nil
 }
 
 func (a Activation) Shutdown() error { return a.Call(methodShutdown) }
