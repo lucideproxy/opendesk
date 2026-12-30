@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@opendesk/ui": "workspace:*",
-    "lucide-react": "1.95.0",
+    "lucide-react": "1.96.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
@@ -22,6 +22,6 @@
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "6.4.0",
     "happy-dom": "21.0.4",
-    "vite": "8.4.5"
+    "vite": "8.4.6"
   }
 }
