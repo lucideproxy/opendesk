@@ -245,6 +245,29 @@ func TestOnlyAPairedMachineNobodyUsesCanBeUnpaired(t *testing.T) {
 	}
 }
 
+func TestSoundCanOnlyBeTurnedOffWhileSomeoneIsConnected(t *testing.T) {
+	for _, state := range []tray.State{{SoundSharing: true}, {SoundUnsaved: "Disk full."}, {}} {
+		state.Status, state.Server, state.CanShareSound = tray.StatusConnected, server, true
+		got := panel.SettingsPage(words, state)
+		var offered []string
+		for _, press := range paneltest.Buttons(got) {
+			if press.Command == panel.CommandSetSoundSharing {
+				offered = append(offered, press.Payload)
+			}
+		}
+		if state.SoundSharing && !slices.Equal(offered, []string{"false"}) || !state.SoundSharing && len(offered) != 0 {
+			t.Errorf("%+v offers %q", state, offered)
+		}
+		explained := strings.Contains(strings.Join(paneltest.Texts(got), " "), "Disconnect them first.")
+		if explained == state.SoundSharing {
+			t.Errorf("%+v explains the restriction: %v", state, explained)
+		}
+		if retry := slices.Contains(paneltest.Texts(got), "Try Again"); retry != (state.SoundUnsaved != "") {
+			t.Errorf("%+v offers another try: %v", state, retry)
+		}
+	}
+}
+
 func TestAnUnsavedSoundSettingIsShownBesideItsSwitch(t *testing.T) {
 	const unsaved = "The sound setting isn't saved: disk full."
 	state := tray.State{Status: tray.StatusReady, Server: server, CanShareSound: true, Problem: "Something else."}

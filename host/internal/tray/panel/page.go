@@ -279,12 +279,20 @@ func soundBlocks(words Words, state tray.State) Card {
 	if !state.CanShareSound {
 		return nil
 	}
-	content := Card{{
+	setting := Block{
 		Kind: KindSwitch, Text: "Share sound",
 		Detail:  "Lets viewers hear what " + words.ThisMachine + " plays, never its microphone.",
 		On:      state.SoundSharing,
 		Buttons: []Button{{Command: CommandSetSoundSharing, Payload: strconv.FormatBool(!state.SoundSharing)}},
-	}}
+	}
+	if state.Status == tray.StatusConnected && !state.SoundSharing {
+		setting = Block{
+			Kind: KindRow, Text: "Share sound is off",
+			Detail: "You can't turn it on while someone is connected, because they may be the one using " + words.ThisMachine +
+				". Disconnect them first.",
+		}
+	}
+	content := Card{setting}
 	if text := Printable(state.SoundUnsaved); text != "" {
 		content = append(content,
 			Block{Kind: KindProblem, Text: text},

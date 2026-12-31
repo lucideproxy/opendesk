@@ -93,7 +93,10 @@ func settings() []Sample {
 	}
 	unsaved := paired
 	unsaved.CanShareSound, unsaved.SoundUnsaved = true, "The sound setting isn't saved: access is denied (0x80070005)."
+	locked := unsaved
+	locked.Status = tray.StatusConnected
 	return []Sample{
+		{Name: "settings-sound-locked", Settings: true, State: locked},
 		{Name: "settings-sound-unsaved", Settings: true, State: unsaved},
 		{Name: "settings", Settings: true, State: paired},
 		{Name: "settings-crowded", Settings: true, State: crowded},

@@ -257,6 +257,39 @@ func TestAnUnsavedSoundSettingStaysVisibleUntilItIsSaved(t *testing.T) {
 	}
 }
 
+func TestSoundCannotBeTurnedOnWhileSomeoneIsConnected(t *testing.T) {
+	rig := newRig(t)
+	rig.pairBefore(t, protocol.IssuerDevice)
+	rig.start(t)
+	menu := rig.system.tray
+	menu.await(t, "the host to be ready", isReady)
+	expect := func(want bool) {
+		t.Helper()
+		state := menu.await(t, "the menu", func(tray.State) bool { return true })
+		if state.SoundSharing != want || (rig.host.sound.current() != nil) != want {
+			t.Fatalf("shows %+v, want the sound %v", state, want)
+		}
+	}
+	rig.host.showViewer("Chrome")
+	menu.actions.SetSoundSharing(true)
+	expect(false)
+	menu.actions.SaveSoundSharing()
+	expect(false)
+	if saved, err := rig.vault().SoundSharing(); err != nil || saved {
+		t.Fatalf("saved %v, %v", saved, err)
+	}
+
+	rig.host.showViewer("")
+	menu.actions.SetSoundSharing(true)
+	expect(true)
+	rig.host.showViewer("Chrome")
+	menu.actions.SetSoundSharing(false)
+	expect(false)
+	menu.actions.SetSoundSharing(true)
+	expect(false)
+	rig.awaitSaved(t, false)
+}
+
 func TestAnUnreadableSoundSettingMeansNoSound(t *testing.T) {
 	rig := newRig(t)
 	must(t, os.WriteFile(filepath.Join(string(rig.options.Folder), "host.json"), []byte("{"), 0o600))

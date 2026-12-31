@@ -6,7 +6,11 @@ The host can send what the computer plays to the viewer. It's off until someone 
 
 Sound works on macOS 13 or later and on Windows 10 and 11. In the installed app, open **Settings** and turn on **Share sound**. It's off until then, and the app remembers the choice. On a Mac it uses the Screen Recording permission, which the main window asks for when it's missing.
 
-Changing the setting drops the current connection, because an offer either has sound or it doesn't. The viewer reconnects by itself a moment later. Turning it off ends a running capture at once, even when the new setting can't be saved. The window then says so, because the old setting would return with the next start.
+Changing the setting drops the current connection, because an offer either has sound or it doesn't. The viewer reconnects by itself a moment later.
+
+Turning it off stops the capture and the sending first and saves the setting afterwards, so a slow or failing disk can't keep the sound on. When the setting can't be saved, **Settings** says so below the switch until **Try Again** or another change is saved, because the old setting would return with the next start. When it can't be read at the start, sound stays off.
+
+While someone is connected, **Share sound** can be turned off but not on, because the click could come from the viewer's mouse. Disconnect them first. This applies to every viewer, including those who may only watch. It guards the switch and nothing else: someone who controls the computer can run programs on it, so they could still change the settings file or leave something behind that clicks the switch after they left. Only give control to people you trust with the whole computer.
 
 While a viewer listens and the sound can't be captured, for example without a playback device, the window shows the reason and the video carries on.
 

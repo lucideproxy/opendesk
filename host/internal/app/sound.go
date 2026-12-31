@@ -106,6 +106,10 @@ func (h *Host) setSoundSharing(enabled bool) {
 	if h.sound.source == nil {
 		return
 	}
+	if enabled && h.sound.shared == nil && h.board.isConnected() {
+		h.options.Log.Warn("ignored turning on sound sharing because a viewer is connected")
+		return
+	}
 	if h.sound.use(enabled) {
 		h.options.Log.Info("changed whether viewers may turn on the sound of this computer", "allowed", enabled)
 	}

@@ -67,6 +67,12 @@ func (b *board) change(apply func(*view)) {
 	b.show(b.view.state())
 }
 
+func (b *board) isConnected() bool {
+	b.lock.Lock()
+	defer b.lock.Unlock()
+	return b.view.connected
+}
+
 func (b *board) canChangeServer() error {
 	b.lock.Lock()
 	defer b.lock.Unlock()
