@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import type { PairedMachine } from "@opendesk/client/pairing";
-import type { Host } from "../lib/host.ts";
+import type { Host, HostOptions } from "../lib/host.ts";
 import type { RunningServer } from "../lib/server.ts";
 import { expectMovingPicture, expectStatus } from "../lib/viewer.ts";
 import type { Lab, ViewerHandle } from "./lab.ts";
@@ -39,8 +39,8 @@ export async function connectAndWatch(
   await expectMovingPicture(viewer.page);
 }
 
-export async function pairedSession(lab: Lab, server: RunningServer) {
-  const host = await lab.host(server);
+export async function pairedSession(lab: Lab, server: RunningServer, options?: HostOptions) {
+  const host = await lab.host(server, options);
   const viewer = await lab.viewer(server);
   const machine = await pair(viewer, host);
   expect(machine.name).toBe(host.name);

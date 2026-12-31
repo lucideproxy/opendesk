@@ -20,6 +20,7 @@ export {
   type RouteFailure,
   type SessionState,
   type SessionStats,
+  type SoundState,
   type StreamSettings,
   type TriedRoute,
 } from "./sdk.ts";

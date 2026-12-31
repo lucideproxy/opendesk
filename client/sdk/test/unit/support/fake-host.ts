@@ -7,7 +7,7 @@ import {
   type Permission,
 } from "@opendesk/grants";
 import type { FromViewer, Route, ToViewer } from "@opendesk/protocol";
-import { FakePeerConnection } from "./fake-peer.ts";
+import { FakePeerConnection, OPUS_SDP } from "./fake-peer.ts";
 import { FakeSocket } from "./fake-socket.ts";
 
 export const MACHINE_ID = "machine_0123456789AB";
@@ -18,6 +18,7 @@ export type Answer = Extract<FromViewer, { type: "session.answer" }>;
 
 export class FakeHost {
   isOnline = true;
+  sharesSound = false;
   acceptsSockets = true;
   routes: Route[] = ["cloudflare", "coturn", "direct"];
   routeTimeoutMs = 500;
@@ -93,19 +94,20 @@ export class FakeHost {
     { sessionId, attempt, challenge }: Request,
     key = this.key,
   ): Promise<Extract<ToViewer, { type: "session.offer" }>> {
+    const sdp = this.sharesSound ? `${OFFER_SDP}${OPUS_SDP}` : OFFER_SDP;
     const signature = await signDescription(key, {
       kind: "offer",
       machineId: MACHINE_ID,
       sessionId,
       attempt,
       challenge,
-      sdp: OFFER_SDP,
+      sdp,
     });
     return {
       type: "session.offer",
       sessionId,
       attempt,
-      sdp: OFFER_SDP,
+      sdp,
       challenge: this.challenge,
       signature,
     };

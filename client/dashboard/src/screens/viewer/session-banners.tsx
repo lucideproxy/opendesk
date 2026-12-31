@@ -14,6 +14,9 @@ function bannerText({ machineName, notice, problem }: Omit<BannerProps, "onDismi
   if (problem?.code === "playback-blocked") {
     return "The browser held the video back. Click the screen to start it.";
   }
+  if (problem?.code === "sound-blocked") {
+    return "The browser held the sound back. Turn Sound on again to hear it.";
+  }
   if (problem?.code === "keyboard-lock-failed") {
     return "System shortcuts stay with this computer while you're in full screen.";
   }

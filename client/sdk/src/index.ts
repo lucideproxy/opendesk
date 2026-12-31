@@ -5,6 +5,7 @@ export { type ErrorCode, OpenDeskError, type RouteFailure, type TriedRoute } fro
 export type { GamepadMode, GamepadReport } from "./gamepad/gamepad-capture.ts";
 export type { KeyboardState, ModifierKey } from "./input/screen-keyboard.ts";
 export { DEFAULT_SETTINGS, type StreamSettings } from "./media/settings.ts";
+export type { SoundState } from "./media/sound.ts";
 export type { ConnectOptions } from "./session/options.ts";
 export type { CloseReason, SessionState } from "./session/state.ts";
 export type { SessionEvents } from "./session/viewer-session.ts";

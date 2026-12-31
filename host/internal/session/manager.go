@@ -187,6 +187,9 @@ func (m *Manager) begin(request protocol.SessionRequest, admitted viewer) error 
 		return err
 	}
 	go a.readFeedback()
+	if a.sound != nil {
+		go a.sound.discardFeedback()
+	}
 	m.send(offer)
 	return nil
 }

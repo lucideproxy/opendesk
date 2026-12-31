@@ -10,6 +10,7 @@ import {
   type Route,
   type SessionState,
   type SessionStats,
+  type SoundState,
 } from "@opendesk/react";
 import { Keyboard } from "lucide-react";
 import { useRef, useState } from "react";
@@ -65,6 +66,7 @@ export function RemoteSession(props: RemoteSessionProps) {
   const [gamepad, setGamepad] = useState<GamepadMode | null>(null);
   const [gamepadReport, setGamepadReport] = useState<GamepadReport | null>(null);
   const [gamepadOpen, setGamepadOpen] = useState(false);
+  const [sound, setSound] = useState<SoundState>({ available: false, muted: true });
   const [keyboard, setKeyboard] = useState<KeyboardState>({ open: false, modifiers: [] });
   const toolbar = useAutoHide(state.status !== "connected" || qualityOpen || gamepadOpen);
   const fullscreen = useFullscreen(stage);
@@ -74,6 +76,8 @@ export function RemoteSession(props: RemoteSessionProps) {
   const summary = connectionSummary(state);
 
   const focusScreen = () => desktop.current?.focus();
+  const settle = (code: OpenDeskError["code"]) =>
+    setProblem((current) => (current?.code === code ? null : current));
 
   function follow(next: SessionState) {
     setState(next);
@@ -105,9 +109,7 @@ export function RemoteSession(props: RemoteSessionProps) {
       onPointerMove={(event) => {
         if (event.clientY <= REVEAL_EDGE_PX) toolbar.reveal();
       }}
-      onPlayingCapture={() =>
-        setProblem((current) => (current?.code === "playback-blocked" ? null : current))
-      }
+      onPlayingCapture={() => settle("playback-blocked")}
     >
       <div className="min-h-0 flex-1">
         <RemoteDesktop
@@ -130,6 +132,7 @@ export function RemoteSession(props: RemoteSessionProps) {
           onError={setProblem}
           onKeyboardChange={setKeyboard}
           onGamepadChange={setGamepadReport}
+          onSoundChange={setSound}
           onKeyboardRelease={() => {
             toolbar.reveal();
             exit.current?.querySelector("a")?.focus();
@@ -164,6 +167,7 @@ export function RemoteSession(props: RemoteSessionProps) {
         exitRef={exit}
         viewOnly={viewOnly}
         canControl={state.status !== "connected" || state.canControl}
+        sound={sound}
         choices={stream.choices}
         qualityOpen={qualityOpen}
         statsOpen={statsOpen}
@@ -181,6 +185,10 @@ export function RemoteSession(props: RemoteSessionProps) {
         onChoose={stream.choose}
         onQuality={setQualityOpen}
         onPointerLock={() => desktop.current?.requestPointerLock()}
+        onMute={(muted) => {
+          settle("sound-blocked");
+          desktop.current?.setMuted(muted);
+        }}
         onStats={setStatsOpen}
         onDone={focusScreen}
       />

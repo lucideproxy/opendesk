@@ -68,6 +68,7 @@ session.close();
 | `error`    | An `OpenDeskError` with a `code`                                                   |
 | `keyboard` | `open`, and the `modifiers` waiting for the next key                               |
 | `gamepad`  | The chosen `mode`, whether a `controller` was found, and what the `host` answered  |
+| `sound`    | `available`, when the computer shares its sound, and `muted`                       |
 
 `on` returns a function that removes the listener.
 
@@ -86,6 +87,20 @@ session.updateSettings({ maxFps: 120, maxKbps: 50_000 });
 | `keepSize`              | `false`     | Keep that size and drop frames, instead of sending a smaller picture when the host is too slow     |
 | `maxFps`                | 60          | From 1 to 240. The host's screen and encoder can be slower                                         |
 | `maxKbps`               | 20,000      | From 250 to 100,000. The host sends less when the connection can't carry it, and never over 50,000 |
+
+## Sound
+
+A computer sends its sound only when someone allowed it there and the viewer turns it on. Every session starts muted.
+
+```ts
+soundButton.addEventListener("click", () => session.setMuted(!session.sound.muted));
+session.on("sound", ({ available, muted }) => {
+  soundButton.hidden = !available;
+  soundButton.ariaPressed = String(!muted);
+});
+```
+
+Call `setMuted(false)` from a click. If the browser still refuses to play, the session mutes itself again and reports `sound-blocked`. [The sound guide](../../docs/audio.md) says how to allow it on the computer.
 
 ## Phones and tablets
 

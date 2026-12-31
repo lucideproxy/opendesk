@@ -34,11 +34,18 @@ type peer struct {
 	estimator cc.BandwidthEstimator
 }
 
-func newPeer(request protocol.SessionRequest, codec protocol.Codec, tune func(*webrtc.SettingEngine)) (*peer, error) {
+func newPeer(
+	request protocol.SessionRequest, codec protocol.Codec, hasSound bool, tune func(*webrtc.SettingEngine),
+) (*peer, error) {
 	created := &peer{}
 	engine := &webrtc.MediaEngine{}
 	if err := registerVideo(engine, codec); err != nil {
 		return nil, err
+	}
+	if hasSound {
+		if err := registerSound(engine); err != nil {
+			return nil, err
+		}
 	}
 	interceptors, err := newInterceptors(func(estimator cc.BandwidthEstimator) { created.estimator = estimator })
 	if err != nil {

@@ -5,6 +5,7 @@ import (
 
 	"github.com/pion/webrtc/v4"
 
+	"github.com/lucideproxy/opendesk/host/internal/audio"
 	"github.com/lucideproxy/opendesk/host/internal/cursor"
 	"github.com/lucideproxy/opendesk/host/internal/display"
 	"github.com/lucideproxy/opendesk/host/internal/gamepad"
@@ -28,6 +29,7 @@ type Config struct {
 	OpenInjector func() (input.Injector, error)
 	OpenCursor   func() (cursor.Watcher, error)
 	OpenGamepad  gamepad.Opener
+	Sound        audio.Source
 	Monitor      *display.Keeper
 	OnViewer     func(name string)
 	OnAccess     func(error)

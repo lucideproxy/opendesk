@@ -64,7 +64,7 @@ func TestFlagsAreRead(t *testing.T) {
 	}
 	want := app.Options{
 		Folder: parsed.options.Folder, Server: "https://desk.example.com", Name: "Büro",
-		Source: app.SourcePattern, Input: app.InputLog, Headless: true,
+		Source: app.SourcePattern, Input: app.InputLog, Sound: app.SoundOff, Headless: true,
 	}
 	if parsed.command != commandPair || parsed.logLevel != slog.LevelDebug || parsed.options != want ||
 		string(want.Folder) != folder {
@@ -93,6 +93,25 @@ func TestBadArgumentsAreRefused(t *testing.T) {
 		if parsed, err := parse(strings.Fields(arguments), io.Discard); err == nil {
 			t.Errorf("%q parsed to %+v", arguments, parsed)
 		}
+	}
+}
+
+func TestSoundIsSharedOnlyWhenAskedFor(t *testing.T) {
+	for arguments, want := range map[string]app.SoundKind{
+		"": app.SoundOff, "--sound off": app.SoundOff, "--sound system": app.SoundSystem, "--sound tone": app.SoundTone,
+	} {
+		if parsed, err := parse(strings.Fields(arguments), io.Discard); err != nil || parsed.options.Sound != want {
+			t.Errorf("%q parsed to %+v, %v", arguments, parsed, err)
+		}
+	}
+	if parsed, err := parse([]string{"--sound", "microphone"}, io.Discard); err == nil {
+		t.Errorf("parsed %+v", parsed)
+	}
+	if parsed, err := parseForApp(nil, io.Discard); err != nil || parsed.options.Sound != app.SoundOff {
+		t.Errorf("the app parsed %+v, %v", parsed, err)
+	}
+	if _, err := parseForApp([]string{"--sound", "system"}, io.Discard); !errors.Is(err, errAppTakesNoArg) {
+		t.Errorf("another program turned on the sound of the app: %v", err)
 	}
 }
 

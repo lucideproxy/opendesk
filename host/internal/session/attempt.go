@@ -52,6 +52,7 @@ type attempt struct {
 	governor  *bitrateGovernor
 	keyframes *keyframeRequests
 	track     *videoTrack
+	sound     *soundSender
 
 	deadline    *time.Timer
 	connected   bool
@@ -63,6 +64,7 @@ type attempt struct {
 	ctx      context.Context
 	cancel   context.CancelFunc
 	tasks    sync.WaitGroup
+	sounds   sync.WaitGroup
 	previous <-chan struct{}
 	idle     chan struct{}
 	finished chan struct{}
@@ -70,7 +72,7 @@ type attempt struct {
 
 func newAttempt(config Config, request protocol.SessionRequest, viewer viewer) (*attempt, error) {
 	codec := request.Video.Codecs[0]
-	created, err := newPeer(request, codec, config.TuneNetwork)
+	created, err := newPeer(request, codec, config.Sound != nil, config.TuneNetwork)
 	if err != nil {
 		return nil, err
 	}
@@ -119,6 +121,14 @@ func (a *attempt) addMedia() error {
 		return fmt.Errorf("add video: %w", err)
 	}
 	a.sender = transceiver.Sender()
+	if a.config.Sound != nil {
+		if a.sound, err = newSoundSender(a.config.Sound, a.log); err != nil {
+			return err
+		}
+		if err := a.sound.join(a.peer); err != nil {
+			return err
+		}
+	}
 	control, err := a.peer.CreateDataChannel("control", &webrtc.DataChannelInit{Ordered: new(true)})
 	if err != nil {
 		return fmt.Errorf("add control channel: %w", err)
@@ -165,6 +175,12 @@ func (a *attempt) verify(answer protocol.SessionAnswer) error {
 }
 
 func (a *attempt) accept(answer webrtc.SessionDescription) error {
+	if a.sound != nil && !acceptsSound(answer) {
+		if err := a.sound.sender.Stop(); err != nil {
+			return fmt.Errorf("leave out the sound: %w", err)
+		}
+		a.sound = nil
+	}
 	if err := a.peer.SetRemoteDescription(answer); err != nil {
 		return fmt.Errorf("apply answer: %w", err)
 	}
@@ -214,6 +230,8 @@ func (a *attempt) receiveControl(message webrtc.DataChannelMessage) {
 		a.tell(protocol.Pong(parsed))
 	case protocol.Settings:
 		a.applySettings(parsed)
+	case protocol.Sound:
+		a.sound.turn(parsed.On)
 	case protocol.Viewport:
 		a.monitor.Fit(display.Size(parsed))
 	case protocol.Gamepad:
@@ -312,5 +330,6 @@ func (a *attempt) close() {
 		if err := a.peer.Close(); err != nil {
 			a.log.Debug("could not close the peer connection", "error", err)
 		}
+		a.sounds.Wait()
 	}()
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/pion/ice/v4"
 	"github.com/pion/webrtc/v4"
 
+	"github.com/lucideproxy/opendesk/host/internal/audio"
 	"github.com/lucideproxy/opendesk/host/internal/cursor"
 	"github.com/lucideproxy/opendesk/host/internal/gamepad"
 	"github.com/lucideproxy/opendesk/host/internal/input"
@@ -74,6 +75,11 @@ func startHost(t *testing.T) *testHost {
 
 func startHostPairedWith(t *testing.T, kind protocol.IssuerKind) *testHost {
 	t.Helper()
+	return startHostSharing(t, kind, nil)
+}
+
+func startHostSharing(t *testing.T, kind protocol.IssuerKind, sound audio.Source) *testHost {
+	t.Helper()
 	hostKey, issuer := trust.NewSigningKey(), trust.NewSigningKey()
 	access := trust.NewAccess(trust.AccessRecord{
 		Account: kind == protocol.IssuerDevice, Issuers: []trust.Issuer{{Key: issuer.PublicKey(), Kind: kind}},
@@ -90,6 +96,7 @@ func startHostPairedWith(t *testing.T, kind protocol.IssuerKind) *testHost {
 		OpenSource: h.openSource, OpenInjector: h.openInjector, OpenCursor: h.openCursor,
 		OpenGamepad: h.openGamepad,
 		Monitor:     h.monitors.keeper, TuneNetwork: h.tuneNetwork,
+		Sound:    sound,
 		OnViewer: h.noteViewer, OnAccess: func(err error) { h.changes <- err }, OnProblem: h.noteProblem,
 	})
 	timing := signaling.DefaultTiming

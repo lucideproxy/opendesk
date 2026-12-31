@@ -495,6 +495,30 @@ describe("viewer", () => {
     expect(panel).toContain("2560 × 1440");
   });
 
+  test("offers sound only when the computer shares it, and starts muted", async () => {
+    const session = await openViewer();
+    await emit("state", connected);
+    expect(text()).not.toContain("Sound");
+    await emit("sound", { available: true, muted: true });
+    expect(button("Sound").getAttribute("aria-pressed")).toBe("false");
+    await pointerClick(button("Sound"));
+    expect(session.sound.muted).toBe(false);
+    expect(button("Sound").getAttribute("aria-pressed")).toBe("true");
+    expect(document.activeElement).toBe(surface());
+    await click(button("Sound"));
+    expect(session.sound.muted).toBe(true);
+  });
+
+  test("says that the browser held the sound back until it is switched again", async () => {
+    await openViewer();
+    await emit("state", connected);
+    await emit("sound", { available: true, muted: true });
+    await emit("error", new OpenDeskError("sound-blocked", "The browser did not start it"));
+    await see("The browser held the sound back.");
+    await click(button("Sound"));
+    expect(text()).not.toContain("The browser held the sound back.");
+  });
+
   test("stops saying the video is held back once it plays", async () => {
     await openViewer();
     await emit("state", connected);

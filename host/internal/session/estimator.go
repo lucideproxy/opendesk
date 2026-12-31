@@ -41,6 +41,9 @@ func newUsageEstimator(estimator cc.BandwidthEstimator) *usageEstimator {
 }
 
 func (e *usageEstimator) AddStream(info *interceptor.StreamInfo, writer interceptor.RTPWriter) interceptor.RTPWriter {
+	if isSound(info) {
+		return writer
+	}
 	next, extensionID := e.BandwidthEstimator.AddStream(info, writer), sequenceExtension(info)
 	return interceptor.RTPWriterFunc(
 		func(header *rtp.Header, payload []byte, attributes interceptor.Attributes) (int, error) {

@@ -134,6 +134,29 @@ describe("lifecycle", () => {
   });
 });
 
+describe("sound", () => {
+  test("is switched through the handle, also while only viewing, and reported", async () => {
+    const handle = createRef<RemoteDesktopHandle>();
+    const seen: unknown[] = [];
+    await render(
+      <RemoteDesktop
+        {...props}
+        ref={handle}
+        viewOnly
+        onSoundChange={(sound) => seen.push(sound)}
+      />,
+    );
+    await settle(() => onlySession().emit("sound", { available: true, muted: true }));
+    await settle(() => handle.current?.setMuted(false));
+    expect(onlySession().sound).toEqual({ available: true, muted: false });
+    expect(seen.slice(-3)).toEqual([
+      { available: false, muted: true },
+      { available: true, muted: true },
+      { available: true, muted: false },
+    ]);
+  });
+});
+
 describe("phone keyboard", () => {
   test("is opened through the handle and reported to the callback", async () => {
     const handle = createRef<RemoteDesktopHandle>();

@@ -62,6 +62,10 @@ anyone in front of it sees, and switches back 15 seconds after the viewer leaves
 --input log writes every input event as a line of JSON to input.jsonl in the config
 folder instead of using the mouse and keyboard.
 
+--sound system lets a viewer listen to what this computer plays, never to its microphone. It is
+captured only while they have the sound turned on. A Mac needs the Screen Recording permission
+for it. --sound tone plays a made up tone instead.
+
 flags:
 `
 
@@ -114,6 +118,7 @@ func parse(arguments []string, output io.Writer) (request, error) {
 	folder := flags.String("config-dir", "", "folder for settings, one host can run per folder")
 	source := flags.String("source", string(app.SourceScreen), "what to show: screen or pattern")
 	input := flags.String("input", string(app.InputNative), "where input goes: native, log or none (pattern defaults to none)")
+	sound := flags.String("sound", string(app.SoundOff), "what viewers may listen to: off, system or tone")
 	name := flags.String("name", app.DefaultName(), "name shown in the dashboard")
 	flags.BoolVar(&parsed.options.Headless, "headless", false, "print to stdout instead of opening a window")
 	flags.BoolVar(&parsed.options.MatchDisplay, "match-display", false, "make the shared screen fit the viewer")
@@ -137,6 +142,7 @@ func parse(arguments []string, output io.Writer) (request, error) {
 			}
 		})
 	}
+	parsed.options.Sound = app.SoundKind(*sound)
 	parsed.options.Name = *name
 	parsed.options.StartAtLogin = !parsed.options.Headless && *folder == ""
 	return parsed, parsed.finish(*server, *folder)
@@ -145,6 +151,9 @@ func parse(arguments []string, output io.Writer) (request, error) {
 func (r *request) finish(server, folder string) error {
 	if !slices.Contains([]app.SourceKind{app.SourceScreen, app.SourcePattern}, r.options.Source) {
 		return fmt.Errorf("unknown source %q, use screen or pattern", r.options.Source)
+	}
+	if !slices.Contains([]app.SoundKind{app.SoundOff, app.SoundSystem, app.SoundTone}, r.options.Sound) {
+		return fmt.Errorf("unknown sound %q, use off, system or tone", r.options.Sound)
 	}
 	if !slices.Contains([]app.InputKind{app.InputNative, app.InputLog, app.InputNone}, r.options.Input) {
 		return fmt.Errorf("unknown input %q, use native, log or none", r.options.Input)

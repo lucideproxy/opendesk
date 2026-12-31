@@ -33,6 +33,14 @@ const (
 	InputNone   InputKind = "none"
 )
 
+type SoundKind string
+
+const (
+	SoundOff    SoundKind = "off"
+	SoundSystem SoundKind = "system"
+	SoundTone   SoundKind = "tone"
+)
+
 var (
 	ErrNoServer    = errors.New("no server is set, run opendesk-host pair --server https://your-server once")
 	ErrServerInUse = errors.New("unpair this computer before changing the server")
@@ -48,6 +56,7 @@ type Options struct {
 	Name         string
 	Source       SourceKind
 	Input        InputKind
+	Sound        SoundKind
 	Headless     bool
 	MenuOnly     bool
 	StartAtLogin bool

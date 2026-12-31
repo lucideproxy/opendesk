@@ -126,7 +126,7 @@ On `cloudflare` and `coturn` the viewer uses `iceTransportPolicy: "relay"`. The 
 
 ## Media and data channels
 
-The host offers one H.264 video track, High or Constrained Baseline profile, packetization mode 1, and two data channels that it creates.
+The host offers one H.264 video track, High or Constrained Baseline profile, packetization mode 1, and two data channels that it creates. A host whose owner shares its sound also offers one Opus track, described under [Sound](#sound).
 
 | Label     | Settings                       | Content               |
 | --------- | ------------------------------ | --------------------- |
@@ -135,7 +135,7 @@ The host offers one H.264 video track, High or Constrained Baseline profile, pac
 
 Only the host creates data channels. It ends the session with `tampered` when a viewer opens one.
 
-Control messages from the viewer: `key` (`code`, `down`), `text` (`text`), `button` (`button`, `down`, optional `x` and `y`), `wheel` (`dx`, `dy`), `release`, `settings` (`maxKbps`, `maxFps`, optional `size`), `viewport` (`width`, `height`) and `ping` (`id`, `time`).
+Control messages from the viewer: `key` (`code`, `down`), `text` (`text`), `button` (`button`, `down`, optional `x` and `y`), `wheel` (`dx`, `dy`), `release`, `settings` (`maxKbps`, `maxFps`, optional `size`), `viewport` (`width`, `height`), `sound` (`on`) and `ping` (`id`, `time`).
 
 The viewer forwards keyboard auto-repeat as another `key` message with `down: true`, because operating systems don't repeat keys that software holds down. The host treats `down` for a key that is already held as a repeat. `release` lets go of every held key and button, and input continues to work afterwards.
 
@@ -194,6 +194,18 @@ The state goes over the `pointer` channel, because a late packet is worth nothin
 - Bit `n` of `buttons` is button `n` of the W3C standard gamepad, from 0 to 17, where 17 is the touchpad button. Bits 6 and 7 stay 0, because those are the triggers. A packet with those or higher bits set is malformed.
 - Sticks go from -32767 to 32767, and positive is right and down. A packet with -32768 is malformed.
 - The viewer sends a packet when the state changes, at most every 8 ms, and repeats it every 100 ms. After 500 ms without a packet the host puts everything back to neutral, so nothing stays held when a tab freezes.
+
+### Sound
+
+A host offers sound only when someone turned it on at the computer. The offer then has a second media section after the video: one `sendonly` Opus track at 48 kHz in stereo. Without it the offer has no audio at all, so a viewer knows from the offer whether there is anything to listen to.
+
+- The track stays silent until the viewer sends `sound` with `on: true` on the `control` channel, and the host captures nothing before that. `on: false` ends the capture. The last message wins, every new connection starts silent, and a viewer that wants sound back after a reconnect asks again.
+- `view` is enough to listen, because sound is part of what the computer shows.
+- A viewer that doesn't know `sound` never sends it. It gets a track without packets and works as before. A viewer that rejects the audio section still gets the video. A host that offered no sound ignores the message.
+- The viewer adds `stereo=1` to the Opus parameters of its answer before signing it, because browsers otherwise mix the sound down to mono.
+- Sound and video belong to different media streams, so the browser doesn't hold the video back to match them.
+- Packets hold 20 ms. During silence the host sends nothing, and the RTP timestamp keeps counting. The first packet after a pause has the marker bit set.
+- The sound has a constant bitrate of 128 kbps. It takes no part in the congestion control of the video, has no `transport-cc`, and lost packets aren't sent again.
 
 ## Timing code
 

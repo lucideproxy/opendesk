@@ -211,7 +211,7 @@ When a session ends, `state.status` is `closed` and `state.reason` says why. The
 | `unsupported-browser`, `-codec` | The browser lacks Ed25519 or H.264, or the page isn't secure                                                 | Update the browser, serve over HTTPS             |
 | `viewer-left`, `internal`       | The page closed the session, or something unexpected broke                                                   | Connect again                                    |
 
-Two warnings arrive through `onError` without ending anything: `playback-blocked` (the next click or key press starts the video) and `keyboard-lock-failed`. `onNotice` reports problems on the computer, such as `input-permission-missing`.
+Three warnings arrive through `onError` without ending anything: `playback-blocked` (the next click or key press starts the video), `sound-blocked` (the browser refused to play sound, so it's muted again) and `keyboard-lock-failed`. `onNotice` reports problems on the computer, such as `input-permission-missing`.
 
 Pairing fails with its own codes, which the example maps to HTTP statuses: `invalid-code` (too short or mistyped), `pairing-not-found` (no computer is showing it), `pairing-expired`, `pairing-claimed` (someone else claimed it first, so tell the user to remove that access on the computer and pair again), `proof-failed` (wrong code, or the server changed the computer's identity) and `rate-limited`.
 

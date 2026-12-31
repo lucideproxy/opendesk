@@ -29,6 +29,9 @@ export class FakeChannel extends EventTarget {
   }
 }
 
+export const OPUS_SDP =
+  "m=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=rtpmap:111 opus/48000/2\r\na=fmtp:111 minptime=10;useinbandfec=1\r\n";
+
 export class FakePeerConnection extends EventTarget {
   static created: FakePeerConnection[] = [];
 
@@ -45,20 +48,31 @@ export class FakePeerConnection extends EventTarget {
     playoutDelayHint: null as number | null,
   };
 
+  readonly soundTrack = { kind: "audio" };
+
   constructor(readonly configuration: RTCConfiguration) {
     super();
     FakePeerConnection.created.push(this);
+  }
+
+  get hasSound(): boolean {
+    return this.remoteDescription?.sdp?.includes("m=audio") ?? false;
   }
 
   setRemoteDescription(description: RTCSessionDescriptionInit): Promise<void> {
     this.remoteDescription = description;
     const { receiver } = this;
     this.dispatchEvent(Object.assign(new Event("track"), { track: receiver.track, receiver }));
+    if (this.hasSound) {
+      const track = this.soundTrack;
+      this.dispatchEvent(Object.assign(new Event("track"), { track, receiver: { track } }));
+    }
     return Promise.resolve();
   }
 
   createAnswer(): Promise<RTCSessionDescriptionInit> {
-    return Promise.resolve({ type: "answer", sdp: "v=0\r\na=fingerprint:sha-256 VIEWER\r\n" });
+    const sdp = `v=0\r\na=fingerprint:sha-256 VIEWER\r\n${this.hasSound ? OPUS_SDP : ""}`;
+    return Promise.resolve({ type: "answer", sdp });
   }
 
   setLocalDescription(description: RTCSessionDescriptionInit): Promise<void> {

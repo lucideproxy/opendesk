@@ -26,6 +26,7 @@ var (
 		"release":  parseRelease,
 		"settings": parseSettings,
 		"viewport": parseViewport,
+		"sound":    parseSound,
 		"ping":     parsePing,
 		"gamepad":  parseGamepad,
 	}
@@ -94,6 +95,10 @@ type Viewport struct {
 	Height int `json:"height"`
 }
 
+type Sound struct {
+	On bool `json:"on"`
+}
+
 type Ping struct {
 	ID   float64 `json:"id"`
 	Time float64 `json:"time"`
@@ -126,6 +131,7 @@ func (Wheel) Type() string    { return "wheel" }
 func (Release) Type() string  { return "release" }
 func (Settings) Type() string { return "settings" }
 func (Viewport) Type() string { return "viewport" }
+func (Sound) Type() string    { return "sound" }
 func (Ping) Type() string     { return "ping" }
 func (Display) Type() string  { return "display" }
 func (Pong) Type() string     { return "pong" }
@@ -185,6 +191,8 @@ func parseViewport(r *fields.Reader) Message {
 		Height: int(r.Integer("height", 1, maxViewportSide)),
 	}
 }
+
+func parseSound(r *fields.Reader) Message { return Sound{On: r.Bool("on")} }
 
 func parsePing(r *fields.Reader) Message { return Ping{ID: r.Number("id"), Time: r.Number("time")} }
 

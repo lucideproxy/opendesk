@@ -28,6 +28,7 @@ type testViewer struct {
 	challenge string
 	codecs    []protocol.Codec
 	cursor    protocol.CursorPlacement
+	isDeaf    bool
 
 	browser    *protocol.SignedInBrowser
 	route      protocol.Route
@@ -38,6 +39,7 @@ type testViewer struct {
 	control    chan protocol.Message
 	positions  chan protocol.AbsolutePointer
 	packets    chan *rtp.Packet
+	sound      chan *rtp.Packet
 	playout    atomic.Int32
 	peer       *webrtc.PeerConnection
 	lock       sync.Mutex
@@ -80,7 +82,7 @@ func (v *testViewer) requestWith(grant string) {
 	v.channels = map[string]*webrtc.DataChannel{}
 	v.lock.Unlock()
 	v.control, v.packets = make(chan protocol.Message, 1024), make(chan *rtp.Packet, 4096)
-	v.positions = make(chan protocol.AbsolutePointer, 1024)
+	v.positions, v.sound = make(chan protocol.AbsolutePointer, 1024), make(chan *rtp.Packet, 4096)
 	v.host.relay.toHost(protocol.SessionRequest{
 		SessionID: v.session, Attempt: v.attempt, Route: v.route, Grant: grant, Challenge: v.challenge,
 		Video:   protocol.VideoRequest{Codecs: v.codecs, MaxWidth: 1920, MaxHeight: 1080, MaxFPS: 60, Cursor: v.cursor},
@@ -196,7 +198,11 @@ func (v *testViewer) channel(label string) *webrtc.DataChannel {
 func (v *testViewer) openPeer() {
 	v.t.Helper()
 	engine := &webrtc.MediaEngine{}
-	must(v.t, engine.RegisterDefaultCodecs())
+	if v.isDeaf {
+		must(v.t, registerVideo(engine, protocol.CodecH264High))
+	} else {
+		must(v.t, engine.RegisterDefaultCodecs())
+	}
 	must(v.t, engine.RegisterHeaderExtension(
 		webrtc.RTPHeaderExtensionCapability{URI: playoutDelayURI}, webrtc.RTPCodecTypeVideo))
 	registry := &interceptor.Registry{}
@@ -210,7 +216,7 @@ func (v *testViewer) openPeer() {
 	})
 	must(v.t, err)
 	v.peer = peer
-	control, packets, positions := v.control, v.packets, v.positions
+	control, packets, sound, positions := v.control, v.packets, v.sound, v.positions
 	peer.OnDataChannel(func(channel *webrtc.DataChannel) {
 		channel.OnOpen(func() {
 			v.lock.Lock()
@@ -237,6 +243,10 @@ func (v *testViewer) openPeer() {
 		})
 	})
 	peer.OnTrack(func(track *webrtc.TrackRemote, receiver *webrtc.RTPReceiver) {
+		if track.Kind() == webrtc.RTPCodecTypeAudio {
+			forward(track, sound)
+			return
+		}
 		v.lock.Lock()
 		v.feedbackTo = track.SSRC()
 		v.lock.Unlock()
@@ -245,17 +255,21 @@ func (v *testViewer) openPeer() {
 				v.playout.Store(int32(extension.ID))
 			}
 		}
-		for {
-			packet, _, err := track.ReadRTP()
-			if err != nil {
-				return
-			}
-			select {
-			case packets <- packet:
-			default:
-			}
-		}
+		forward(track, packets)
 	})
+}
+
+func forward(track *webrtc.TrackRemote, packets chan<- *rtp.Packet) {
+	for {
+		packet, _, err := track.ReadRTP()
+		if err != nil {
+			return
+		}
+		select {
+		case packets <- packet:
+		default:
+		}
+	}
 }
 
 func (v *testViewer) closePeer() {

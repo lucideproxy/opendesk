@@ -43,6 +43,8 @@ export const ViewportMessage = v.object({
   height: ViewportSide,
 });
 
+export const SoundMessage = v.object({ type: v.literal("sound"), on: v.boolean() });
+
 export const PingMessage = v.object({ type: v.literal("ping"), id: v.number(), time: Finite });
 
 export const DisplayMessage = v.object({
@@ -108,6 +110,7 @@ export const ControlFromViewer = v.variant("type", [
   ReleaseMessage,
   SettingsMessage,
   ViewportMessage,
+  SoundMessage,
   PingMessage,
   GamepadMessage,
 ]);

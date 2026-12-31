@@ -17,6 +17,7 @@ export {
   type Session,
   type SessionState,
   type SessionStats,
+  type SoundState,
   type StreamSettings,
   type TriedRoute,
 } from "@opendesk/client";

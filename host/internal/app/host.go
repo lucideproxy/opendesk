@@ -9,6 +9,7 @@ import (
 
 	"github.com/pion/webrtc/v4"
 
+	"github.com/lucideproxy/opendesk/host/internal/audio"
 	"github.com/lucideproxy/opendesk/host/internal/autostart"
 	"github.com/lucideproxy/opendesk/host/internal/display"
 	"github.com/lucideproxy/opendesk/host/internal/pairing"
@@ -27,6 +28,7 @@ type Host struct {
 	options       Options
 	system        platform.Platform
 	equipment     equipment
+	sound         audio.Source
 	board         *board
 	commands      chan func(context.Context) error
 	startingOver  chan struct{}
@@ -61,6 +63,9 @@ func NewHost(options Options, system platform.Platform) *Host {
 }
 
 func (h *Host) Run(ctx context.Context) error {
+	if err := h.shareSound(); err != nil {
+		return err
+	}
 	release, err := h.options.Folder.Lock()
 	if err != nil {
 		return err

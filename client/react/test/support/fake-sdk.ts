@@ -7,6 +7,7 @@ export class FakeSession implements sdk.Session {
   state: sdk.SessionState = { status: "connecting", route: null };
   closed = false;
   keyboard: sdk.KeyboardState = { open: false, modifiers: [] };
+  sound: sdk.SoundState = { available: false, muted: true };
   readonly pressedKeys: string[] = [];
   readonly settingsUpdates: unknown[] = [];
   gamepad: sdk.GamepadMode | null = null;
@@ -29,11 +30,16 @@ export class FakeSession implements sdk.Session {
 
   emit(name: string, value: unknown): void {
     if (name === "state") this.state = value as sdk.SessionState;
+    if (name === "sound") this.sound = value as sdk.SoundState;
     for (const listener of this.listeners.get(name) ?? []) listener(value as never);
   }
 
   updateSettings(settings: unknown): void {
     this.settingsUpdates.push(settings);
+  }
+
+  setMuted(muted: boolean): void {
+    this.emit("sound", { ...this.sound, muted });
   }
 
   openKeyboard(): void {

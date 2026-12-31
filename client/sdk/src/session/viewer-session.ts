@@ -19,6 +19,7 @@ import {
   toSettingsMessage,
   toVideoRequest,
 } from "../media/settings.ts";
+import { Sound, type SoundState } from "../media/sound.ts";
 import { isRelayed } from "../stats/report.ts";
 import type { SessionStats } from "../stats/stats-monitor.ts";
 import { retryDelay, type Timing } from "../timing.ts";
@@ -35,6 +36,7 @@ export type SessionEvents = {
   notice: { code: NoticeCode };
   keyboard: KeyboardState;
   gamepad: GamepadReport;
+  sound: SoundState;
   error: OpenDeskError;
 };
 
@@ -44,6 +46,7 @@ export class ViewerSession {
   private readonly events = new Emitter<SessionEvents>();
   private readonly lifetime = new AbortController();
   private readonly playback: Playback;
+  private readonly audio: Sound;
   private readonly viewport: ViewportReporter | null;
   private settings: ResolvedSettings;
   private current: SessionState = { status: "connecting", route: null };
@@ -64,6 +67,12 @@ export class ViewerSession {
   ) {
     this.settings = resolveSettings(options.settings);
     this.playback = new Playback(options.video, (error) => this.events.emit("error", error));
+    this.audio = new Sound({
+      document: options.video.ownerDocument,
+      send: (message) => this.peerChannels?.sendControl(message),
+      changed: (state) => this.events.emit("sound", state),
+      report: (error) => this.events.emit("error", error),
+    });
     this.viewport = options.viewOnly
       ? null
       : new ViewportReporter({
@@ -81,6 +90,10 @@ export class ViewerSession {
     return this.current;
   }
 
+  get sound(): SoundState {
+    return this.audio.state;
+  }
+
   on<Name extends keyof SessionEvents>(
     name: Name,
     listener: (value: SessionEvents[Name]) => void,
@@ -91,6 +104,10 @@ export class ViewerSession {
   updateSettings(settings: StreamSettings): void {
     this.settings = resolveSettings(settings, this.settings);
     this.peerChannels?.sendControl(toSettingsMessage(this.settings));
+  }
+
+  setMuted(muted: boolean): void {
+    if (!this.isClosed()) this.audio.setMuted(muted);
   }
 
   openKeyboard(): void {
@@ -196,6 +213,7 @@ export class ViewerSession {
     this.hasConnected = true;
     this.holdSurface(canControl);
     if (peer.receiver) this.playback.show(peer.receiver);
+    if (peer.sound) this.audio.attach(peer.sound);
     const live = new LiveView({
       connection: { ...opened, canControl },
       cursor,
@@ -240,6 +258,7 @@ export class ViewerSession {
   private useChannels(channels: OpenConnection["peer"]["channels"]): void {
     this.peerChannels = channels;
     channels.sendControl(toSettingsMessage(this.settings));
+    this.audio.announce();
     this.viewport?.startOver();
   }
 
@@ -276,6 +295,7 @@ export class ViewerSession {
     this.live?.dispose();
     this.live = null;
     this.peerChannels = null;
+    this.audio.detach();
   }
 
   private finish(failure: OpenDeskError): void {

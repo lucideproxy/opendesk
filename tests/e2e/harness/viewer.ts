@@ -1,4 +1,10 @@
-import { connect, type OpenDeskError, type Session, type SessionState } from "@opendesk/client";
+import {
+  connect,
+  type OpenDeskError,
+  type Session,
+  type SessionState,
+  type SoundState,
+} from "@opendesk/client";
 import { type Device, openDevice, type Permission } from "@opendesk/client/device";
 import { claimPairing, type PairedMachine } from "@opendesk/client/pairing";
 
@@ -9,6 +15,8 @@ export type Viewer = {
   prove(): Promise<string>;
   claim(code: string): Promise<PairedMachine>;
   connect(options: ViewerConnection): void;
+  setMuted(muted: boolean): void;
+  sound(): SoundState | null;
   close(): void;
   log(): ViewerLog;
 };
@@ -71,6 +79,8 @@ window.opendeskViewer = {
       console.warn(`${error.code}: ${error.message}`, error.cause);
     });
   },
+  setMuted: (muted) => session?.setMuted(muted),
+  sound: () => session?.sound ?? null,
   close: () => session?.close(),
   log: () => seen,
 };

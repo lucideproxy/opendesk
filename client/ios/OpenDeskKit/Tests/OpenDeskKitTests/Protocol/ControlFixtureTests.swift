@@ -17,7 +17,7 @@ struct ControlFixtureTests {
   }
 
   @Test func everyMessageToTheHostIsWrittenAsTheFixtureSays() throws {
-    #expect(fixture.fromViewer.count == 11)
+    #expect(fixture.fromViewer.count == 12)
     for expected in fixture.fromViewer {
       let message = try #require(Self.message(expected), "\(expected)")
       #expect(try JSONValue(text: message.encoded()) == expected)
@@ -91,6 +91,8 @@ struct ControlFixtureTests {
     case "viewport":
       return Viewport(width: json.integer("width") ?? 0, height: json.integer("height") ?? 0)
         .map { .viewport($0) }
+    case "sound":
+      return json.bool("on").map { .sound(isOn: $0) }
     case "ping":
       return .ping(id: json.integer("id") ?? 0, time: json.number("time") ?? 0)
     default:

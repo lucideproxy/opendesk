@@ -8,7 +8,7 @@ import {
 } from "@playwright/test";
 import { type Account, registerDevice, signIn, signUp } from "../lib/account.ts";
 import { type FakeCloudflare, startFakeCloudflare } from "../lib/fake-cloudflare.ts";
-import { type Host, startHost } from "../lib/host.ts";
+import { type Host, type HostOptions, startHost } from "../lib/host.ts";
 import { type RunningServer, type ServerOptions, startServer } from "../lib/server.ts";
 import { removeDirectory, temporaryDirectory } from "../lib/temp.ts";
 import { startTurnRelay, type TurnRelay } from "../lib/turn.ts";
@@ -43,8 +43,8 @@ export class Lab {
     return this.keep("server", await startServer({ ...options, directory }));
   }
 
-  async host(server: RunningServer): Promise<Host> {
-    const host = await startHost(server.origin);
+  async host(server: RunningServer, options?: HostOptions): Promise<Host> {
+    const host = await startHost(server.origin, options);
     this.cleanups.push(() => host.dispose());
     this.logs.push({ name: "host", read: () => host.logs() });
     return host;

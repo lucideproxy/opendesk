@@ -23,6 +23,7 @@ import {
   type Session,
   type SessionState,
   type SessionStats,
+  type SoundState,
   type StreamSettings,
 } from "./sdk.ts";
 import { useViewOnly } from "./use-view-only.ts";
@@ -43,12 +44,14 @@ export type UseRemoteDesktopOptions = {
   onKeyboardChange?: ((keyboard: KeyboardState) => void) | undefined;
   onGamepadChange?: ((report: GamepadReport) => void) | undefined;
   onKeyboardRelease?: (() => void) | undefined;
+  onSoundChange?: ((sound: SoundState) => void) | undefined;
 };
 
 export type RemoteDesktopControls = {
   focus: () => void;
   requestPointerLock: () => void;
   reconnect: () => void;
+  setMuted: (muted: boolean) => void;
   openKeyboard: () => void;
   closeKeyboard: () => void;
   pressKey: (code: string) => void;
@@ -58,6 +61,7 @@ export type RemoteDesktopControls = {
 type Snapshot = {
   state: SessionState;
   keyboard: KeyboardState;
+  sound: SoundState;
   stats: SessionStats | null;
   notice: NoticeCode | null;
   error: OpenDeskError | null;
@@ -74,6 +78,7 @@ const CLOSED_KEYBOARD: KeyboardState = { open: false, modifiers: [] };
 const IDLE: Snapshot = {
   state: { status: "connecting", route: null },
   keyboard: CLOSED_KEYBOARD,
+  sound: { available: false, muted: true },
   stats: null,
   notice: null,
   error: null,
@@ -166,6 +171,7 @@ export function useRemoteDesktop(options: UseRemoteDesktopOptions): RemoteDeskto
     }
     current.current = session;
     latest.current.onStateChange?.(session.state);
+    latest.current.onSoundChange?.(session.sound);
     const subscriptions = [
       session.on("state", publish),
       session.on("stats", (stats) => {
@@ -181,6 +187,10 @@ export function useRemoteDesktop(options: UseRemoteDesktopOptions): RemoteDeskto
         latest.current.onKeyboardChange?.(keyboard);
       }),
       session.on("gamepad", (report) => latest.current.onGamepadChange?.(report)),
+      session.on("sound", (sound) => {
+        change({ sound });
+        latest.current.onSoundChange?.(sound);
+      }),
       session.on("error", fail),
     ];
     session.setGamepad(chosenGamepad(latest.current));
@@ -221,6 +231,7 @@ export function useRemoteDesktop(options: UseRemoteDesktopOptions): RemoteDeskto
         });
       },
       reconnect: () => setGeneration((value) => value + 1),
+      setMuted: (muted) => current.current?.setMuted(muted),
       openKeyboard: () => controlled()?.openKeyboard(),
       closeKeyboard: () => controlled()?.closeKeyboard(),
       pressKey: (code) => controlled()?.pressKey(code),

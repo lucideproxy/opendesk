@@ -1,7 +1,7 @@
 import { type BrowserContextOptions, devices, expect, type Page } from "@playwright/test";
 import { newCredentials } from "../lib/account.ts";
 import { artifacts } from "../lib/build.ts";
-import type { Host } from "../lib/host.ts";
+import type { Host, HostOptions } from "../lib/host.ts";
 import type { RunningServer } from "../lib/server.ts";
 import { expectMovingPicture } from "../lib/viewer.ts";
 import { type Lab, test } from "./lab.ts";
@@ -9,9 +9,13 @@ import { type Lab, test } from "./lab.ts";
 type Credentials = ReturnType<typeof newCredentials>;
 type Session = { host: Host; page: Page; server: RunningServer; credentials: Credentials };
 
-async function controlFromDashboard(lab: Lab, options?: BrowserContextOptions): Promise<Session> {
+async function controlFromDashboard(
+  lab: Lab,
+  options?: BrowserContextOptions,
+  hostOptions?: HostOptions,
+): Promise<Session> {
   const server = await lab.server({ routes: ["direct"], dashboard: artifacts().dashboard });
-  const host = await lab.host(server);
+  const host = await lab.host(server, hostOptions);
   const page = await lab.browserPage(server, options);
   const credentials = newCredentials();
 
@@ -92,6 +96,27 @@ test("resolution and frame rate change while connected and are remembered", asyn
   await page.reload();
   await expectMovingPicture(page);
   await expect.poll(size).toBe(1280);
+});
+
+test("the Sound button turns the sound of the computer on and off", async ({ lab }) => {
+  const { page } = await controlFromDashboard(lab, undefined, { sound: "tone" });
+  const button = page.getByRole("button", { name: "Sound" });
+  const packets = () => page.evaluate(() => window.opendeskRtc.soundPackets());
+  await page.mouse.move(640, 2);
+  await expect(button).toHaveAttribute("aria-pressed", "false");
+  expect(await packets()).toBe(0);
+
+  await button.click();
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(packets).toBeGreaterThan(20);
+
+  await page.mouse.move(640, 2);
+  await button.click();
+  await expect(button).toHaveAttribute("aria-pressed", "false");
+  await page.waitForTimeout(300);
+  const stopped = await packets();
+  await page.waitForTimeout(500);
+  expect(await packets()).toBe(stopped);
 });
 
 test("a phone taps, scrolls and types from the dashboard", async ({ lab }) => {

@@ -21,7 +21,7 @@ export const SESSION_ERROR_CODES = [
 ] as const;
 
 export type SessionErrorCode = (typeof SESSION_ERROR_CODES)[number];
-export type WarningCode = "playback-blocked" | "keyboard-lock-failed";
+export type WarningCode = "playback-blocked" | "sound-blocked" | "keyboard-lock-failed";
 export type SetupErrorCode =
   | "invalid-options"
   | "insecure-context"

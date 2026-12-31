@@ -14,6 +14,8 @@ export type RtcTap = {
   selectedPair(): Promise<SelectedPair | null>;
   send(label: "control" | "pointer", data: string | number[]): boolean;
   reception(): Promise<Reception>;
+  soundPackets(): Promise<number>;
+  loudness(hertz: number[]): Promise<{ left: number[]; right: number[] }>;
   armEcho(target: string): void;
   echo(): Promise<number>;
 };
@@ -60,6 +62,8 @@ type InboundVideo = {
   packetsLost?: number;
 };
 
+type InboundSound = { type: string; kind?: string; packetsReceived?: number };
+
 function describe(stats: RTCStatsReport, id: string): CandidateEnd {
   const candidate = stats.get(id) as Candidate;
   return {
@@ -93,6 +97,30 @@ function timeEcho(channel: RTCDataChannel, target: Element): Promise<number> {
   });
 }
 
+const SAMPLE_RATE = 48_000;
+const FFT_SIZE = 8192;
+const LISTENING_MS = 500;
+
+async function listen(track: MediaStreamTrack, hertz: number[]) {
+  const context = new AudioContext({ sampleRate: SAMPLE_RATE });
+  const splitter = context.createChannelSplitter(2);
+  const ear = (channel: number) => {
+    const analyser = new AnalyserNode(context, { fftSize: FFT_SIZE, smoothingTimeConstant: 0 });
+    splitter.connect(analyser, channel);
+    return () => {
+      const decibels = new Float32Array(analyser.frequencyBinCount);
+      analyser.getFloatFrequencyData(decibels);
+      return hertz.map((tone) => decibels[Math.round((tone * FFT_SIZE) / SAMPLE_RATE)] ?? -200);
+    };
+  };
+  const [left, right] = [ear(0), ear(1)];
+  context.createMediaStreamSource(new MediaStream([track])).connect(splitter);
+  await new Promise((resolve) => setTimeout(resolve, LISTENING_MS));
+  const heard = { left: left(), right: right() };
+  await context.close();
+  return heard;
+}
+
 let echo: Promise<number> | null = null;
 
 window.opendeskRtc = {
@@ -118,6 +146,20 @@ window.opendeskRtc = {
       };
     }
     throw new Error("no inbound video to count frames on");
+  },
+  async soundPackets() {
+    const stats = await connectedPeer()?.getStats();
+    for (const entry of (stats?.values() ?? []) as Iterable<InboundSound>) {
+      if (entry.type === "inbound-rtp" && entry.kind === "audio") return entry.packetsReceived ?? 0;
+    }
+    return 0;
+  },
+  loudness(hertz) {
+    const track = connectedPeer()
+      ?.getReceivers()
+      .find((receiver) => receiver.track.kind === "audio")?.track;
+    if (!track) throw new Error("the host offered no sound");
+    return listen(track, hertz);
   },
   async selectedPair() {
     const peer = connectedPeer();

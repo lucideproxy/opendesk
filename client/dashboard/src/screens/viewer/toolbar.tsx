@@ -1,4 +1,4 @@
-import { RELEASE_KEYBOARD_SHORTCUT } from "@opendesk/react";
+import { RELEASE_KEYBOARD_SHORTCUT, type SoundState } from "@opendesk/react";
 import { cn } from "cn";
 import {
   ChartColumn,
@@ -8,6 +8,8 @@ import {
   MousePointer2,
   Power,
   SlidersHorizontal,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { type MouseEvent, type Ref, type RefObject, useState } from "react";
 import { flushSync } from "react-dom";
@@ -30,6 +32,7 @@ export type ToolbarProps = {
   exitRef: Ref<HTMLSpanElement>;
   viewOnly: boolean;
   canControl: boolean;
+  sound: SoundState;
   choices: StreamChoices;
   qualityOpen: boolean;
   statsOpen: boolean;
@@ -39,12 +42,13 @@ export type ToolbarProps = {
   onChoose: (choice: StreamChoice, value: string) => void;
   onQuality: (open: boolean) => void;
   onPointerLock: () => void;
+  onMute: (muted: boolean) => void;
   onStats: (open: boolean) => void;
   onDone: () => void;
 };
 
 export function Toolbar(props: ToolbarProps) {
-  const { viewOnly, canControl, statsOpen, fullscreen, onDone } = props;
+  const { viewOnly, canControl, sound, statsOpen, fullscreen, onDone } = props;
   const watching = viewOnly || !canControl;
   const [qualityKeepsFocus, setQualityKeepsFocus] = useState(true);
 
@@ -98,6 +102,15 @@ export function Toolbar(props: ToolbarProps) {
           disabled={watching}
           onDone={returnToScreen}
         />
+        {sound.available ? (
+          <Tool
+            icon={sound.muted ? VolumeX : Volume2}
+            aria-pressed={!sound.muted}
+            onClick={thenReturnToScreen(() => props.onMute(!sound.muted))}
+          >
+            Sound
+          </Tool>
+        ) : null}
         <Popover
           open={props.qualityOpen}
           onOpenChange={(open, { reason, event }) => {

@@ -34,6 +34,7 @@ final class InputRecorder: RemoteInput {
     case .release: "release"
     case .settings: "settings"
     case .viewport: "viewport"
+    case .sound: "sound"
     case .ping: "ping"
     }
   }

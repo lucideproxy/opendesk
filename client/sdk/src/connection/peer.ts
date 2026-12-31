@@ -18,6 +18,7 @@ import {
   type VideoRequest,
 } from "@opendesk/protocol";
 import { OpenDeskError, RouteError } from "../errors.ts";
+import { withStereoSound } from "../media/stereo-sound.ts";
 import { isAddressedTo } from "../signaling/addressing.ts";
 import type { Signaling } from "../signaling/signaling.ts";
 import { Channels } from "./channels.ts";
@@ -81,6 +82,7 @@ export class Peer {
   private interruptedAt: number | undefined;
   private connection: RTCPeerConnection | null = null;
   private videoReceiver: RTCRtpReceiver | null = null;
+  private soundTrack: MediaStreamTrack | null = null;
   private isConnected = false;
   private hasOffer = false;
   private hasAnswered = false;
@@ -137,6 +139,10 @@ export class Peer {
 
   get receiver(): RTCRtpReceiver | null {
     return this.videoReceiver;
+  }
+
+  get sound(): MediaStreamTrack | null {
+    return this.soundTrack;
   }
 
   connected(): Promise<undefined> {
@@ -298,6 +304,7 @@ export class Peer {
       "track",
       ({ track, receiver }) => {
         if (track.kind === "video") this.videoReceiver = receiver;
+        if (track.kind === "audio") this.soundTrack = track;
       },
       { signal },
     );
@@ -358,7 +365,8 @@ export class Peer {
     await connection.setRemoteDescription({ type: "offer", sdp: offer.sdp });
     this.hasRemoteDescription = true;
     for (const candidate of this.remoteCandidates.splice(0)) this.addCandidate(candidate);
-    const { sdp = "" } = await connection.createAnswer();
+    const answer = await connection.createAnswer();
+    const sdp = withStereoSound(answer.sdp ?? "");
     const signature = await signDescription(sessionKey, {
       ...identity,
       kind: "answer",

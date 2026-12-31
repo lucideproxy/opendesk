@@ -30,6 +30,8 @@ export type Host = {
   dispose(): Promise<void>;
 };
 
+export type HostOptions = { sound?: "tone" };
+
 const STARTUP_MS = 15_000;
 
 async function readInputLog(folder: string): Promise<InjectedEvent[]> {
@@ -62,7 +64,7 @@ export async function forgetLeftoverPairings(): Promise<void> {
   await Promise.all(folders.map((folder) => forgetPairing(join(artifacts().hosts, folder))));
 }
 
-export async function startHost(server: string): Promise<Host> {
+export async function startHost(server: string, { sound }: HostOptions = {}): Promise<Host> {
   await mkdir(artifacts().hosts, { recursive: true });
   const folder = await mkdtemp(join(artifacts().hosts, "host-"));
   const name = "End to end host";
@@ -79,6 +81,7 @@ export async function startHost(server: string): Promise<Host> {
         ...["--source", "pattern"],
         ...["--input", "log"],
         ...["--name", name],
+        ...(sound ? ["--sound", sound] : []),
         "--headless",
       ],
     });

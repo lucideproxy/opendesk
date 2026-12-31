@@ -27,6 +27,7 @@ func (h *Host) connect(machine *pairing.Machine) *connection {
 		OpenSource: h.equipment.openSource, OpenCursor: h.equipment.openCursor, OpenInjector: h.equipment.openInjector,
 		OpenGamepad: h.equipment.openGamepad,
 		Monitor:     h.monitor, TuneNetwork: h.tuneNetwork,
+		Sound:    h.sound,
 		OnViewer: h.showViewer, OnAccess: h.noteAccess, OnProblem: h.showSessionProblem,
 	})
 	client = signaling.New(signaling.Config{

@@ -18,6 +18,7 @@ export type Page = {
   video: HTMLVideoElement;
   surface: HTMLElement;
   frames: FrameClock;
+  sound: Speaker;
   setDocument: (
     name: "pointerLockElement" | "fullscreenElement" | "hidden",
     value: unknown,
@@ -48,6 +49,24 @@ export class FrameClock {
     const due = [...this.callbacks.values()];
     this.callbacks.clear();
     for (const callback of due) callback(now);
+  }
+}
+
+export class Speaker {
+  readonly elements = new Set<HTMLAudioElement>();
+  attempts = 0;
+  start: () => Promise<void> = () => Promise.resolve();
+
+  play(element: HTMLAudioElement): Promise<void> {
+    this.elements.add(element);
+    this.attempts += 1;
+    return this.start();
+  }
+
+  get playing(): unknown[] {
+    return [...this.elements].flatMap(({ srcObject }) =>
+      srcObject instanceof FakeMediaStream ? srcObject.tracks : [],
+    );
   }
 }
 
@@ -117,6 +136,12 @@ export function openPage(): Page {
 
   defineValue(PointerEvent.prototype, "getModifierState", () => false);
 
+  const sound = new Speaker();
+  const speakers = window.HTMLAudioElement.prototype;
+  defineValue(speakers, "srcObject", null);
+  defineValue(speakers, "play", function (this: HTMLAudioElement) {
+    return sound.play(this);
+  });
   const video = document.createElement("video");
   const surface = document.createElement("div");
   surface.append(video);
@@ -131,6 +156,7 @@ export function openPage(): Page {
     video,
     surface,
     frames,
+    sound,
     setDocument: (name, value) => defineValue(document, name, value),
     fire: (target, type) => {
       const targets = { window, document, surface };

@@ -55,6 +55,10 @@
       "height": 1
     },
     {
+      "type": "sound",
+      "on": true
+    },
+    {
       "type": "ping",
       "id": 7,
       "time": 1234.5
@@ -186,6 +190,13 @@
     {
       "type": "viewport",
       "width": 390
+    },
+    {
+      "type": "sound"
+    },
+    {
+      "type": "sound",
+      "on": 1
     },
     {
       "type": "display",

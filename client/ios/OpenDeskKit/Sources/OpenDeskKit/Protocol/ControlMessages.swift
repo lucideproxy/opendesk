@@ -37,6 +37,7 @@ public enum ControlToHost: Equatable, Sendable {
   case release
   case settings(maxKbps: Int, maxFps: Int, size: PictureLimit?)
   case viewport(Viewport)
+  case sound(isOn: Bool)
   case ping(id: Int, time: Double)
 
   public func encoded() throws -> String {
@@ -58,6 +59,8 @@ public enum ControlToHost: Equatable, Sendable {
         "settings", SettingsFields(maxKbps: maxKbps, maxFps: maxFps, size: size))
     case .viewport(let viewport):
       try MessageCoding.encode("viewport", viewport)
+    case .sound(let isOn):
+      try MessageCoding.encode("sound", ["on": isOn])
     case .ping(let id, let time):
       try MessageCoding.encode("ping", PingFields(id: id, time: time))
     }
