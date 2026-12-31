@@ -1,5 +1,6 @@
 import type { ControlFromHost, Route } from "@opendesk/protocol";
 import type { Peer } from "../connection/peer.ts";
+import type { DataMeter, DataUsage } from "./data-meter.ts";
 import { isRelayed, readTotals, type StreamTotals } from "./report.ts";
 import { RoundTrip } from "./round-trip.ts";
 
@@ -19,12 +20,14 @@ export type SessionStats = {
   encodeMs: number | null;
   width: number;
   height: number;
+  dataUsage?: DataUsage | null;
 };
 
 export type StatsMonitorOptions = {
   peer: Peer;
   route: Route;
   intervalMs: number;
+  meter: DataMeter;
   emit: (stats: SessionStats) => void;
   fail: (error: unknown) => void;
 };
@@ -46,6 +49,7 @@ export class StatsMonitor {
   private isDisposed = false;
 
   constructor(private readonly options: StatsMonitorOptions) {
+    options.meter.startConnection();
     this.timer = setInterval(() => this.sample(), options.intervalMs);
     this.ping();
   }
@@ -77,6 +81,7 @@ export class StatsMonitor {
   }
 
   private publish(report: RTCStatsReport): void {
+    this.options.meter.record(report);
     const totals = readTotals(report);
     if (!totals) return;
     const before = this.previous;
@@ -123,6 +128,7 @@ export class StatsMonitor {
       encodeMs: this.host?.encodeMs ?? null,
       width: totals.width,
       height: totals.height,
+      dataUsage: this.options.meter.usage,
     });
   }
 }

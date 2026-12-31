@@ -15,6 +15,13 @@ export type StreamTotals = {
   height: number;
 };
 
+export type TransportCounters = {
+  id: string;
+  at: number;
+  receivedBytes: number;
+  sentBytes: number;
+};
+
 type ReportEntry = RTCStats & Record<string, unknown>;
 
 function entries(report: RTCStatsReport): ReportEntry[] {
@@ -48,6 +55,14 @@ export function readTotals(report: RTCStatsReport): StreamTotals | null {
     width: numeric(video["frameWidth"]),
     height: numeric(video["frameHeight"]),
   };
+}
+
+export function readTransports(report: RTCStatsReport): TransportCounters[] {
+  return entries(report).flatMap(({ id, type, timestamp, bytesReceived, bytesSent }) =>
+    type === "transport" && typeof bytesReceived === "number" && typeof bytesSent === "number"
+      ? [{ id, at: timestamp, receivedBytes: bytesReceived, sentBytes: bytesSent }]
+      : [],
+  );
 }
 
 function selectedPair(all: ReportEntry[]): ReportEntry | undefined {

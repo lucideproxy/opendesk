@@ -73,6 +73,8 @@ session.close();
 
 `on` returns a function that removes the listener.
 
+`stats.dataUsage` holds `receivedBytes` and `sentBytes` for the whole session, including automatic reconnects. It is `null` when the browser has no WebRTC transport counters. The numbers are local estimates that leave out packet headers and relay overhead, so don't use them for TURN billing.
+
 ## Resolution, frame rate and bitrate
 
 Pass `settings` to `connect`, or call `updateSettings` at any time to change them while connected. What you leave out stays as it was.

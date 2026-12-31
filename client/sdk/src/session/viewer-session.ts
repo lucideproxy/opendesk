@@ -20,6 +20,7 @@ import {
   toVideoRequest,
 } from "../media/settings.ts";
 import { Sound, type SoundState } from "../media/sound.ts";
+import { DataMeter } from "../stats/data-meter.ts";
 import { isRelayed } from "../stats/report.ts";
 import type { SessionStats } from "../stats/stats-monitor.ts";
 import { retryDelay, type Timing } from "../timing.ts";
@@ -45,6 +46,7 @@ type Credentials = { sessionKey: SigningKey; grants: GrantSource };
 export class ViewerSession {
   private readonly events = new Emitter<SessionEvents>();
   private readonly lifetime = new AbortController();
+  private readonly meter = new DataMeter();
   private readonly playback: Playback;
   private readonly audio: Sound;
   private readonly viewport: ViewportReporter | null;
@@ -221,6 +223,7 @@ export class ViewerSession {
       input: this.options.input,
       display: () => this.display,
       statsIntervalMs: this.timing.statsIntervalMs,
+      meter: this.meter,
       emitStats: (stats) => this.publish(stats),
       keyboardChanged: (state) => {
         this.events.emit("keyboard", state);

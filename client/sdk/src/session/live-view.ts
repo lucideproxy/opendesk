@@ -12,6 +12,7 @@ import { InputCapture } from "../input/input-capture.ts";
 import { PictureZoom } from "../input/picture-zoom.ts";
 import type { KeyboardState, ScreenKeyboard } from "../input/screen-keyboard.ts";
 import type { InputSink } from "../input/sink.ts";
+import type { DataMeter } from "../stats/data-meter.ts";
 import { type SessionStats, StatsMonitor } from "../stats/stats-monitor.ts";
 
 export type LiveViewOptions = {
@@ -21,6 +22,7 @@ export type LiveViewOptions = {
   input: HTMLElement | null;
   display: () => Size | null;
   statsIntervalMs: number;
+  meter: DataMeter;
   emitStats: (stats: SessionStats) => void;
   keyboardChanged: (state: KeyboardState) => void;
   gamepadChanged: (report: GamepadReport) => void;
@@ -43,6 +45,7 @@ export class LiveView {
       peer,
       route,
       intervalMs: statsIntervalMs,
+      meter: options.meter,
       emit: emitStats,
       fail: report,
     });

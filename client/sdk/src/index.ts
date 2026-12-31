@@ -9,4 +9,5 @@ export type { SoundState } from "./media/sound.ts";
 export type { ConnectOptions } from "./session/options.ts";
 export type { CloseReason, SessionState } from "./session/state.ts";
 export type { SessionEvents } from "./session/viewer-session.ts";
+export type { DataUsage } from "./stats/data-meter.ts";
 export type { SessionStats } from "./stats/stats-monitor.ts";

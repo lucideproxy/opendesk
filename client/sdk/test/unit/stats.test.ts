@@ -126,3 +126,53 @@ test("derives fps over elapsed time and handles corrected loss counters", async 
     renderedFps: null,
   });
 });
+
+function countData(peer: FakePeerConnection, at: number, received: number, sent: number): void {
+  peer.stats.set("T", {
+    id: "T",
+    type: "transport",
+    timestamp: at,
+    bytesReceived: received,
+    bytesSent: sent,
+    selectedCandidatePairId: "P",
+  });
+  peer.stats.set("P", {
+    id: "P",
+    type: "candidate-pair",
+    timestamp: at,
+    bytesReceived: received,
+    bytesSent: sent,
+  });
+  report(peer, { timestamp: at, bytesReceived: received });
+}
+
+test("adds up the session's data across a reconnect without counting it twice", async () => {
+  const { host, view } = stage;
+  const viewer = view();
+  await viewer.reaches("connected");
+  const first = host.peer;
+  countData(first, 1000, 4000, 400);
+  await Bun.sleep(30);
+  countData(first, 2000, 5000, 500);
+  const before = await until(() => viewer.stats[0], "stats");
+  expect(before.dataUsage).toEqual({ receivedBytes: 5000, sentBytes: 500 });
+
+  first.become("failed");
+  await until(() => host.peer !== first, "a second peer connection");
+  await viewer.reaches("connected");
+  countData(host.peer, 3000, 6000, 600);
+  await Bun.sleep(30);
+  countData(host.peer, 4000, 7000, 700);
+  const after = await until(() => viewer.stats[1], "stats after the reconnect");
+  expect(after.dataUsage).toEqual({ receivedBytes: 12_000, sentBytes: 1200 });
+});
+
+test("still reports the stream when the browser has no transport counters", async () => {
+  const { host, view } = stage;
+  const viewer = view();
+  await viewer.reaches("connected");
+  report(host.peer, { timestamp: 1 });
+  await Bun.sleep(30);
+  report(host.peer, { timestamp: 2 });
+  expect((await until(() => viewer.stats[0], "stats")).dataUsage).toBeNull();
+});

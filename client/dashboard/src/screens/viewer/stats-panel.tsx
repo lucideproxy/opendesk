@@ -3,6 +3,8 @@ import { DotBars } from "@opendesk/ui";
 import { ROUTE_NAMES } from "../../lib/routes.ts";
 
 const PENDING = "Measuring";
+const UNAVAILABLE = "Unavailable";
+const LARGE_UNITS = ["kB", "MB", "GB", "TB"];
 
 function milliseconds(value: number | null): string {
   if (value === null) return PENDING;
@@ -11,6 +13,18 @@ function milliseconds(value: number | null): string {
 
 function bitrate(kbps: number): string {
   return kbps >= 1000 ? `${(kbps / 1000).toFixed(1)} Mbps` : `${Math.round(kbps)} kbps`;
+}
+
+function dataSize(bytes: number | undefined): string {
+  if (bytes === undefined) return UNAVAILABLE;
+  let value = bytes;
+  let unit = "B";
+  for (const larger of LARGE_UNITS) {
+    if (Math.round(value) < 1000) break;
+    value /= 1000;
+    unit = larger;
+  }
+  return `${value.toFixed(unit === "B" || value >= 100 ? 0 : 1)} ${unit}`;
 }
 
 function rows(stats: SessionStats): [string, string][] {
@@ -26,7 +40,12 @@ function rows(stats: SessionStats): [string, string][] {
     values.push(["Rendered", `${Math.round(stats.renderedFps)} fps`]);
   if (typeof stats.frameDropRate === "number")
     values.push(["Frame drops", `${(stats.frameDropRate * 100).toFixed(1)}%`]);
-  values.push(["Bitrate", bitrate(stats.kbps)], ["Lost packets", String(stats.packetsLost)]);
+  values.push(
+    ["Bitrate", bitrate(stats.kbps)],
+    ["Data received", dataSize(stats.dataUsage?.receivedBytes)],
+    ["Data sent", dataSize(stats.dataUsage?.sentBytes)],
+    ["Lost packets", String(stats.packetsLost)],
+  );
   if (typeof stats.packetLossRate === "number")
     values.push(["Recent loss", `${(stats.packetLossRate * 100).toFixed(1)}%`]);
   values.push(
@@ -70,6 +89,9 @@ export function StatsPanel({ samples }: { samples: readonly SessionStats[] }) {
               </div>
             ))}
           </dl>
+          <p className="text-muted-foreground">
+            Data totals are local estimates, not billed relay usage.
+          </p>
           <History label="Round trip over time" values={latencies} format={milliseconds} />
           <History
             label="Bitrate over time"

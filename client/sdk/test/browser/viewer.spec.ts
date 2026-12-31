@@ -34,6 +34,8 @@ test("reports live stats", async ({ desk }) => {
   expect(stats?.roundTripMs).toBeGreaterThan(0);
   expect(stats?.roundTripMs).toBeLessThan(500);
   expect(stats?.decodeMs).toBeGreaterThan(0);
+  expect(stats?.dataUsage?.receivedBytes).toBeGreaterThan(0);
+  expect(stats?.dataUsage?.sentBytes).toBeGreaterThan(0);
 });
 
 test("tells the host how much room the picture has", async ({ desk }) => {

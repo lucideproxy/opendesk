@@ -68,6 +68,10 @@ function during(work: () => unknown): Promise<void> {
   });
 }
 
+function statsText(): string {
+  return document.querySelector("aside")?.textContent ?? "";
+}
+
 async function choose(label: string, option: string): Promise<void> {
   const name = [...document.querySelectorAll("label")].find((node) => node.textContent === label);
   const select = document.getElementById(name?.htmlFor ?? "") as HTMLSelectElement | null;
@@ -503,6 +507,7 @@ describe("viewer", () => {
       encodeMs: 4,
       width: 2560,
       height: 1440,
+      dataUsage: { receivedBytes: 1_234_000_000, sentBytes: 999_600 },
     });
     const panel = document.querySelector("aside")?.textContent ?? "";
     for (const part of ["Cloudflare relay", "Relayed", "23 ms", "60 fps", "8.4 Mbps"]) {
@@ -513,6 +518,30 @@ describe("viewer", () => {
     expect(panel).toContain("Frame drops3.3%");
     expect(panel).toContain("Recent loss0.4%");
     expect(panel).toContain("2560 × 1440");
+    expect(panel).toContain("Data received1.2 GB");
+    expect(panel).toContain("Data sent1.0 MB");
+    expect(panel).toContain("local estimates, not billed relay usage");
+  });
+
+  test("shows data totals in compact units, or that the browser has none", async () => {
+    await openViewer();
+    await emit("state", connected);
+    await click(button("Stats"));
+    const sample = { route: "direct", kbps: 0, fps: 0, packetsLost: 0, width: 1, height: 1 };
+    for (const dataUsage of [undefined, null]) {
+      await emit("stats", { ...sample, dataUsage });
+      expect(statsText()).toContain("Data receivedUnavailable");
+      expect(statsText()).toContain("Data sentUnavailable");
+    }
+    await emit("stats", { ...sample, dataUsage: { receivedBytes: 0, sentBytes: 999 } });
+    expect(statsText()).toContain("Data received0 B");
+    expect(statsText()).toContain("Data sent999 B");
+    await emit("stats", {
+      ...sample,
+      dataUsage: { receivedBytes: 45_670, sentBytes: 345_600_000 },
+    });
+    expect(statsText()).toContain("Data received45.7 kB");
+    expect(statsText()).toContain("Data sent346 MB");
   });
 
   test("offers sound only when the computer shares it, and starts muted", async () => {
