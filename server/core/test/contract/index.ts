@@ -4,6 +4,7 @@ import { attemptSection } from "./sections/attempts.ts";
 import { brandingEnvironment, brandingSection } from "./sections/branding.ts";
 import { closedSignupSection } from "./sections/closed-signup.ts";
 import { configurationSection } from "./sections/configuration.ts";
+import { expectedUserSection } from "./sections/expected-user.ts";
 import { firstSignupSection } from "./sections/first-signup.ts";
 import { formFactorSection } from "./sections/form-factor.ts";
 import { managementSection } from "./sections/management.ts";
@@ -54,6 +55,7 @@ export function runServerContract(runner: ContractRunner, start: StartServer): v
       accountSection,
       pairingSection,
       managementSection,
+      expectedUserSection,
       admissionSection,
       signalingSection,
       formFactorSection,

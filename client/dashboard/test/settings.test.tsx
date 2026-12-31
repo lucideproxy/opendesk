@@ -150,7 +150,7 @@ describe("changing the password", () => {
 });
 
 async function fillProject(proof: string): Promise<void> {
-  await render(<Projects />);
+  await render(<Projects userId="user-1" />);
   await click(button("Add project"));
   await type(field("Project name"), "Support portal");
   await type(field("Key proof"), proof);
@@ -180,6 +180,13 @@ describe("registering a project", () => {
     await until(() => !text().includes("Key proof"), "the form to close");
     const sent = calls.find((call) => call.method === "POST");
     expect(sent?.body).toEqual({ proof, name: "Support portal" });
+    expect(sent?.headers.get("x-opendesk-expected-user")).toBe("user-1");
+  });
+
+  test("keeps the form open when another account signed in meanwhile", async () => {
+    await addProject(() => refusal(401, "unauthorized", "The signed-in account changed."));
+    await see("The signed-in account changed.");
+    expect(text()).toContain("Key proof");
   });
 
   test("says the proof may have expired", async () => {

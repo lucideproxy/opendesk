@@ -11,7 +11,7 @@ export function Settings({ login, email, onSignOut }: SettingsProps) {
     <Page title="Settings">
       <Account email={email} />
       <Devices login={login} onSignOut={onSignOut} />
-      <Projects />
+      <Projects userId={login.userId} />
     </Page>
   );
 }

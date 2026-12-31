@@ -29,11 +29,14 @@ export async function request<T>(
   path: string,
   body?: unknown,
   signal?: AbortSignal,
+  expectedUserId?: string,
 ): Promise<T> {
-  const init: RequestInit = { method, credentials: "same-origin" };
+  const headers: Record<string, string> = {};
+  const init: RequestInit = { method, credentials: "same-origin", headers };
+  if (expectedUserId !== undefined) headers["x-opendesk-expected-user"] = expectedUserId;
   if (signal) init.signal = signal;
   if (body !== undefined) {
-    init.headers = { "content-type": "application/json" };
+    headers["content-type"] = "application/json";
     init.body = JSON.stringify(body);
   }
   const response = await fetch(path, init).catch(() => {

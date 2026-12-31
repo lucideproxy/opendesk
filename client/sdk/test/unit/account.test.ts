@@ -15,7 +15,7 @@ const machine = {
   lastSeenAt: null,
 };
 
-type Call = { method: string | undefined; url: string; body: unknown };
+type Call = { method: string | undefined; url: string; body: unknown; expectedUser?: string };
 
 let calls: Call[];
 let answer: (url: URL, init: RequestInit) => Response | Promise<Response>;
@@ -31,7 +31,13 @@ function client(options: Partial<AccountClientOptions> = {}) {
     label: "Wall display",
     fetch: async (url, init) => {
       const body: unknown = typeof init.body === "string" ? JSON.parse(init.body) : null;
-      calls.push({ method: init.method, url: url.href, body });
+      const expectedUser = new Headers(init.headers).get("x-opendesk-expected-user");
+      calls.push({
+        method: init.method,
+        url: url.href,
+        body,
+        ...(expectedUser !== null && { expectedUser }),
+      });
       return answer(url, init);
     },
     ...options,
@@ -52,13 +58,27 @@ test("sends every request through the given fetch, below the server's path", asy
   answer = () => new Response(null, { status: 204 });
   await account.endSessions(MACHINE_ID);
   await account.removeMachine(MACHINE_ID);
+  answer = () => Response.json({ success: true });
+  await account.signOut();
 
+  const expectedUser = user.id;
   expect(calls).toEqual([
     { method: "POST", url: `${SERVER}/api/auth/sign-in/email`, body: CREDENTIALS },
-    { method: "GET", url: `${SERVER}/api/machines`, body: null },
-    { method: "PATCH", url: `${SERVER}/api/machines/${MACHINE_ID}`, body: { name: "Desk" } },
-    { method: "DELETE", url: `${SERVER}/api/machines/${MACHINE_ID}/sessions`, body: null },
-    { method: "DELETE", url: `${SERVER}/api/machines/${MACHINE_ID}`, body: null },
+    { method: "GET", url: `${SERVER}/api/machines`, body: null, expectedUser },
+    {
+      method: "PATCH",
+      url: `${SERVER}/api/machines/${MACHINE_ID}`,
+      body: { name: "Desk" },
+      expectedUser,
+    },
+    {
+      method: "DELETE",
+      url: `${SERVER}/api/machines/${MACHINE_ID}/sessions`,
+      body: null,
+      expectedUser,
+    },
+    { method: "DELETE", url: `${SERVER}/api/machines/${MACHINE_ID}`, body: null, expectedUser },
+    { method: "POST", url: `${SERVER}/api/auth/sign-out`, body: {}, expectedUser },
   ]);
 });
 

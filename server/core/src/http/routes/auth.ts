@@ -1,10 +1,10 @@
 import { Token } from "@opendesk/protocol";
-import { Hono } from "hono";
+import { Hono, type MiddlewareHandler } from "hono";
 import * as v from "valibot";
 import type { Auth } from "../../auth/auth.ts";
 import type { SecurityEvents } from "../../support/security-events.ts";
 import { recordAuthEvents } from "../auth-events.ts";
-import { requireSameOrigin } from "../authentication.ts";
+import { EXPECTED_USER_HEADER, refuseOtherUser, requireSameOrigin } from "../authentication.ts";
 import { readBody } from "../body.ts";
 import type { AppDependencies } from "../dependencies.ts";
 import type { AppEnvironment } from "../environment.ts";
@@ -14,6 +14,17 @@ import { limitByEmail } from "../email-limit.ts";
 const PASSWORD_PATHS = ["/sign-in/email", "/sign-up/email", "/change-password", "/reset-password"];
 const MAIL_PATHS = ["/request-password-reset", "/send-verification-email"];
 const ConfirmEmailRequest = v.object({ token: Token });
+
+function keepOtherUserSignedIn(auth: Auth): MiddlewareHandler<AppEnvironment> {
+  return async (context, next) => {
+    if (context.req.header(EXPECTED_USER_HEADER) !== undefined) {
+      const user = await auth.signedInUser(context.req.raw.headers);
+      const refusal = user && refuseOtherUser(context, user);
+      if (refusal) return refusal;
+    }
+    await next();
+  };
+}
 
 export function authRoutes(dependencies: AppDependencies, auth: Auth, events: SecurityEvents) {
   const { configuration, limiter } = dependencies;
@@ -27,6 +38,7 @@ export function authRoutes(dependencies: AppDependencies, auth: Auth, events: Se
     routes.use(path, limitByAddress(limiter, "sign-in"), limitByEmail(limiter, "mail"));
   }
   routes.get("/get-session", (context) => auth.handle(context.req.raw));
+  routes.use("/sign-out", keepOtherUserSignedIn(auth));
   for (const path of [...PASSWORD_PATHS, ...MAIL_PATHS, "/sign-out"]) {
     routes.post(path, (context) => auth.handle(context.req.raw));
   }

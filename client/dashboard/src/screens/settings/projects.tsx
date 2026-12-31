@@ -36,9 +36,9 @@ function sentence(text: string): string {
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
 }
 
-async function addProject(proof: string, name: string): Promise<void> {
+async function addProject(proof: string, name: string, userId: string): Promise<void> {
   try {
-    await registerProject(proof, name);
+    await registerProject(proof, name, userId);
   } catch (cause) {
     if (!(cause instanceof RequestError)) throw cause;
     if (cause.code === "bad-request") throw new UserFacingError(REFUSED_PROOF);
@@ -47,7 +47,9 @@ async function addProject(proof: string, name: string): Promise<void> {
   }
 }
 
-function ProjectDialog({ onClose, onDone }: { onClose: () => void; onDone: () => Promise<void> }) {
+type ProjectDialogProps = { userId: string; onClose: () => void; onDone: () => Promise<void> };
+
+function ProjectDialog({ userId, onClose, onDone }: ProjectDialogProps) {
   const task = useTask();
 
   function submit(form: FormData) {
@@ -58,7 +60,7 @@ function ProjectDialog({ onClose, onDone }: { onClose: () => void; onDone: () =>
       return;
     }
     void task.run(async () => {
-      await addProject(proof, name);
+      await addProject(proof, name, userId);
       await onDone();
       onClose();
     });
@@ -92,7 +94,7 @@ function ProjectDialog({ onClose, onDone }: { onClose: () => void; onDone: () =>
   );
 }
 
-export function Projects() {
+export function Projects({ userId }: { userId: string }) {
   const { data, error, reload } = useResource(loadProjects);
   const [adding, setAdding] = useState(false);
 
@@ -121,7 +123,9 @@ export function Projects() {
           }}
         />
       ) : null}
-      {adding ? <ProjectDialog onClose={() => setAdding(false)} onDone={reload} /> : null}
+      {adding ? (
+        <ProjectDialog userId={userId} onClose={() => setAdding(false)} onDone={reload} />
+      ) : null}
     </Section>
   );
 }

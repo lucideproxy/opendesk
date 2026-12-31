@@ -11,14 +11,17 @@ import {
 import { type ErrorCode, OpenDeskError } from "../errors.ts";
 import { serverEndpoint } from "../server-url.ts";
 
+export const EXPECTED_USER_HEADER = "x-opendesk-expected-user";
+
 export type Fetch = (url: URL, init: RequestInit) => Promise<Response>;
 export type RequestOptions = { signal?: AbortSignal | undefined };
 
-type Call<Schema> = {
+export type Call<Schema> = {
   method: "GET" | "POST" | "PATCH" | "DELETE";
   path: string;
   schema: Schema;
   body?: object;
+  expectedUserId?: string;
   options: RequestOptions;
 };
 
@@ -70,7 +73,8 @@ export class AccountApi {
     return result.output;
   }
 
-  private async send<Schema>({ method, path, body, options }: Call<Schema>): Promise<Response> {
+  private async send<Schema>(call: Call<Schema>): Promise<Response> {
+    const { method, path, body, expectedUserId, options } = call;
     const { signal } = options;
     signal?.throwIfAborted();
     const url = serverEndpoint(this.serverUrl, path);
@@ -78,10 +82,11 @@ export class AccountApi {
       return await this.fetch(url, {
         method,
         credentials: "include",
-        ...(body && {
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(body),
-        }),
+        headers: {
+          ...(body && { "content-type": "application/json" }),
+          ...(expectedUserId !== undefined && { [EXPECTED_USER_HEADER]: expectedUserId }),
+        },
+        ...(body && { body: JSON.stringify(body) }),
         ...(signal && { signal }),
       });
     } catch (cause) {

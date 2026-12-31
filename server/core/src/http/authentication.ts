@@ -9,15 +9,26 @@ import type { AppDependencies } from "./dependencies.ts";
 import type { ActorEnvironment, UserEnvironment } from "./environment.ts";
 import { ApiFailure } from "./failure.ts";
 
+export const EXPECTED_USER_HEADER = "x-opendesk-expected-user";
+
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+const accountChanged = () =>
+  new ApiFailure("unauthorized", "The signed-in account changed. Reload and try again.");
 
 export function requireExpectedUser(
   expected: string | undefined,
   actual: string | undefined,
 ): void {
-  if (expected !== undefined && expected !== actual) {
-    throw new ApiFailure("unauthorized", "The signed-in account changed. Reload and try again.");
-  }
+  if (expected !== undefined && expected !== actual) throw accountChanged();
+}
+
+export function refuseOtherUser(context: Context, user: SignedInUser): Response | null {
+  const expected = context.req.header(EXPECTED_USER_HEADER);
+  if (expected === undefined || expected === user.userId) return null;
+  return accountChanged().toResponse(
+    user.renewedCookies.map((cookie): [string, string] => ["set-cookie", cookie]),
+  );
 }
 
 export function readBearer(context: Context): string | null {
@@ -98,11 +109,15 @@ export function requireActor(
   return async (context, next) => {
     const token = readBearer(context);
     if (token) {
-      context.set("actor", await authenticateProject(dependencies, token));
+      const actor = await authenticateProject(dependencies, token);
+      requireExpectedUser(context.req.header(EXPECTED_USER_HEADER), undefined);
+      context.set("actor", actor);
       await next();
       return;
     }
     const user = await authenticateUser(context, auth, publicOrigin);
+    const refusal = refuseOtherUser(context, user);
+    if (refusal) return refusal;
     context.set("actor", { kind: "user", userId: user.userId });
     await next();
     keepSignedIn(context, user);
@@ -116,6 +131,8 @@ export function requireUser(
   const { publicOrigin } = dependencies.configuration;
   return async (context, next) => {
     const user = await authenticateUser(context, auth, publicOrigin);
+    const refusal = refuseOtherUser(context, user);
+    if (refusal) return refusal;
     context.set("userId", user.userId);
     context.set("sessionId", user.sessionId);
     await next();

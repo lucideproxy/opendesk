@@ -1,11 +1,11 @@
 import { Device as RegisteredDevice, Id, Machine } from "@opendesk/protocol";
-import { array, type InferOutput, is, object, string, unknown } from "valibot";
+import { array, type GenericSchema, type InferOutput, is, object, string, unknown } from "valibot";
 import { connect, type Session } from "../connect.ts";
 import type { Device, openDevice } from "../device/device.ts";
 import { OpenDeskError } from "../errors.ts";
 import { prepareHostSignIn, type PairedMachine } from "../pairing/claim-pairing.ts";
 import type { ConnectOptions } from "../session/options.ts";
-import { type AccountApi, NoContent, type RequestOptions } from "./api.ts";
+import { type AccountApi, type Call, NoContent, type RequestOptions } from "./api.ts";
 
 const REGISTRATION_TIMEOUT_MS = 20_000;
 
@@ -52,7 +52,7 @@ export class SignedInAccount implements Account {
 
   async listMachines(options: RequestOptions = {}): Promise<Machine[]> {
     this.requireSignedIn();
-    return this.api.request({
+    return this.request({
       method: "GET",
       path: "api/machines",
       schema: array(Machine),
@@ -66,7 +66,7 @@ export class SignedInAccount implements Account {
     options: RequestOptions = {},
   ): Promise<Machine> {
     this.requireSignedIn();
-    return this.api.request({
+    return this.request({
       method: "PATCH",
       path: machinePath(machineId),
       body: { name },
@@ -132,7 +132,7 @@ export class SignedInAccount implements Account {
 
   async signOut(options: RequestOptions = {}): Promise<void> {
     if (this.signedOut) return;
-    await this.api.request({
+    await this.request({
       method: "POST",
       path: "api/auth/sign-out",
       body: {},
@@ -142,14 +142,20 @@ export class SignedInAccount implements Account {
     this.signedOut = true;
   }
 
+  private request<const Schema extends GenericSchema>(
+    call: Call<Schema>,
+  ): Promise<InferOutput<Schema>> {
+    return this.api.request({ ...call, expectedUserId: this.user.id });
+  }
+
   private async delete(path: string, options: RequestOptions): Promise<void> {
     this.requireSignedIn();
-    await this.api.request({ method: "DELETE", path, schema: NoContent, options });
+    await this.request({ method: "DELETE", path, schema: NoContent, options });
   }
 
   private async register(): Promise<Device> {
     const device = await this.open(this.user.id);
-    await this.api.request({
+    await this.request({
       method: "POST",
       path: "api/devices",
       body: {

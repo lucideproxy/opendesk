@@ -31,6 +31,7 @@ const LABEL = "Wall display";
 const NativeSocket = globalThis.WebSocket;
 
 let server: ContractServer;
+let browsers = 0;
 let page: Page;
 let sessions: Session[];
 
@@ -65,9 +66,12 @@ afterEach(() => {
 
 function cookieFetch(origin = PUBLIC_ORIGIN): Fetch {
   const cookies = new Map<string, string>();
+  browsers += 1;
+  const address = Object.entries(server.clientHeaders(`10.0.0.${browsers}`));
   return async (url, init) => {
     const headers = new Headers(init.headers);
     headers.set("origin", origin);
+    for (const [name, value] of address) headers.set(name, value);
     headers.set("cookie", Array.from(cookies, ([name, value]) => `${name}=${value}`).join("; "));
     const response = await fetch(new URL(url.pathname, server.baseUrl), { ...init, headers });
     for (const line of response.headers.getSetCookie()) {
@@ -154,6 +158,44 @@ test("switching accounts in another tab cannot redirect a computer approval", as
   expect((await other.listMachines()).map(({ id }) => id)).toEqual([second.host.machineId]);
   current = firstTab;
   expect(await pending.approve()).toEqual(host.identity);
+});
+
+test("switching accounts in another tab leaves the other account alone", async () => {
+  const first = await signUpWithHost();
+  const second = await signUpWithHost();
+  const firstTab = cookieFetch();
+  const secondTab = cookieFetch();
+  let current = firstTab;
+  const client = clientWith((url, init) => current(url, init));
+  const account = await client.signIn(first.credentials);
+  current = secondTab;
+  const other = await client.signIn(second.credentials);
+  const { machineId } = second.host;
+  for (const attempt of [
+    () => account.listMachines(),
+    () => account.renameMachine(machineId, "Taken"),
+    () => account.endSessions(machineId),
+    () => account.removeMachine(machineId),
+    () => account.signOut(),
+  ]) {
+    await expect(attempt()).rejects.toMatchObject({ code: "unauthorized" });
+  }
+  expect((await client.getAccount())?.user).toEqual(other.user);
+  expect(await other.listMachines()).toMatchObject([{ id: machineId, name: "Studio Mac" }]);
+
+  current = firstTab;
+  expect((await account.listMachines()).map(({ id }) => id)).toEqual([first.host.machineId]);
+  await account.signOut();
+  expect(await client.getAccount()).toBeNull();
+});
+
+test("signing out succeeds when the sign-in already ended elsewhere", async () => {
+  const { credentials } = await signUpWithHost();
+  const fetch = cookieFetch();
+  const account = await clientWith(fetch).signIn(credentials);
+  await (await clientWith(fetch).getAccount())?.signOut();
+  await account.signOut();
+  await expect(account.listMachines()).rejects.toMatchObject({ code: "unauthorized" });
 });
 
 function open(account: Account, host: Host, viewOnly?: boolean): Session {
