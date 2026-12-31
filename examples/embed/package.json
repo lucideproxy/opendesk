@@ -14,7 +14,7 @@
   "dependencies": {
     "@opendesk/client": "workspace:*",
     "@opendesk/react": "workspace:*",
-    "hono": "5.0.5",
+    "hono": "5.0.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "valibot": "1.6.0"
