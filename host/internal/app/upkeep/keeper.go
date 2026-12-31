@@ -201,6 +201,15 @@ func (k *Keeper) finishDownload(ctx context.Context, got result) {
 		k.giveUp(got.err)
 		return
 	}
+	previous := k.saved.Attempted
+	k.saved.Attempted = k.found.Version
+	k.save()
+	if k.unsaved != nil {
+		k.saved.Attempted = previous
+		k.waiting = false
+		k.discard(got.path)
+		return
+	}
 	k.installing = true
 	k.show()
 	err := k.config.Install(ctx, got.path)
@@ -212,12 +221,12 @@ func (k *Keeper) finishDownload(ctx context.Context, got result) {
 	case err != nil && ctx.Err() != nil:
 		return
 	case errors.Is(err, ErrInUse):
+		k.saved.Attempted = previous
+		k.save()
 		k.interrupted()
 		k.awaitQuiet()
 		return
 	}
-	k.saved.Attempted = k.found.Version
-	k.save()
 	if err != nil {
 		k.giveUp(err)
 		return

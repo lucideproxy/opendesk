@@ -469,3 +469,30 @@ func TestAnUnsavedSettingIsAProblemUntilItIsSaved(t *testing.T) {
 		r.expect(t, tray.UpdateCurrent, "")
 	})
 }
+
+func TestAutomaticInstallRequiresAPersistedAttempt(t *testing.T) {
+	inBubble(t, func(t *testing.T, r *rig) {
+		r.launch(t)
+		r.choose(func() { r.SetAutomatic(true) })
+		r.wait(quietPeriod)
+		r.expect(t, tray.UpdateDownloading, "")
+		if err := os.Remove(r.recordPath()); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Mkdir(r.recordPath(), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		r.wait(downloadTime)
+		r.expect(t, tray.UpdateAvailable, "isn't saved")
+		r.expectCounts(t, 1, 1, 0)
+		r.expectQuits(t, 0)
+		r.expectNoLeftovers(t)
+		if err := os.Remove(r.recordPath()); err != nil {
+			t.Fatal(err)
+		}
+		r.choose(r.Install)
+		r.wait(downloadTime)
+		r.expectCounts(t, 1, 2, 1)
+		r.expectQuits(t, 1)
+	})
+}

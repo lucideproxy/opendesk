@@ -72,10 +72,13 @@ func (h *Host) installUpdate(ctx context.Context, path string) error {
 	if h.board.isConnected() {
 		return upkeep.ErrInUse
 	}
-	wasServing := h.connection.Load() != nil
+	current := h.connection.Load()
+	if current != nil && !current.manager.StopIfIdle() {
+		return upkeep.ErrInUse
+	}
 	h.disconnectForGood()
 	err := h.updates.install(ctx, path)
-	if err != nil && wasServing {
+	if err != nil && current != nil {
 		h.connect(h.machine)
 	}
 	return err

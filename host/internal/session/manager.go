@@ -25,6 +25,7 @@ type Manager struct {
 	config       Config
 	events       chan func()
 	stopped      chan struct{}
+	retiring     bool
 	closing      sync.WaitGroup
 	routeTimeout time.Duration
 	active       *attempt
@@ -49,16 +50,30 @@ func NewManager(config Config) *Manager {
 }
 
 func (m *Manager) Run(ctx context.Context) {
-	for {
+	for !m.retiring {
 		select {
 		case <-ctx.Done():
-			m.endAll()
-			close(m.stopped)
-			m.closing.Wait()
-			return
+			m.retiring = true
 		case event := <-m.events:
 			event()
 		}
+	}
+	m.endAll()
+	close(m.stopped)
+	m.closing.Wait()
+}
+
+func (m *Manager) StopIfIdle() bool {
+	result := make(chan bool, 1)
+	m.post(func() {
+		m.retiring = m.active == nil && len(m.pending) == 0 && len(m.waiting) == 0 && m.saves == 0
+		result <- m.retiring
+	})
+	select {
+	case stopped := <-result:
+		return stopped
+	case <-m.stopped:
+		return true
 	}
 }
 
