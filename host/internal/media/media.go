@@ -7,8 +7,9 @@ import (
 )
 
 var (
-	ErrPermission  = errors.New("screen capture permission is missing")
-	ErrUnavailable = errors.New("screen capture is unavailable")
+	ErrStoppedByUser = errors.New("screen sharing was stopped on the computer")
+	ErrPermission    = errors.New("screen capture permission is missing")
+	ErrUnavailable   = errors.New("screen capture is unavailable")
 )
 
 type Size struct {

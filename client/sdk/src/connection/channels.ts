@@ -28,11 +28,23 @@ export class Channels {
   }
 
   sendControl(message: ControlFromViewer): void {
-    if (this.control?.readyState === "open") this.control.send(JSON.stringify(message));
+    if (this.control?.readyState !== "open" || this.signal.aborted) return;
+    try {
+      this.control.send(JSON.stringify(message));
+    } catch {
+      this.control = null;
+      this.handlers.closed();
+    }
   }
 
   sendPointer(packet: Uint8Array<ArrayBuffer>): void {
-    if (this.pointer?.readyState === "open") this.pointer.send(packet);
+    if (this.pointer?.readyState !== "open" || this.signal.aborted) return;
+    try {
+      this.pointer.send(packet);
+    } catch {
+      this.pointer = null;
+      this.handlers.closed();
+    }
   }
 
   private adoptPointer(channel: RTCDataChannel): void {

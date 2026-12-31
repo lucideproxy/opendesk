@@ -21,7 +21,7 @@ import (
 )
 
 var (
-	errStoppedByUser = fmt.Errorf("%w: screen sharing was stopped on the computer", media.ErrUnavailable)
+	errStoppedByUser = fmt.Errorf("%w: %w", media.ErrUnavailable, media.ErrStoppedByUser)
 	errNoDisplay     = fmt.Errorf("%w: no display was found", media.ErrUnavailable)
 )
 

@@ -33,6 +33,7 @@ export const OPUS_SDP =
   "m=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=rtpmap:111 opus/48000/2\r\na=fmtp:111 minptime=10;useinbandfec=1\r\n";
 
 export class FakePeerConnection extends EventTarget {
+  static requireOriginalAnswer = false;
   static created: FakePeerConnection[] = [];
 
   connectionState: RTCPeerConnectionState = "new";
@@ -76,6 +77,11 @@ export class FakePeerConnection extends EventTarget {
   }
 
   setLocalDescription(description: RTCSessionDescriptionInit): Promise<void> {
+    if (FakePeerConnection.requireOriginalAnswer && description.sdp?.includes("stereo=1")) {
+      return Promise.reject(
+        new DOMException("browser requires the original answer", "InvalidModificationError"),
+      );
+    }
     this.localDescription = description;
     this.offerCandidate("candidate:9 1 udp 1 192.0.2.9 9 typ host");
     return Promise.resolve();
@@ -112,6 +118,7 @@ export class FakePeerConnection extends EventTarget {
   }
 
   static reset(): void {
+    FakePeerConnection.requireOriginalAnswer = false;
     FakePeerConnection.created = [];
   }
 }

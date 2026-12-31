@@ -366,14 +366,22 @@ export class Peer {
     this.hasRemoteDescription = true;
     for (const candidate of this.remoteCandidates.splice(0)) this.addCandidate(candidate);
     const answer = await connection.createAnswer();
-    const sdp = withStereoSound(answer.sdp ?? "");
+    const original = answer.sdp ?? "";
+    let sdp = withStereoSound(original);
+    try {
+      await connection.setLocalDescription({ type: "answer", sdp });
+    } catch (error) {
+      if (this.isOver() || sdp === original) throw error;
+      await connection.setLocalDescription(answer);
+      sdp = original;
+    }
+    if (this.isOver()) return;
     const signature = await signDescription(sessionKey, {
       ...identity,
       kind: "answer",
       challenge: offer.challenge,
       sdp,
     });
-    await connection.setLocalDescription({ type: "answer", sdp });
     if (this.isOver()) return;
     signaling.send({ type: "session.answer", sessionId, attempt, sdp, signature });
     this.hasAnswered = true;

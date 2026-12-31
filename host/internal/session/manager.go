@@ -2,12 +2,14 @@ package session
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"sync"
 	"time"
 
 	"github.com/pion/webrtc/v4"
 
+	"github.com/lucideproxy/opendesk/host/internal/media"
 	"github.com/lucideproxy/opendesk/host/internal/protocol"
 )
 
@@ -278,6 +280,15 @@ func (m *Manager) refuseChannel(a *attempt) {
 }
 
 func (m *Manager) captureFailed(a *attempt, err error) {
+	if errors.Is(err, media.ErrStoppedByUser) {
+		m.ended.add(a.viewer.ViewerKey, protocol.EndHostStopped)
+		for _, attempt := range m.attempts() {
+			if attempt.viewer.ViewerKey == a.viewer.ViewerKey {
+				m.end(attempt, protocol.EndHostStopped)
+			}
+		}
+		return
+	}
 	if m.active != a {
 		return
 	}

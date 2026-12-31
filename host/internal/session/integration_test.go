@@ -396,6 +396,16 @@ func TestAViewerDisconnectedAtTheComputerStaysOut(t *testing.T) {
 	v.expectEnd(protocol.EndHostStopped)
 }
 
+func TestStoppingScreenSharingPreventsAnAutomaticReconnect(t *testing.T) {
+	h := startHost(t)
+	v := h.newViewer(t, "user-1")
+	v.connect()
+	v.awaitVideo()
+	h.source(t, 0).failed <- media.ErrStoppedByUser
+	v.expectEnd(protocol.EndHostStopped)
+	v.comeBack().expectEnd(protocol.EndHostStopped)
+}
+
 func TestAnAnswerAfterBeingReplacedIsRefused(t *testing.T) {
 	h := startHost(t)
 	first, second := h.newViewer(t, "user-1"), h.newViewer(t, "user-1")

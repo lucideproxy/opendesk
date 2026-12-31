@@ -292,10 +292,14 @@ export class ViewerSession {
   }
 
   private leaveLive(): void {
-    this.live?.dispose();
+    const live = this.live;
     this.live = null;
-    this.peerChannels = null;
-    this.audio.detach();
+    try {
+      live?.dispose();
+    } finally {
+      this.peerChannels = null;
+      this.audio.detach();
+    }
   }
 
   private finish(failure: OpenDeskError): void {

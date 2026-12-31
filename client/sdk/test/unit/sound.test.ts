@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { withStereoSound } from "../../src/media/stereo-sound.ts";
 import type { SoundState } from "../../src/media/sound.ts";
+import { FakePeerConnection } from "./support/fake-peer.ts";
 import { until } from "./support/until.ts";
 import { setStage, type Viewer, type ViewOptions } from "./support/viewer.ts";
 
@@ -112,7 +113,33 @@ test("closing the session stops the sound for good", async () => {
   expect(viewer.session.sound.available).toBe(false);
 });
 
+test("a full control channel cannot keep sound and video alive after close", async () => {
+  const { viewer } = await listen();
+  viewer.session.setGamepad("xbox");
+  viewer.session.setMuted(false);
+  const peer = stage.host.peer;
+  let sent = false;
+  peer.control.send = () => {
+    sent = true;
+    throw new DOMException("channel full", "OperationError");
+  };
+  viewer.session.close();
+  expect(sent).toBe(true);
+  expect(viewer.session.state.status).toBe("closed");
+  expect(stage.page.sound.playing).toEqual([]);
+  expect(peer.connectionState).toBe("closed");
+});
+
 describe("stereo", () => {
+  test("signs the browser answer if stereo negotiation is refused", async () => {
+    FakePeerConnection.requireOriginalAnswer = true;
+    await listen();
+    const [sent] = stage.host.answers;
+    expect(sent?.sdp).toContain("opus/48000/2");
+    expect(sent?.sdp).not.toContain("stereo=1");
+    expect(stage.host.peer.localDescription?.sdp).toBe(sent?.sdp);
+  });
+
   test("is signed, applied and sent in the answer", async () => {
     await listen();
     const [sent] = stage.host.answers;
