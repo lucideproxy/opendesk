@@ -38,6 +38,11 @@ func (m *Matcher) fitMode(target *activeChange, size display.Size) error {
 }
 
 func (m *Matcher) show(target *activeChange, mode Mode) error {
+	if target.DPI.Original.Percent != 0 {
+		if _, err := m.readScale(target); err != nil {
+			m.log.Debug("couldn't check for a manual scale change before switching resolution", "error", err)
+		}
+	}
 	before, apply := target.Shown, m.system.Show
 	if mode == target.Original {
 		apply = m.system.PutBack

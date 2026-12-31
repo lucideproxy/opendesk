@@ -328,3 +328,24 @@ func TestResolutionMatchingContinuesWithAnUnreachableScale(t *testing.T) {
 		pc.expectRecord(t, false)
 	})
 }
+
+func TestManualScaleIsDetectedBeforeWindowsRecalculatesIt(t *testing.T) {
+	onPC(t, func(t *testing.T, pc *rig) {
+		wide := at(2560, 1661, 60)
+		pc.shown[desk], pc.saved[desk] = wide, wide
+		pc.lowest, pc.percent, pc.maximum = 0, 150, 200
+		pc.applying = func() {
+			if pc.shown[desk] == wide {
+				pc.lowest, pc.percent = -1, 175
+			} else {
+				pc.lowest, pc.percent = 0, 100
+			}
+		}
+		opened := pc.open(t, sameSize)
+		pc.expect(t, native, "show 1920x1080", "scale 100")
+		pc.change(func() { pc.percent = 125 })
+		must(t, opened.Close())
+		pc.expect(t, wide, "put back 2560x1661")
+		pc.expectRecord(t, false)
+	})
+}
