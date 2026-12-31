@@ -1,12 +1,13 @@
-//go:build windows
-
 package windows
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/lucideproxy/opendesk/host/internal/cursor/shapes"
 )
+
+var errUnreadable = errors.New("the system cursor image could not be read")
 
 type pixels struct {
 	bgra          []byte

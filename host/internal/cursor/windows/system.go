@@ -42,6 +42,7 @@ type reading struct {
 	info     cursorInfo
 	scale    float64
 	failures int
+	checked  cursorCheck
 }
 
 func (s system) source() shapes.Source {
@@ -104,6 +105,6 @@ func (r *reading) draw(handle uintptr, into *shapes.Look) error {
 	if err != nil {
 		return err
 	}
-	scale := fittingScale(image.side(), r.scale, func() bool { return r.system.standard(handle) })
+	scale := fittingScale(image.side(), r.scale, func() bool { return r.checked.check(handle, r.system.standard) })
 	return image.look(scale, into)
 }

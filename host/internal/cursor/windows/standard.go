@@ -3,6 +3,7 @@ package windows
 import (
 	"slices"
 	"strings"
+	"time"
 )
 
 const standardSide = 32
@@ -29,4 +30,18 @@ func fittingScale(side int, displayScale float64, isStandard func() bool) float6
 		return made
 	}
 	return displayScale
+}
+
+type cursorCheck struct {
+	handle   uintptr
+	standard bool
+	expires  time.Time
+}
+
+func (c *cursorCheck) check(handle uintptr, lookup func(uintptr) bool) bool {
+	now := time.Now()
+	if handle != c.handle || !now.Before(c.expires) {
+		c.handle, c.standard, c.expires = handle, lookup(handle), now.Add(time.Second)
+	}
+	return c.standard
 }

@@ -3,14 +3,11 @@
 package windows
 
 import (
-	"errors"
 	"fmt"
 	"unsafe"
 
 	"github.com/lucideproxy/opendesk/host/internal/cursor/shapes"
 )
-
-var errUnreadable = errors.New("the system cursor image could not be read")
 
 func standardArrow() (uintptr, error) {
 	handle, _, err := loadCursor.Call(0, arrowCursor)
