@@ -17,6 +17,7 @@ function configure() {
       return readFileSync(file, "utf8");
     }
     const first = run();
+    expect(statSync(join(folder, "branding")).isDirectory()).toBe(true);
     expect(run() === first).toBe(true);
     if (process.platform !== "win32") expect(statSync(file).mode & 0o077).toBe(0);
     return readSettings(parseEnv(first));

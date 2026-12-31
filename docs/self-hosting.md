@@ -8,7 +8,7 @@ Run `bun install` and `bun scripts/build-selfhost.ts` from the repository root. 
 
 From that folder, run `bun configure.mjs` once to generate a private secret and local settings, then `bun opendesk.mjs`. Open [the local dashboard](http://127.0.0.1:8080) and create the first account. Running setup again leaves your existing settings intact. Keep `.env` and `data/` private and back them up. Only distribute a fresh build folder.
 
-This starts on loopback with direct connections only. To connect other machines, use [a reverse proxy](#behind-your-own-reverse-proxy) and the external HTTPS origin. The [branding settings](#your-own-name-logo-and-links) also work in the portable folder. For custom routes or a different dashboard, see [the server API](custom-server.md).
+This starts on loopback with direct connections only. To connect other machines, use [a reverse proxy](#behind-your-own-reverse-proxy) and the external HTTPS origin. For a proxy connecting from `127.0.0.1`, set `OPENDESK_TRUSTED_PROXIES=127.0.0.1` in the portable server’s `.env` and have the proxy append the client address to `X-Forwarded-For`. Only trust the actual proxy. The [branding settings](#your-own-name-logo-and-links) also work in the portable folder. For custom routes or a different dashboard, see [the server API](custom-server.md).
 
 ## What you need for Docker Compose
 
@@ -77,7 +77,7 @@ For example, to run it as Acme Remote:
 
    ```sh
    SERVER_NAME=Acme Remote
-   ACCENT_COLOR=#0a7d55
+   ACCENT_COLOR="#0a7d55"
    HELP_URL=https://help.example.com/remote
    WINDOWS_DOWNLOAD_URL=https://files.example.com/opendesk-setup.exe
    ```

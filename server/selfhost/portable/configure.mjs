@@ -1,6 +1,7 @@
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 
+mkdirSync(new URL("branding/", import.meta.url), { recursive: true });
 const settings = [
   "HOST=127.0.0.1",
   "PORT=8080",
