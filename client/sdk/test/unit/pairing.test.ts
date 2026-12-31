@@ -64,6 +64,26 @@ test("claims with the shared vectors and returns the proven host", async () => {
   ]);
 });
 
+test("a device with an expected account refuses an older unbound server", async () => {
+  const options = {
+    serverUrl: new URL("/desk", server.url),
+    code: pairing.printed,
+    issuer,
+    userId: "A",
+  };
+  await expect(claimPairing(options)).rejects.toMatchObject({ code: "server-outdated" });
+  expect(calls).toHaveLength(1);
+  answers["/desk/api/pairings/lookup"] = () =>
+    Response.json({
+      userId: "B",
+      pairingId: PAIRING_ID,
+      ...pairing.host,
+      hostProof: pairing.hostProof,
+    });
+  await expect(claimPairing(options)).rejects.toMatchObject({ code: "unauthorized" });
+  expect(calls).toHaveLength(2);
+});
+
 test("accepts every way of typing the code", async () => {
   for (const typed of pairing.typed) expect((await claim(typed)).hostKey).toBe(hostKey);
 });

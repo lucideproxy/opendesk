@@ -23,6 +23,7 @@ export const SESSION_ERROR_CODES = [
 export type SessionErrorCode = (typeof SESSION_ERROR_CODES)[number];
 export type WarningCode = "playback-blocked" | "sound-blocked" | "keyboard-lock-failed";
 export type SetupErrorCode =
+  | "server-outdated"
   | "invalid-options"
   | "insecure-context"
   | "invalid-code"

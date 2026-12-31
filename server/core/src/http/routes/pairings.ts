@@ -1,7 +1,7 @@
 import { randomId } from "@opendesk/grants";
 import {
   type ClaimPairingRequest,
-  ClaimPairingRequest as ClaimPairingSchema,
+  ComputerApproval,
   CreatePairingRequest,
   type CreatePairingResponse,
   LookupPairingRequest,
@@ -111,8 +111,9 @@ export function pairingRoutes(dependencies: AppDependencies, auth: Auth) {
   routes.post("/:id/claim", authenticated, async (context) => {
     const actor = context.get("actor");
     const pairingId = context.req.param("id");
-    const request = await readBody(context, ClaimPairingSchema);
-    requireExpectedUser(request.expectedUserId, actor.kind === "user" ? actor.userId : undefined);
+    const approval = await readBody(context, ComputerApproval);
+    requireExpectedUser(approval.expectedUserId, actor.kind === "user" ? actor.userId : undefined);
+    const request = "claim" in approval ? approval.claim : approval;
     await checkIssuer(database, actor, request, clock.now());
     const now = clock.now().getTime();
     const machineId = await claimMachine(database, { pairingId, actor, request, now });

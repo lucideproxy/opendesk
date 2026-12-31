@@ -15,13 +15,13 @@ const machine = {
   platform: "macos" as const,
 };
 
-async function pairingServer(claim?: () => Response) {
+async function pairingServer(claim?: () => Response, userId: string | null = "user-1") {
   const code = parseHostLogin(CODE);
   if (!code) throw new Error("test code is invalid");
   const hostProof = await proveHost(code, machine);
   return serve({
     "POST /api/pairings/lookup": () =>
-      json({ pairingId: "pairing-00000001", userId: "user-1", ...machine, hostProof }),
+      json({ pairingId: "pairing-00000001", ...(userId && { userId }), ...machine, hostProof }),
     "POST /api/devices": () => json({}, 201),
     "POST /api/pairings/pairing-00000001/claim": () =>
       claim ? claim() : json({ machineId: machine.machineId }),
@@ -69,13 +69,33 @@ describe("host sign-in", () => {
     ]);
     for (const call of calls) expect(call.body).toMatchObject({ expectedUserId: "user-1" });
     const registered = calls[1];
-    expect(registered?.body).toMatchObject({ proof: "proof-for:https://desk.example.com" });
+    expect(registered?.body).toMatchObject({
+      device: { proof: "proof-for:https://desk.example.com" },
+    });
     const claimed = calls.at(-1);
-    const body = claimed?.body as { issuerKey: string; claimProof: string };
+    if (!claimed) throw new Error("the dashboard made no claim");
+    const { claim: body } = claimed.body as { claim: { issuerKey: string; claimProof: string } };
     expect(body.issuerKey).toBe(DEVICE_KEY);
     const code = parseHostLogin(CODE);
     const claim = { ...machine, issuerKey: DEVICE_KEY, issuerKind: "device" as const };
     expect(code && (await verifyClaimProof(code, claim, body.claimProof))).toBe(true);
+  });
+
+  test("stops before registration when the server cannot bind an account", async () => {
+    const calls = await pairingServer(undefined, null);
+    await show();
+    await see("Update the server and dashboard");
+    expect(calls.map(({ path }) => path)).toEqual(["/api/pairings/lookup"]);
+    expect(text()).not.toContain("Studio Mac");
+  });
+
+  test("cannot approve an earlier preview after the account changes", async () => {
+    await pairingServer(() => refusal(401, "unauthorized"));
+    await show();
+    await see("Add Studio Mac?");
+    await click(button("Add computer"));
+    await see("Your session ended");
+    expect(text()).not.toContain("is ready");
   });
 
   test("cancelling makes no claim", async () => {

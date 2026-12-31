@@ -20,6 +20,7 @@ export type ViewerCredentials = { hostKey: string; getGrant: GetGrant };
 const EXPIRED =
   "This sign-in link has expired. Choose Sign In again on the computer you want to add.";
 const PAIRING_MESSAGES: ErrorMessages = {
+  "server-outdated": "Update the server and dashboard before adding a computer.",
   "invalid-code":
     "This sign-in link is invalid. Choose Sign In again on the computer you want to add.",
   "proof-failed": "We couldn't verify this computer. Start again from the app on that computer.",

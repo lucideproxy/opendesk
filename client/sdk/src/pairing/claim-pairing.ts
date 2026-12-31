@@ -21,6 +21,7 @@ export type ClaimPairingOptions = {
   serverUrl: string | URL;
   code: string;
   issuer: Issuer;
+  userId?: string | undefined;
   authorization?: string | undefined;
 };
 
@@ -35,7 +36,7 @@ export async function claimPairing(options: ClaimPairingOptions): Promise<Paired
   const { serverUrl, issuer, authorization } = options;
   const code = parsePairingCode(options.code);
   if (!code) throw new OpenDeskError("invalid-code", "The pairing code is not complete");
-  const pending = await preview({ serverUrl, authorization }, code);
+  const pending = await preview({ serverUrl, authorization }, code, options.userId);
   return pending.claim(issuer);
 }
 
@@ -72,6 +73,12 @@ async function preview(server: Server, code: PairingCode, expectedUserId?: strin
     body: { lookup: code.lookup, expectedUserId },
     schema: LookupPairingResponse,
   });
+  if (expectedUserId !== undefined && userId === undefined) {
+    throw new OpenDeskError(
+      "server-outdated",
+      "Update the server to add computers with an account",
+    );
+  }
   if (expectedUserId !== undefined && userId !== expectedUserId) {
     throw new OpenDeskError("unauthorized", "The server could not confirm the signed-in account");
   }
@@ -99,14 +106,13 @@ async function claim(
   const { machineId, hostKey } = machine;
   const identity = { machineId, hostKey, issuerKey: issuer.key, issuerKind: issuer.kind };
   const body: ClaimPairingRequest = {
-    expectedUserId,
     issuerKey: issuer.key,
     issuerKind: issuer.kind,
     claimProof: await proveClaim(code, identity),
   };
   const claimedId = await requestJson(server, {
     path: `api/pairings/${pairingId}/claim`,
-    body,
+    body: expectedUserId === undefined ? body : { expectedUserId, claim: body },
     schema: ClaimPairingResponse,
   }).then(
     (claimed) => claimed.machineId,

@@ -179,19 +179,20 @@ await account.signOut();
 
 `connect` returns the same session as the `connect` above and takes the same options, except for the address, the computer and the grant. With `viewOnly` it also signs a grant without `control`, so the host ignores input.
 
-| Method                             | What it does                                                                       |
-| ---------------------------------- | ---------------------------------------------------------------------------------- |
-| `desk.getServerConfig()`           | The server's name and routes, whether sign-up is open and whether it sends email   |
-| `desk.getAccount()`                | The account that's already signed in, or `null`                                    |
-| `desk.signIn({ email, password })` | Sign in                                                                            |
-| `account.listMachines()`           | Every computer of the account, and whether it's online                             |
-| `account.renameMachine(id, name)`  | Rename a computer                                                                  |
-| `account.endSessions(id)`          | Disconnect everyone from a computer and keep it paired                             |
-| `account.removeMachine(id)`        | Unpair a computer                                                                  |
-| `account.registerBrowser()`        | Register this browser's key and return its `Device`. `connect` does it when needed |
-| `account.signOut()`                | Sign out, which also ends the sessions this browser has open                       |
+| Method                              | What it does                                                                       |
+| ----------------------------------- | ---------------------------------------------------------------------------------- |
+| `desk.getServerConfig()`            | The server's name and routes, whether sign-up is open and whether it sends email   |
+| `desk.getAccount()`                 | The account that's already signed in, or `null`                                    |
+| `desk.signIn({ email, password })`  | Sign in                                                                            |
+| `account.listMachines()`            | Every computer of the account, and whether it's online                             |
+| `account.renameMachine(id, name)`   | Rename a computer                                                                  |
+| `account.endSessions(id)`           | Disconnect everyone from a computer and keep it paired                             |
+| `account.removeMachine(id)`         | Unpair a computer                                                                  |
+| `account.previewComputer(fragment)` | Verify the host and return its details and an explicit approval action             |
+| `account.registerBrowser()`         | Register this browser's key and return its `Device`. `connect` does it when needed |
+| `account.signOut()`                 | Sign out, which also ends the sessions this browser has open                       |
 
-`label` is the name people see for this browser in the dashboard and on the computer. To pair a computer, pass the `publicKey` of the `Device` from `registerBrowser()` to [`claimPairing`](#pair-a-computer).
+`label` is the name people see for this browser in the dashboard and on the computer. To add a computer to the account, use `account.previewComputer(fragment)` and wait for the user to approve it. Reserve [`claimPairing`](#pair-a-computer) for project integrations. If you still use that method with a device code, pass `userId: device.userId` to bind both requests to that account.
 
 **Cancelling:** every method that talks to the server, apart from `registerBrowser`, takes `{ signal }` last and rejects with the signal's reason. There's no timeout unless you pass one, such as `AbortSignal.timeout(10_000)`. To cancel a connection, close its session.
 
@@ -208,14 +209,18 @@ import { connect } from "@opendesk/client";
 import { openDevice } from "@opendesk/client/device";
 
 const device = await openDevice(userId);
-await fetch("/api/devices", {
+const registration = await fetch("/api/devices", {
   method: "POST",
   headers: { "content-type": "application/json" },
   body: JSON.stringify({
-    proof: await device.proveKey("https://desk.example.com"),
-    label: "Work laptop",
+    expectedUserId: device.userId,
+    device: {
+      proof: await device.proveKey("https://desk.example.com"),
+      label: "Work laptop",
+    },
   }),
 });
+if (!registration.ok) throw new Error("Sign in again and check your server version");
 
 const session = connect({
   serverUrl: "https://desk.example.com",
@@ -234,6 +239,8 @@ const session = connect({
 `GET /api/machines` lists the account's computers, each with its `id` and the `hostKey` to connect with. Show `device.fingerprint` to people, so they can compare it with the one the host lists for this browser.
 
 ## Add a computer to an account
+
+Upgrade the server before updating the viewer. The new registration and approval requests require a server that checks the expected user. A preview on an older server reports `server-outdated`. After an account change, discard the previous preview and ask again on the new account.
 
 Serve a page at `/add` on the configured host origin. When the host opens it, remove the private fragment from history immediately and keep it in memory through sign-in. Never log or send the fragment to your backend. Show both the verified computer and account to the user and wait for explicit approval.
 

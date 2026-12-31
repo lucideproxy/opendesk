@@ -154,8 +154,7 @@ export class SignedInAccount implements Account {
       path: "api/devices",
       body: {
         expectedUserId: this.user.id,
-        proof: await device.proveKey(this.api.serverUrl),
-        label: this.label,
+        device: { proof: await device.proveKey(this.api.serverUrl), label: this.label },
       },
       schema: RegisteredDevice,
       options: { signal: AbortSignal.timeout(REGISTRATION_TIMEOUT_MS) },

@@ -40,7 +40,8 @@ export const CreatePairingResponse = v.object({
   expiresAt: v.number(),
 });
 
-const ExpectedUser = v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(256)));
+const UserId = v.pipe(v.string(), v.minLength(1), v.maxLength(256));
+const ExpectedUser = v.optional(UserId);
 
 export const LookupPairingRequest = v.object({ lookup: Lookup, expectedUserId: ExpectedUser });
 export const LookupPairingResponse = v.object({
@@ -59,6 +60,10 @@ export const ClaimPairingRequest = v.object({
   issuerKind: IssuerKind,
   claimProof: Digest,
 });
+export const ComputerApproval = v.union([
+  v.object({ expectedUserId: UserId, claim: ClaimPairingRequest }),
+  ClaimPairingRequest,
+]);
 export const ClaimPairingResponse = v.object({ machineId: Id });
 
 export const PairingStatus = v.variant("status", [
@@ -88,6 +93,11 @@ export const RegisterDeviceRequest = v.object({
   label: Label,
   expectedUserId: ExpectedUser,
 });
+
+export const BrowserRegistration = v.union([
+  v.object({ expectedUserId: UserId, device: RegisterDeviceRequest }),
+  RegisterDeviceRequest,
+]);
 
 export const Project = v.object({ key: PublicKey, name: Label, createdAt: v.number() });
 export const RegisterProjectRequest = v.object({ proof: Token, name: Label });

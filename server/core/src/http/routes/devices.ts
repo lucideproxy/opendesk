@@ -1,4 +1,4 @@
-import { PublicKey, RegisterDeviceRequest } from "@opendesk/protocol";
+import { BrowserRegistration, PublicKey } from "@opendesk/protocol";
 import { Hono } from "hono";
 import type { Auth } from "../../auth/auth.ts";
 import { signOutBrowser } from "../../auth/browser-access.ts";
@@ -20,8 +20,9 @@ export function deviceRoutes(dependencies: AppDependencies, auth: Auth) {
   });
 
   routes.post("/", async (context) => {
-    const { proof, label, expectedUserId } = await readBody(context, RegisterDeviceRequest);
-    requireExpectedUser(expectedUserId, context.get("userId"));
+    const registration = await readBody(context, BrowserRegistration);
+    requireExpectedUser(registration.expectedUserId, context.get("userId"));
+    const { proof, label } = "device" in registration ? registration.device : registration;
     const key = await requireKeyProof(dependencies, proof);
     const createdAt = clock.now().getTime();
     const sessionId = context.get("sessionId");

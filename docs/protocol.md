@@ -53,11 +53,13 @@ claimProof = HMAC-SHA256(pairKey, "claim\n" + machineId + "\n" + hostKey + "\n" 
 3. The claimer sends `issuerKey`, `issuerKind` and `claimProof` to `POST /api/pairings/:id/claim`.
 4. The host polls `GET /api/pairings/:id`, checks `claimProof`, and pins the issuer. After a bad proof the host trusts nobody and starts again with a new `machineId`, code and pairing, because the server has already registered the old one.
 
+When adding a computer to an account, send `{ lookup, expectedUserId }`. The server checks the user against the session cookie and returns `userId` with the preview. Reject a missing or different user before asking for approval. Send the approval as `{ expectedUserId, claim: { issuerKey, issuerKind, claimProof } }`. A changed session user returns 401 before the claim is written. The nested request also prevents older servers from accepting an approval without checking the account. Project integrations keep the original flat request.
+
 A pairing lasts 5 minutes and can be claimed once. If someone else claims a code first, `claim` answers 409 and the claimer tells the user to remove that access on the host and pair again. A claimer that never got the answer to its own claim looks for the `machineId` and `hostKey` in `GET /api/machines` instead of claiming again. After pairing, the host shows who got access, with the fingerprint of the key.
 
 ## Registering keys
 
-`POST /api/devices` takes `proof` and `label`, and `POST /api/projects` takes `proof` and `name`. The proof is an `opendesk-key+jwt` signed by the key itself, and the server reads the key from it. A bad or expired proof answers 400. Without that, anyone could register someone else's project key first and lock its owner out. A backend prints its proof with a script, and its owner pastes it into the dashboard within 5 minutes.
+`POST /api/devices` takes `{ expectedUserId, device: { proof, label } }` from the dashboard and account SDK. It checks the cookie user before storing the browser key. The flat `{ proof, label }` request remains supported for older clients and has no account check beyond the session cookie. `POST /api/projects` takes `proof` and `name`. The proof is an `opendesk-key+jwt` signed by the key itself, and the server reads the key from it. A bad or expired proof answers 400. Without that, anyone could register someone else's project key first and lock its owner out. A backend prints its proof with a script, and its owner pastes it into the dashboard within 5 minutes.
 
 ## Signed-in browsers
 
