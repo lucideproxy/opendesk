@@ -4,7 +4,7 @@ import type { Clock } from "./clock.ts";
 import type { Log } from "./log.ts";
 import { sha256 } from "./secrets.ts";
 
-export const SECURITY_EVENT_MODES = ["off", "anonymous", "ip"] as const;
+export const SECURITY_EVENT_MODES = ["off", "hashed", "ip"] as const;
 export type SecurityEventMode = (typeof SECURITY_EVENT_MODES)[number];
 
 const PERIOD_MS = 60_000;

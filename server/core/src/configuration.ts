@@ -142,7 +142,7 @@ const EXPECTED: Partial<Record<string, string>> = {
   WINDOWS_DOWNLOAD_URL: LINK_FORMAT,
   COTURN_URLS: URL_LIMIT,
   STUN_URLS: URL_LIMIT,
-  SECURITY_EVENTS: "must be off, anonymous or ip",
+  SECURITY_EVENTS: "must be off, hashed or ip",
 };
 
 function parseEnvironment(source: Record<string, unknown>): Environment {

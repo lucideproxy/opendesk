@@ -100,9 +100,9 @@ describe("recorded entries", () => {
   });
 
   test("keep an address only in ip mode and only if it is one", () => {
-    const anonymous = createRecorder("anonymous");
-    anonymous.events.record({ ...admitted, address: "192.0.2.1" });
-    expect(JSON.stringify(anonymous.entries)).not.toContain("192.0.2.1");
+    const hashed = createRecorder("hashed");
+    hashed.events.record({ ...admitted, address: "192.0.2.1" });
+    expect(JSON.stringify(hashed.entries)).not.toContain("192.0.2.1");
 
     const { events } = createRecorder("ip");
     expect(events.loggableAddress("192.0.2.1")).toBe("192.0.2.1");
@@ -135,7 +135,7 @@ describe("recorded entries", () => {
   });
 
   test("stop at a limit per source and start again a minute later", () => {
-    const { entries, clock, events } = createRecorder("anonymous");
+    const { entries, clock, events } = createRecorder("hashed");
     const attempt = () => {
       for (let count = 0; count < MAX_EVENTS_PER_SOURCE + 20; count += 1) events.record(admitted);
     };
@@ -153,7 +153,7 @@ describe("recorded entries", () => {
   });
 
   test("stop at a limit per kind, which leaves room for the other kinds", () => {
-    const { entries, events } = createRecorder("anonymous");
+    const { entries, events } = createRecorder("hashed");
     const limited = { event: "auth.sign-in", outcome: "rate-limited" } as const;
     for (let source = 0; source < MAX_EVENTS_PER_KIND + 50; source += 1) {
       events.record({ ...limited, source: String(source) });
@@ -181,7 +181,7 @@ describe("the server", () => {
   });
 
   test("ties sign-up, sign-in, viewing and routes to one pseudonymous user", async () => {
-    const running = await start("anonymous");
+    const running = await start("hashed");
     const address = "198.51.100.7";
     const client = new ApiClient(running.server, running.server.clientHeaders(address));
     const account = { name: "Ada Private", email: randomEmail(), password: PASSWORD };
@@ -231,7 +231,7 @@ describe("the server", () => {
   });
 
   test("tells project users apart and keeps their names out", async () => {
-    const running = await start("anonymous");
+    const running = await start("hashed");
     const owner = new ApiClient(running.server);
     const account = { name: "Ada", email: randomEmail(), password: PASSWORD };
     const ownerId = userIdOf((await owner.post(SIGN_UP, account)).body);
@@ -250,7 +250,7 @@ describe("the server", () => {
   });
 
   test("records failed sign-ins and one line for a rate-limited address", async () => {
-    const running = await start("anonymous");
+    const running = await start("hashed");
     const client = new ApiClient(running.server);
     const attempt = { email: randomEmail(), password: PASSWORD };
     const statuses: number[] = [];
@@ -268,7 +268,7 @@ describe("the server", () => {
   });
 
   test("records a malformed body without repeating it", async () => {
-    const running = await start("anonymous");
+    const running = await start("hashed");
     const client = new ApiClient(running.server);
     const reply = await client.send("POST", SIGN_IN, "private-text", {
       "content-type": "text/plain",
@@ -279,7 +279,7 @@ describe("the server", () => {
   });
 
   test("does not count a repeated sign-up as an account, and answers it the same", async () => {
-    const running = await start("anonymous", true);
+    const running = await start("hashed", true);
     const client = new ApiClient(running.server);
     const account = { name: "Ada", email: randomEmail(), password: PASSWORD };
     const first = await client.post(SIGN_UP, account);

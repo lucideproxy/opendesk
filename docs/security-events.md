@@ -9,10 +9,10 @@ Set `SECURITY_EVENTS` in `deploy/.env` or the portable server's `.env`, or in `v
 | Value       | What it writes                                                        |
 | ----------- | --------------------------------------------------------------------- |
 | `off`       | Nothing. This is the default                                          |
-| `anonymous` | Events with hashed user and account identifiers, without IP addresses |
+| `hashed` | Events with hashed user and account identifiers, without IP addresses |
 | `ip`        | The same, plus the client's IP address where the table below says so  |
 
-Any other value stops the server from starting. `anonymous` means there's no address or name in the line. The hashes still follow one person across events, so treat the log as pseudonymous personal data.
+Any other value stops the server from starting. `hashed` means there's no address or name in the line. The hashes still follow one person across events, so treat the log as pseudonymous personal data.
 
 ## Events
 
@@ -88,11 +88,11 @@ On Cloudflare, open the Worker's logs, filter on `event` and `outcome`, and coun
 
 ## Tell people and delete it soon
 
-Use `anonymous` unless you need addresses to act on abuse, and go back to it afterwards. Before turning on either mode on a public server, say in your privacy notice what you record, why, for how long and who can read it. For example:
+Use `hashed` unless you need addresses to act on abuse, and go back to it afterwards. Before turning on either mode on a public server, say in your privacy notice what you record, why, for how long and who can read it. For example:
 
 > We log sign-ins, sign-ups and remote sessions with a pseudonymous identifier and your IP address to prevent abuse and count use. We delete these logs after 7 days. We don't log what's on your screen or what you type.
 
-Remove the address from that text in `anonymous` mode, and check which rules apply to you.
+Remove the address from that text in `hashed` mode, and check which rules apply to you.
 
 Keep the log for a few days, 7 at most unless you're investigating something, and limit who can read it. OpenDesk doesn't delete log lines itself, and deleting an account doesn't remove its earlier lines.
 
