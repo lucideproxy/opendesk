@@ -91,7 +91,10 @@ func settings() []Sample {
 			ID: fmt.Sprint(index), Name: fmt.Sprintf("Browser %d", index+1), Fingerprint: "AB12 CD34 EF56 7890", AddedAt: added,
 		})
 	}
+	unsaved := paired
+	unsaved.CanShareSound, unsaved.SoundUnsaved = true, "The sound setting isn't saved: access is denied (0x80070005)."
 	return []Sample{
+		{Name: "settings-sound-unsaved", Settings: true, State: unsaved},
 		{Name: "settings", Settings: true, State: paired},
 		{Name: "settings-crowded", Settings: true, State: crowded},
 		{Name: "settings-empty", Settings: true, State: tray.State{Server: Server, CanChangeServer: true, CanStartAtLogin: true}},

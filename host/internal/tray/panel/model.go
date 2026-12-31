@@ -15,6 +15,7 @@ const (
 	CommandSetStartAtLogin
 	CommandSetVirtualMonitor
 	CommandSetSoundSharing
+	CommandSaveSoundSharing
 	CommandCopy
 	CommandAskServer
 	CommandCancelServer

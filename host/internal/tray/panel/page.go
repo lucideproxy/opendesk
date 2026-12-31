@@ -264,14 +264,7 @@ func generalCard(words Words, state tray.State) Card {
 			Buttons: []Button{{Command: CommandSetVirtualMonitor, Payload: strconv.FormatBool(!state.VirtualMonitor)}},
 		})
 	}
-	if state.CanShareSound {
-		content = append(content, Block{
-			Kind: KindSwitch, Text: "Share sound",
-			Detail:  "Lets viewers hear what " + words.ThisMachine + " plays, never its microphone.",
-			On:      state.SoundSharing,
-			Buttons: []Button{{Command: CommandSetSoundSharing, Payload: strconv.FormatBool(!state.SoundSharing)}},
-		})
-	}
+	content = append(content, soundBlocks(words, state)...)
 	server := Block{Kind: KindRow, Text: "Server", Detail: hostName(state.Server)}
 	if state.Server == "" {
 		server.Detail = "Not set"
@@ -280,6 +273,25 @@ func generalCard(words Words, state tray.State) Card {
 		server.Buttons = []Button{{Title: "Change…", Command: CommandAskServer, Style: StylePlain}}
 	}
 	return append(content, server)
+}
+
+func soundBlocks(words Words, state tray.State) Card {
+	if !state.CanShareSound {
+		return nil
+	}
+	content := Card{{
+		Kind: KindSwitch, Text: "Share sound",
+		Detail:  "Lets viewers hear what " + words.ThisMachine + " plays, never its microphone.",
+		On:      state.SoundSharing,
+		Buttons: []Button{{Command: CommandSetSoundSharing, Payload: strconv.FormatBool(!state.SoundSharing)}},
+	}}
+	if text := Printable(state.SoundUnsaved); text != "" {
+		content = append(content,
+			Block{Kind: KindProblem, Text: text},
+			Block{Kind: KindButtons, Buttons: []Button{{Title: "Try Again", Command: CommandSaveSoundSharing, Style: StylePlain}}},
+		)
+	}
+	return content
 }
 
 func accessCard(words Words, state tray.State) Card {

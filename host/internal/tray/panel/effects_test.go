@@ -85,6 +85,12 @@ func TestUnpairingNeedsConfirmation(t *testing.T) {
 	}
 }
 
+func TestSavingTheSoundSettingAgainCannotChangeIt(t *testing.T) {
+	r := paneltest.NewRecorder()
+	r.Effects(words).Perform(panel.CommandSaveSoundSharing, "true", tray.State{})
+	r.Expect(t, "save sound sharing")
+}
+
 func TestCommandsWithoutAnActionDoNothing(t *testing.T) {
 	quiet := paneltest.NewRecorder().Effects(words)
 	quiet.Actions = tray.Actions{}
@@ -92,7 +98,7 @@ func TestCommandsWithoutAnActionDoNothing(t *testing.T) {
 	for _, chosen := range []panel.Command{
 		panel.CommandPair, panel.CommandStartOver, panel.CommandUnpair, panel.CommandDisconnect,
 		panel.CommandRemoveAccess, panel.CommandDismissNotice, panel.CommandSetStartAtLogin, panel.CommandSetVirtualMonitor,
-		panel.CommandSetSoundSharing, panel.CommandQuit, panel.CommandNone,
+		panel.CommandSetSoundSharing, panel.CommandSaveSoundSharing, panel.CommandQuit, panel.CommandNone,
 	} {
 		quiet.Perform(chosen, "1", state)
 	}

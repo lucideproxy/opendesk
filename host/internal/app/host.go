@@ -148,6 +148,7 @@ func (h *Host) actions(quit func()) tray.Actions {
 		CheckStartAtLogin: func() { command(always(h.checkStartAtLogin)) },
 		SetVirtualMonitor: func(enabled bool) { command(always(func() { h.setVirtualMonitor(enabled) })) },
 		SetSoundSharing:   h.setSoundSharing,
+		SaveSoundSharing:  h.saveSoundAgain,
 		Quit:              quit,
 	}
 }

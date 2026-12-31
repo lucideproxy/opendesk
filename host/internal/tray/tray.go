@@ -45,6 +45,7 @@ type State struct {
 
 	CanShareSound bool
 	SoundSharing  bool
+	SoundUnsaved  string
 }
 
 type Actions struct {
@@ -59,6 +60,7 @@ type Actions struct {
 	CheckStartAtLogin func()
 	SetVirtualMonitor func(enabled bool)
 	SetSoundSharing   func(enabled bool)
+	SaveSoundSharing  func()
 	Quit              func()
 	Stop              func()
 }

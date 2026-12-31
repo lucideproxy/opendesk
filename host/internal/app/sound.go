@@ -113,6 +113,14 @@ func (h *Host) setSoundSharing(enabled bool) {
 	h.askToSaveSound()
 }
 
+func (h *Host) saveSoundAgain() {
+	h.sound.lock.Lock()
+	defer h.sound.lock.Unlock()
+	if h.sound.source != nil {
+		h.askToSaveSound()
+	}
+}
+
 func (h *Host) askToSaveSound() {
 	h.sound.unsaved = true
 	h.sound.revision++

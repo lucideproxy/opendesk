@@ -91,7 +91,8 @@ func (v *view) state() tray.State {
 		CanStartAtLogin: v.canStartAtLogin, StartAtLogin: v.startAtLogin,
 		CanUseVirtualMonitor: v.canUseVirtualMonitor, VirtualMonitor: v.virtualMonitor,
 		CanShareSound: v.canShareSound, SoundSharing: v.soundSharing,
-		Server: v.server, NeedsServer: v.started && v.server == "", CanChangeServer: v.canChangeServer(),
+		SoundUnsaved: sentence(v.problems[topicSoundSetting]),
+		Server:       v.server, NeedsServer: v.started && v.server == "", CanChangeServer: v.canChangeServer(),
 		CanStartOver: v.canStartOver,
 	}
 	if issuer, waiting := unacknowledged(v.issuers); waiting {
@@ -128,6 +129,9 @@ func (v *view) problem() string {
 }
 
 func sentence(err error) string {
+	if err == nil {
+		return ""
+	}
 	text := strings.Join(strings.Fields(err.Error()), " ")
 	first, size := utf8.DecodeRuneInString(text)
 	return string(unicode.ToUpper(first)) + strings.TrimSuffix(text[size:], ".") + "."

@@ -245,6 +245,23 @@ func TestOnlyAPairedMachineNobodyUsesCanBeUnpaired(t *testing.T) {
 	}
 }
 
+func TestAnUnsavedSoundSettingIsShownBesideItsSwitch(t *testing.T) {
+	const unsaved = "The sound setting isn't saved: disk full."
+	state := tray.State{Status: tray.StatusReady, Server: server, CanShareSound: true, Problem: "Something else."}
+	if saved := panel.SettingsPage(words, state); saved.Cards[0][1].Text != "Server" {
+		t.Errorf("a saved setting shows %+v", saved.Cards[0])
+	}
+	state.SoundUnsaved = unsaved
+	general := panel.SettingsPage(words, state).Cards[0]
+	want := panel.Card{
+		{Kind: panel.KindProblem, Text: unsaved},
+		{Kind: panel.KindButtons, Buttons: []panel.Button{{Title: "Try Again", Command: panel.CommandSaveSoundSharing, Style: panel.StylePlain}}},
+	}
+	if general[0].Text != "Share sound" || !reflect.DeepEqual(general[1:3], want) {
+		t.Errorf("shows %+v", general)
+	}
+}
+
 func TestSettingsOfferOnlyWhatIsPossible(t *testing.T) {
 	fixed := panel.SettingsPage(words, tray.State{Status: tray.StatusReady, Server: "https://desk.example.com:8443"})
 	if len(paneltest.Buttons(fixed)) != 1 || buttonTitled(t, fixed, "Unpair…").Command != panel.CommandUnpair || !slices.Contains(paneltest.Texts(fixed), "desk.example.com") {

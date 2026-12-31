@@ -4,8 +4,10 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -210,6 +212,59 @@ func TestSoundStopsEvenWhenTheSettingCannotBeSaved(t *testing.T) {
 	must(t, os.Remove(settings))
 	rig.shareSound(t, true)
 	menu.await(t, "the problem to clear", func(state tray.State) bool { return state.Problem == "" })
+}
+
+func TestAnUnsavedSoundSettingStaysVisibleUntilItIsSaved(t *testing.T) {
+	for _, enabled := range []bool{false, true} {
+		t.Run(strconv.FormatBool(enabled), func(t *testing.T) {
+			rig := newRig(t)
+			rig.pairBefore(t, protocol.IssuerDevice)
+			must(t, rig.vault().SetSoundSharing(!enabled))
+			var writable atomic.Bool
+			var tries atomic.Int32
+			rig.storeSound = func(vault *pairing.Vault, enabled bool) error {
+				defer tries.Add(1)
+				if !writable.Load() {
+					return errors.New("disk full")
+				}
+				return vault.SetSoundSharing(enabled)
+			}
+			rig.start(t)
+			menu := rig.system.tray
+			if state := menu.await(t, "the host to be ready", isReady); state.SoundUnsaved != "" {
+				t.Fatalf("warns about %q before any change", state.SoundUnsaved)
+			}
+			rig.host.board.report(topicScreen, errors.New("no screen"))
+			menu.actions.SetSoundSharing(enabled)
+			warns := func(state tray.State) bool {
+				return state.SoundUnsaved == "The sound setting isn't saved: disk full."
+			}
+			if state := menu.await(t, "the warning", warns); state.Problem != "No screen." || state.SoundSharing != enabled {
+				t.Fatalf("shows %+v", state)
+			}
+			shared := rig.host.sound.current()
+			menu.actions.SaveSoundSharing()
+			menu.await(t, "the second try", func(tray.State) bool { return tries.Load() == 2 })
+			menu.await(t, "the warning to stay", warns)
+			writable.Store(true)
+			menu.actions.SaveSoundSharing()
+			state := menu.await(t, "the warning to clear", func(state tray.State) bool { return state.SoundUnsaved == "" })
+			if state.SoundSharing != enabled || rig.host.sound.current() != shared {
+				t.Fatalf("saving again changed the setting: %+v", state)
+			}
+			rig.awaitSaved(t, enabled)
+		})
+	}
+}
+
+func TestAnUnreadableSoundSettingMeansNoSound(t *testing.T) {
+	rig := newRig(t)
+	must(t, os.WriteFile(filepath.Join(string(rig.options.Folder), "host.json"), []byte("{"), 0o600))
+	rig.start(t)
+	state := rig.system.tray.await(t, "the setting", func(state tray.State) bool { return state.CanShareSound })
+	if state.SoundSharing || !strings.HasPrefix(state.SoundUnsaved, "The sound setting can't be read: ") {
+		t.Fatalf("shows %+v", state)
+	}
 }
 
 func TestSoundProblemsAreShownWhileTheyLast(t *testing.T) {
