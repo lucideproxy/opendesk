@@ -101,6 +101,9 @@ func (s *screenFeed) startFirstCapture(ctx context.Context) error {
 }
 
 func (s *screenFeed) startCapture(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if !s.system.permitted() {
 		return media.ErrPermission
 	}
@@ -110,17 +113,24 @@ func (s *screenFeed) startCapture(ctx context.Context) error {
 	s.preventSleep()
 	capture, err := pipeline.Await(ctx, func() (displayCapture, error) {
 		return s.system.start(s.waiting, s.config, s.wanted)
-	}, func(abandoned displayCapture) {
-		abandoned.detach()
-		s.waiting.Discard()
-		abandoned.finish()
-	})
+	}, s.abandonStart)
 	if err != nil {
 		return err
 	}
 	s.capture = capture
 	s.startedAt = time.Now()
 	return nil
+}
+
+func (s *screenFeed) abandonStart(abandoned displayCapture, err error) {
+	if err != nil {
+		s.config.ReportLateStop(err)
+		return
+	}
+	abandoned.detach()
+	s.waiting.Discard()
+	s.config.ReportLateStop(media.UserStop(abandoned.stopped()))
+	abandoned.finish()
 }
 
 func (s *screenFeed) supervise(ctx context.Context) {
@@ -224,7 +234,7 @@ func (s *screenFeed) reconfigure(ctx context.Context) error {
 	if s.capture == nil {
 		return nil
 	}
-	err := s.capture.reconfigure(ctx, s.wanted)
+	err := s.capture.reconfigure(ctx, s.wanted, s.config.ReportLateStop)
 	if errors.Is(err, media.ErrStoppedByUser) {
 		return err
 	}
@@ -245,7 +255,7 @@ func (s *screenFeed) stopCapture(ctx context.Context) (stoppedByUser error) {
 	if err := pipeline.AwaitDone(ctx, func() error {
 		stopping.finish()
 		return nil
-	}); err != nil {
+	}, func(error) {}); err != nil {
 		slog.Debug("not waiting for screen capture to confirm that it stopped", "error", err)
 	}
 	return stoppedByUser

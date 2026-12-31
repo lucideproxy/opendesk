@@ -98,6 +98,7 @@ type fakeSource struct {
 	beforeClose func()
 
 	startErr error
+	hangs    bool
 	failed   chan error
 	wantKey  chan struct{}
 
@@ -138,6 +139,10 @@ func (f *fakeSource) Start(ctx context.Context, config media.Config, deliver fun
 	f.lock.Lock()
 	f.config, f.started, f.stop = config, true, stop
 	f.lock.Unlock()
+	if f.hangs {
+		<-ctx.Done()
+		return ctx.Err()
+	}
 	f.streaming.Go(func() {
 		ticker := time.NewTicker(10 * time.Millisecond)
 		defer ticker.Stop()
@@ -205,6 +210,13 @@ func (f *fakeSource) Close() error {
 	}
 	f.streaming.Wait()
 	return nil
+}
+
+func (f *fakeSource) stopLate() {
+	f.lock.Lock()
+	config := f.config
+	f.lock.Unlock()
+	config.ReportLateStop(fmt.Errorf("the abandoned capture ended: %w", media.ErrStoppedByUser))
 }
 
 func (f *fakeSource) inspect(read func(*fakeSource) bool) func() bool {

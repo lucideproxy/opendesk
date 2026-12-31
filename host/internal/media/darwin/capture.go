@@ -35,7 +35,7 @@ type displayCapture interface {
 	size() media.Size
 	stopped() <-chan error
 	change() displayChange
-	reconfigure(ctx context.Context, wanted pipeline.Demand) error
+	reconfigure(ctx context.Context, wanted pipeline.Demand, abandon func(error)) error
 	detach()
 	finish()
 }
@@ -99,7 +99,7 @@ func (s *screenCapture) stopped() <-chan error { return s.receiver.stopped }
 
 func (s *screenCapture) change() displayChange { return s.receiver.watch.change() }
 
-func (s *screenCapture) reconfigure(ctx context.Context, wanted pipeline.Demand) error {
+func (s *screenCapture) reconfigure(ctx context.Context, wanted pipeline.Demand, abandon func(error)) error {
 	settings := nativeSettings(pipeline.Fit(s.display, wanted.Limit, wanted.Area), wanted.FPS, bool(s.applied.hide_cursor))
 	if settings == s.applied {
 		return nil
@@ -108,7 +108,7 @@ func (s *screenCapture) reconfigure(ctx context.Context, wanted pipeline.Demand)
 	err := pipeline.AwaitDone(ctx, func() error {
 		defer s.calls.Done()
 		return captureError(C.od_capture_reconfigure(s.native, settings))
-	})
+	}, abandon)
 	if err == nil {
 		s.applied = settings
 	} else {

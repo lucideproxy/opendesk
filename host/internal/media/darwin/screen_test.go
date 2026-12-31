@@ -172,7 +172,7 @@ func (c *fakeCapture) change() displayChange {
 	}
 }
 
-func (c *fakeCapture) reconfigure(ctx context.Context, wanted pipeline.Demand) error {
+func (c *fakeCapture) reconfigure(ctx context.Context, wanted pipeline.Demand, abandon func(error)) error {
 	return pipeline.AwaitDone(ctx, func() error {
 		c.mac.hang("reconfigure")
 		var refusal error
@@ -184,7 +184,7 @@ func (c *fakeCapture) reconfigure(ctx context.Context, wanted pipeline.Demand) e
 			c.pixels = pipeline.Fit(c.shown, wanted.Limit, wanted.Area)
 		})
 		return refusal
-	})
+	}, abandon)
 }
 
 func (c *fakeCapture) detach() {

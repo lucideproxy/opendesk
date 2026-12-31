@@ -25,6 +25,12 @@ func (c *capture) hideCursor(hide bool) {
 	c.config.HideCursor = hide
 }
 
+func (c *capture) onLateStop(report func(error)) {
+	c.lock.Lock()
+	defer c.lock.Unlock()
+	c.config.OnLateStop = report
+}
+
 func (c *capture) start(
 	ctx context.Context, open func() (media.Source, error), deliver func(media.Frame),
 ) (<-chan error, error) {

@@ -2,7 +2,7 @@ package pipeline
 
 import "context"
 
-func Await[T any](ctx context.Context, call func() (T, error), abandon func(T)) (T, error) {
+func Await[T any](ctx context.Context, call func() (T, error), abandon func(T, error)) (T, error) {
 	type outcome struct {
 		value T
 		err   error
@@ -13,9 +13,7 @@ func Await[T any](ctx context.Context, call func() (T, error), abandon func(T)) 
 		select {
 		case outcomes <- outcome{value: value, err: err}:
 		case <-ctx.Done():
-			if err == nil {
-				abandon(value)
-			}
+			abandon(value, err)
 		}
 	}()
 	select {
@@ -27,7 +25,7 @@ func Await[T any](ctx context.Context, call func() (T, error), abandon func(T)) 
 	}
 }
 
-func AwaitDone(ctx context.Context, call func() error) error {
-	_, err := Await(ctx, func() (struct{}, error) { return struct{}{}, call() }, func(struct{}) {})
+func AwaitDone(ctx context.Context, call func() error, abandon func(error)) error {
+	_, err := Await(ctx, func() (struct{}, error) { return struct{}{}, call() }, func(_ struct{}, err error) { abandon(err) })
 	return err
 }

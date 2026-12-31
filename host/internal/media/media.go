@@ -31,6 +31,13 @@ type Config struct {
 	BitrateKbps int
 	Profile     Profile
 	HideCursor  bool
+	OnLateStop  func(error)
+}
+
+func (c Config) ReportLateStop(err error) {
+	if c.OnLateStop != nil && errors.Is(err, ErrStoppedByUser) {
+		c.OnLateStop(err)
+	}
 }
 
 type Frame struct {
