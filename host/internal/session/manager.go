@@ -33,6 +33,9 @@ type Manager struct {
 	grants       grantLimiter
 	served       viewer
 	ended        endedViewers
+	waiting      map[string]int
+	saved        <-chan struct{}
+	saves        int
 }
 
 func NewManager(config Config) *Manager {
@@ -41,6 +44,7 @@ func NewManager(config Config) *Manager {
 	return &Manager{
 		config: config, events: make(chan func(), eventQueueSize), stopped: make(chan struct{}),
 		routeTimeout: defaultRouteTimeout, vacated: vacant, grants: grantLimiter{},
+		waiting: map[string]int{}, saved: vacant,
 	}
 }
 
@@ -62,15 +66,17 @@ func (m *Manager) Handle(message protocol.Message) { m.post(func() { m.receive(m
 
 func (m *Manager) Disconnect() {
 	m.post(func() {
-		if m.active != nil {
-			m.ended.add(m.active.viewer.ViewerKey, protocol.EndHostStopped)
-			m.end(m.active, protocol.EndHostStopped)
+		if m.served.ViewerKey != "" {
+			m.keepOut(m.served.ViewerKey)
 		}
 	})
 }
 
 func (m *Manager) RemoveAccess(issuer string) {
-	m.post(func() { m.accessChanged(m.config.Authority.Access.Remove(issuer, time.Now())) })
+	m.post(func() {
+		m.config.Authority.Access.MarkRemoved(issuer, time.Now())
+		m.accessRevoked()
+	})
 }
 
 func (m *Manager) post(event func()) {
@@ -85,15 +91,18 @@ func (m *Manager) receive(message protocol.Message) {
 	case protocol.ServerReady:
 		m.routeTimeout = time.Duration(message.RouteTimeoutMs) * time.Millisecond
 		if message.Issuers != nil {
-			m.accessChanged(m.config.Authority.Access.KeepOnly(message.Issuers))
+			m.config.Authority.Access.MarkUnlisted(message.Issuers)
+			m.accessRevoked()
 		}
 	case protocol.ServerRevoked:
-		m.accessChanged(m.config.Authority.Access.Drop(message.Issuer))
+		m.config.Authority.Access.MarkDropped(message.Issuer)
+		m.accessRevoked()
 	case protocol.ServerDisconnect:
 		for _, a := range m.attempts() {
 			a.log.Info("the server ended the session")
 			m.end(a, protocol.EndAccessRemoved)
 		}
+		m.endWaiting(protocol.EndAccessRemoved)
 	case protocol.SessionRequest:
 		m.request(message)
 	case protocol.SessionAnswer:
@@ -108,6 +117,9 @@ func (m *Manager) receive(message protocol.Message) {
 }
 
 func (m *Manager) viewerEnded(message protocol.SessionEnd) {
+	if m.waiting[message.SessionID] <= message.Attempt || message.Code == protocol.EndAccessRemoved {
+		delete(m.waiting, message.SessionID)
+	}
 	for _, a := range m.attemptsOf(message.SessionID) {
 		if a.id.attempt <= message.Attempt || message.Code == protocol.EndAccessRemoved {
 			a.log.Info("the viewer ended the session", "code", message.Code)
@@ -116,34 +128,8 @@ func (m *Manager) viewerEnded(message protocol.SessionEnd) {
 	}
 }
 
-func (m *Manager) accessChanged(err error) {
-	for _, a := range m.attempts() {
-		if _, trusted := m.config.Authority.Access.Find(a.viewer.Issuer); !trusted {
-			a.log.Info("access was removed")
-			m.end(a, protocol.EndAccessRemoved)
-		}
-	}
-	m.config.OnAccess(err)
-}
-
-func (m *Manager) request(request protocol.SessionRequest) {
+func (m *Manager) serve(request protocol.SessionRequest, admitted viewer) {
 	requested := sessionID{request.SessionID, request.Attempt}
-	existing := m.attemptsOf(request.SessionID)
-	if slices.ContainsFunc(existing, func(a *attempt) bool { return a.id.attempt >= request.Attempt }) {
-		return
-	}
-	admitted, added, err := m.config.Authority.admit(request, time.Now())
-	if err != nil {
-		m.config.Log.Warn("refused a session", "session", request.SessionID, "error", err)
-		m.reject(requested, protocol.RejectUnauthorized)
-		return
-	}
-	if added {
-		m.config.Log.Info("a signed-in browser got access", "label", admitted.name)
-		m.config.OnAccess(nil)
-	} else if learned, err := m.config.Authority.learnName(&admitted, request.Browser); learned || err != nil {
-		m.config.OnAccess(err)
-	}
 	if !m.grants.allow(request.Grant, time.Now()) {
 		m.config.Log.Warn("one grant started too many sessions", "session", request.SessionID)
 		m.reject(requested, protocol.RejectInternal)
@@ -264,8 +250,8 @@ func (m *Manager) connectionChanged(a *attempt, state webrtc.PeerConnectionState
 		m.config.OnViewer(a.viewer.name)
 		a.stream(func(err error) { m.post(func() { m.captureFailed(a, err) }) })
 	case webrtc.PeerConnectionStateDisconnected:
-		a.input.release()
 		a.gamepad.release()
+		a.tasks.Go(a.input.release)
 	case webrtc.PeerConnectionStateFailed, webrtc.PeerConnectionStateClosed:
 		a.log.Info("the connection was lost")
 		m.drop(a)
@@ -282,12 +268,7 @@ func (m *Manager) refuseChannel(a *attempt) {
 
 func (m *Manager) captureFailed(a *attempt, err error) {
 	if errors.Is(err, media.ErrStoppedByUser) || errors.Is(err, audio.ErrStopped) {
-		m.ended.add(a.viewer.ViewerKey, protocol.EndHostStopped)
-		for _, attempt := range m.attempts() {
-			if attempt.viewer.ViewerKey == a.viewer.ViewerKey {
-				m.end(attempt, protocol.EndHostStopped)
-			}
-		}
+		m.keepOut(a.viewer.ViewerKey)
 		return
 	}
 	if m.active != a {
@@ -295,6 +276,15 @@ func (m *Manager) captureFailed(a *attempt, err error) {
 	}
 	a.log.Error("screen capture stopped", "error", err)
 	m.end(a, protocol.EndInternal)
+}
+
+func (m *Manager) keepOut(viewerKey string) {
+	m.ended.add(viewerKey, protocol.EndHostStopped)
+	for _, a := range m.attempts() {
+		if a.viewer.ViewerKey == viewerKey {
+			m.end(a, protocol.EndHostStopped)
+		}
+	}
 }
 
 func (m *Manager) expire(a *attempt) {
@@ -333,11 +323,10 @@ func (m *Manager) busyFor(admitted viewer) bool {
 }
 
 func (m *Manager) attempts() []*attempt {
-	attempts := slices.Clone(m.pending)
-	if m.active != nil {
-		attempts = append(attempts, m.active)
+	if m.active == nil {
+		return slices.Clone(m.pending)
 	}
-	return attempts
+	return append([]*attempt{m.active}, m.pending...)
 }
 
 func (m *Manager) attemptsOf(session string) []*attempt {
@@ -366,10 +355,12 @@ func (m *Manager) endAll() {
 	for _, a := range m.attempts() {
 		m.end(a, protocol.EndHostStopped)
 	}
+	m.endWaiting(protocol.EndHostStopped)
 }
 
 func (m *Manager) drop(a *attempt) {
 	m.pending = slices.DeleteFunc(m.pending, func(other *attempt) bool { return other == a })
+	a.close()
 	if m.active == a {
 		m.active = nil
 		m.vacated = a.idle
@@ -377,7 +368,6 @@ func (m *Manager) drop(a *attempt) {
 			m.config.OnViewer("")
 		}
 	}
-	a.close()
 	m.closing.Go(func() { <-a.finished })
 }
 

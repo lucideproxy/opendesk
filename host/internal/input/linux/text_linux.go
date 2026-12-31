@@ -11,6 +11,8 @@ import (
 	"unicode/utf8"
 )
 
+const typingLimit = 2 * time.Second
+
 func (i *injector) Text(text string) error {
 	i.mu.Lock()
 	defer i.mu.Unlock()
@@ -20,14 +22,23 @@ func (i *injector) Text(text string) error {
 	if !utf8.ValidString(text) || strings.ContainsFunc(text, unicode.IsControl) {
 		return errors.New("invalid text input")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	deadline := time.Now().Add(typingLimit)
+	ctx, cancel := context.WithDeadline(i.typing, deadline)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "xdotool", "type", "--delay", "1", "--file", "-")
-	cmd.Env = i.display.Environment()
-	cmd.Stdin = strings.NewReader(text)
 	defer i.display.DiscardEvents()
-	if err := cmd.Run(); err != nil {
+	if err := typeInPieces(ctx, text, func(piece string) error { return i.typePiece(piece, deadline) }); err != nil {
 		return fmt.Errorf("type text on the X11 desktop: %w", err)
 	}
 	return nil
 }
+
+func (i *injector) typePiece(piece string, deadline time.Time) error {
+	ctx, cancel := context.WithDeadline(context.Background(), deadline)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "xdotool", "type", "--delay", "1", "--file", "-")
+	cmd.Env = i.display.Environment()
+	cmd.Stdin = strings.NewReader(piece)
+	return cmd.Run()
+}
+
+func (i *injector) Interrupt() { i.stopTyping() }

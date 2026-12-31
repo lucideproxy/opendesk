@@ -23,3 +23,7 @@ type Injector interface {
 	Text(text string) error
 	Close() error
 }
+
+type Interruptible interface {
+	Interrupt()
+}

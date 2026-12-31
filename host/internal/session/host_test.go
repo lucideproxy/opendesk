@@ -47,6 +47,8 @@ type testHost struct {
 	cursorErr   error
 	watchers    []*fakeWatcher
 	quietCursor bool
+	saveAccess  func(trust.AccessRecord) error
+	onViewer    func(name string)
 	impatient   bool
 	names       []string
 	problems    map[Problem]error
@@ -81,11 +83,12 @@ func startHostPairedWith(t *testing.T, kind protocol.IssuerKind) *testHost {
 
 func startHostSharing(t *testing.T, kind protocol.IssuerKind, sound audio.Source) *testHost {
 	t.Helper()
+	var h *testHost
 	hostKey, issuer := trust.NewSigningKey(), trust.NewSigningKey()
 	access := trust.NewAccess(trust.AccessRecord{
 		Account: kind == protocol.IssuerDevice, Issuers: []trust.Issuer{{Key: issuer.PublicKey(), Kind: kind}},
-	}, func(trust.AccessRecord) error { return nil })
-	h := &testHost{
+	}, func(record trust.AccessRecord) error { return h.save(record) })
+	h = &testHost{
 		relay: newRelay(t, hostKey.PublicKey()), issuer: issuer, access: access,
 		monitors: newFakeMonitors(), online: make(chan struct{}, 16), changes: make(chan error, 64), prepare: newFakeSource, problems: map[Problem]error{},
 	}
@@ -192,6 +195,28 @@ func (h *testHost) noteViewer(name string) {
 	h.lock.Lock()
 	defer h.lock.Unlock()
 	h.names = append(h.names, name)
+	if h.onViewer != nil {
+		h.onViewer(name)
+	}
+}
+
+func (h *testHost) save(record trust.AccessRecord) error {
+	h.lock.Lock()
+	save := h.saveAccess
+	h.lock.Unlock()
+	if save == nil {
+		return nil
+	}
+	return save(record)
+}
+
+func (h *testHost) inspect(read func(*Manager)) {
+	done := make(chan struct{})
+	h.manager.post(func() {
+		defer close(done)
+		read(h.manager)
+	})
+	<-done
 }
 
 func (h *testHost) noteProblem(problem Problem, err error) {

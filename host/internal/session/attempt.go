@@ -308,12 +308,21 @@ func (a *attempt) readFeedback() {
 	}
 }
 
-func (a *attempt) close() {
-	a.deadline.Stop()
-	a.cancel()
+func (a *attempt) withholdControl() {
+	a.gamepad.withhold()
+	a.stopInput()
+}
+
+func (a *attempt) stopInput() {
 	if err := a.input.stop(); err != nil {
 		a.log.Warn("could not release all input", "error", err)
 	}
+}
+
+func (a *attempt) close() {
+	a.deadline.Stop()
+	a.cancel()
+	a.stopInput()
 	go func() {
 		defer close(a.finished)
 		if err := a.capture.stop(); err != nil {

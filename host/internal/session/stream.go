@@ -146,6 +146,7 @@ func (a *attempt) explainCapture(err error) error {
 		return err
 	}
 	a.log.Warn("screen capture permission is missing")
+	a.withholdControl()
 	a.tell(protocol.Notice{Code: protocol.NoticeScreenPermission})
 	a.config.OnProblem(ProblemScreen, err)
 	return nil

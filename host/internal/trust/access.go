@@ -15,10 +15,14 @@ var (
 )
 
 type Access struct {
-	save    func(AccessRecord) error
-	lock    sync.RWMutex
-	record  AccessRecord
-	unsaved bool
+	save   func(AccessRecord) error
+	saving sync.Mutex
+
+	lock             sync.RWMutex
+	record           AccessRecord
+	upcoming         *AccessRecord
+	revocations      int
+	savedRevocations int
 }
 
 func NewAccess(record AccessRecord, save func(AccessRecord) error) *Access {
@@ -48,101 +52,119 @@ func (a *Access) Find(key string) (Issuer, bool) {
 }
 
 func (a *Access) Add(issuer Issuer) error {
-	a.lock.Lock()
-	defer a.lock.Unlock()
-	switch {
-	case a.record.indexOf(issuer.Key) >= 0:
-		return nil
-	case issuer.SignedInAt <= a.record.RemovedAt:
-		return ErrRemoved
-	case len(a.record.Issuers) >= maxIssuers:
-		return ErrTooManyIssuers
-	}
-	next := a.record
-	next.Issuers = append(slices.Clone(a.record.Issuers), issuer)
-	return a.replaceWhenSaved(next)
+	return a.replaceWhenSaved(func(next *AccessRecord) (changed bool, err error) {
+		switch {
+		case next.indexOf(issuer.Key) >= 0:
+			return false, nil
+		case issuer.SignedInAt <= next.RemovedAt:
+			return false, ErrRemoved
+		case len(next.Issuers) >= maxIssuers:
+			return false, ErrTooManyIssuers
+		}
+		next.Issuers = append(slices.Clone(next.Issuers), issuer)
+		return true, nil
+	})
 }
 
 func (a *Access) Remove(key string, now time.Time) error {
-	a.lock.Lock()
-	defer a.lock.Unlock()
-	if index := a.record.indexOf(key); index >= 0 {
-		a.record.RemovedAt = max(a.record.RemovedAt, now.UnixMilli(), a.record.Issuers[index].SignedInAt)
-	}
-	return a.keep(func(issuer Issuer) bool { return issuer.Key != key })
+	a.MarkRemoved(key, now)
+	return a.SavePending()
 }
 
 func (a *Access) Drop(key string) error {
-	a.lock.Lock()
-	defer a.lock.Unlock()
-	return a.keep(func(issuer Issuer) bool { return issuer.Key != key })
+	a.MarkDropped(key)
+	return a.SavePending()
 }
 
 func (a *Access) KeepOnly(keys []string) error {
-	a.lock.Lock()
-	defer a.lock.Unlock()
-	return a.keep(func(issuer Issuer) bool { return slices.Contains(keys, issuer.Key) })
+	a.MarkUnlisted(keys)
+	return a.SavePending()
+}
+
+func (a *Access) MarkRemoved(key string, now time.Time) {
+	a.revoke(func(record *AccessRecord) bool {
+		if index := record.indexOf(key); index >= 0 {
+			record.RemovedAt = max(record.RemovedAt, now.UnixMilli(), record.Issuers[index].SignedInAt)
+		}
+		return record.keep(func(issuer Issuer) bool { return issuer.Key != key })
+	})
+}
+
+func (a *Access) MarkDropped(key string) {
+	a.revoke(func(record *AccessRecord) bool {
+		return record.keep(func(issuer Issuer) bool { return issuer.Key != key })
+	})
+}
+
+func (a *Access) MarkUnlisted(listed []string) {
+	a.revoke(func(record *AccessRecord) bool {
+		return record.keep(func(issuer Issuer) bool { return slices.Contains(listed, issuer.Key) })
+	})
 }
 
 func (a *Access) SavePending() error {
-	a.lock.Lock()
-	defer a.lock.Unlock()
-	return a.savePending()
+	return a.replaceWhenSaved(func(*AccessRecord) (changed bool, err error) {
+		return a.revocations != a.savedRevocations, nil
+	})
 }
 
 func (a *Access) Acknowledge(key string) error {
-	a.lock.Lock()
-	defer a.lock.Unlock()
-	index := a.record.indexOf(key)
-	if index < 0 {
-		return nil
-	}
-	next := a.record
-	next.Issuers = slices.Clone(a.record.Issuers)
-	next.Issuers[index].Acknowledged = true
-	return a.replaceWhenSaved(next)
+	return a.replaceWhenSaved(func(next *AccessRecord) (changed bool, err error) {
+		return next.change(key, func(issuer *Issuer) { issuer.Acknowledged = true }), nil
+	})
 }
 
 func (a *Access) NameUnnamed(key, label string) (named bool, err error) {
+	err = a.replaceWhenSaved(func(next *AccessRecord) (changed bool, err error) {
+		index := next.indexOf(key)
+		if index < 0 || label == "" || next.Issuers[index].Label != "" {
+			return false, nil
+		}
+		named = next.change(key, func(issuer *Issuer) { issuer.Label = label })
+		return named, nil
+	})
+	return named && err == nil, err
+}
+
+func (a *Access) revoke(change func(*AccessRecord) (changed bool)) {
 	a.lock.Lock()
 	defer a.lock.Unlock()
-	index := a.record.indexOf(key)
-	if index < 0 || label == "" || a.record.Issuers[index].Label != "" {
-		return false, nil
+	changed := change(&a.record)
+	if a.upcoming != nil && change(a.upcoming) {
+		changed = true
 	}
-	next := a.record
-	next.Issuers = slices.Clone(a.record.Issuers)
-	next.Issuers[index].Label = label
-	if err := a.replaceWhenSaved(next); err != nil {
-		return false, err
+	if changed {
+		a.revocations++
 	}
-	return true, nil
 }
 
-func (a *Access) keep(wanted func(Issuer) bool) error {
-	var kept []Issuer
-	for _, issuer := range a.record.Issuers {
-		if wanted(issuer) {
-			kept = append(kept, issuer)
-		}
-	}
-	if len(kept) < len(a.record.Issuers) {
-		a.record.Issuers, a.unsaved = kept, true
-	}
-	return a.savePending()
-}
-
-func (a *Access) savePending() error {
-	if !a.unsaved {
-		return nil
-	}
-	return a.replaceWhenSaved(a.record)
-}
-
-func (a *Access) replaceWhenSaved(next AccessRecord) error {
-	if err := a.save(next); err != nil {
+func (a *Access) replaceWhenSaved(change func(*AccessRecord) (changed bool, err error)) error {
+	a.saving.Lock()
+	defer a.saving.Unlock()
+	next, revocations, changed, err := a.prepare(change)
+	if err != nil || !changed {
 		return err
 	}
-	a.record, a.unsaved = next, false
-	return nil
+	err = a.save(next)
+	a.lock.Lock()
+	defer a.lock.Unlock()
+	if err == nil {
+		a.record, a.savedRevocations = *a.upcoming, revocations
+	}
+	a.upcoming = nil
+	return err
+}
+
+func (a *Access) prepare(
+	change func(*AccessRecord) (changed bool, err error),
+) (next AccessRecord, revocations int, changed bool, err error) {
+	a.lock.Lock()
+	defer a.lock.Unlock()
+	next = a.record
+	if changed, err = change(&next); err != nil || !changed {
+		return AccessRecord{}, 0, false, err
+	}
+	upcoming := next
+	a.upcoming = &upcoming
+	return next, a.revocations, true, nil
 }

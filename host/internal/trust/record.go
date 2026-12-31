@@ -60,3 +60,27 @@ func (r *AccessRecord) UnmarshalJSON(data []byte) error {
 func (r AccessRecord) indexOf(key string) int {
 	return slices.IndexFunc(r.Issuers, func(issuer Issuer) bool { return issuer.Key == key })
 }
+
+func (r *AccessRecord) keep(wanted func(Issuer) bool) (changed bool) {
+	var kept []Issuer
+	for _, issuer := range r.Issuers {
+		if wanted(issuer) {
+			kept = append(kept, issuer)
+		}
+	}
+	if len(kept) == len(r.Issuers) {
+		return false
+	}
+	r.Issuers = kept
+	return true
+}
+
+func (r *AccessRecord) change(key string, apply func(*Issuer)) (changed bool) {
+	index := r.indexOf(key)
+	if index < 0 {
+		return false
+	}
+	r.Issuers = slices.Clone(r.Issuers)
+	apply(&r.Issuers[index])
+	return true
+}

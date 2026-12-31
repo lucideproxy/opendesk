@@ -1,6 +1,7 @@
 package session
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"sync"
@@ -11,6 +12,8 @@ import (
 
 type remoteInput struct {
 	report func(error)
+	ctx    context.Context
+	cancel context.CancelFunc
 
 	lock     sync.Mutex
 	injector input.Injector
@@ -40,7 +43,10 @@ func (p *pointerProgress) travel(packet protocol.RelativePointer) (dx, dy int) {
 	return dx, dy
 }
 
-func newRemoteInput(report func(error)) *remoteInput { return &remoteInput{report: report} }
+func newRemoteInput(report func(error)) *remoteInput {
+	ctx, cancel := context.WithCancel(context.Background())
+	return &remoteInput{report: report, ctx: ctx, cancel: cancel}
+}
 
 func (r *remoteInput) attach(injector input.Injector) error {
 	r.lock.Lock()
@@ -49,6 +55,9 @@ func (r *remoteInput) attach(injector input.Injector) error {
 		return injector.Close()
 	}
 	r.injector = injector
+	if typist, ok := injector.(input.Interruptible); ok {
+		context.AfterFunc(r.ctx, typist.Interrupt)
+	}
 	return nil
 }
 
@@ -98,6 +107,7 @@ func (r *remoteInput) planMove(packet protocol.PointerPacket) func(input.Injecto
 func (r *remoteInput) release() { r.inject(r.letGo) }
 
 func (r *remoteInput) stop() error {
+	r.cancel()
 	r.lock.Lock()
 	defer r.lock.Unlock()
 	if r.stopped {
@@ -114,7 +124,7 @@ func (r *remoteInput) stop() error {
 
 func (r *remoteInput) inject(action func(input.Injector) error) {
 	r.lock.Lock()
-	if r.injector == nil {
+	if r.injector == nil || r.ctx.Err() != nil {
 		r.lock.Unlock()
 		return
 	}

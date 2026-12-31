@@ -41,6 +41,35 @@ type fakeInjector struct {
 	events []string
 	err    error
 	closed bool
+	typing *slowTyping
+}
+
+type slowTyping struct {
+	started, interrupted, finished chan struct{}
+	finish                         func()
+}
+
+func (f *fakeInjector) typeSlowly(t *testing.T) *slowTyping {
+	t.Helper()
+	typing := &slowTyping{started: make(chan struct{}), interrupted: make(chan struct{}), finished: make(chan struct{})}
+	typing.finish = sync.OnceFunc(func() { close(typing.finished) })
+	t.Cleanup(typing.finish)
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	f.typing = typing
+	return typing
+}
+
+func (f *fakeInjector) slowTyping() *slowTyping {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	return f.typing
+}
+
+func (f *fakeInjector) Interrupt() {
+	if typing := f.slowTyping(); typing != nil {
+		close(typing.interrupted)
+	}
 }
 
 func (f *fakeInjector) record(format string, values ...any) error {
@@ -65,7 +94,13 @@ func (f *fakeInjector) Button(button input.Button, down bool) error {
 
 func (f *fakeInjector) Key(code string, down bool) error { return f.record("key %s %v", code, down) }
 
-func (f *fakeInjector) Text(text string) error { return f.record("text %s", text) }
+func (f *fakeInjector) Text(text string) error {
+	if typing := f.slowTyping(); typing != nil {
+		close(typing.started)
+		<-typing.finished
+	}
+	return f.record("text %s", text)
+}
 
 func (f *fakeInjector) Close() error {
 	f.lock.Lock()

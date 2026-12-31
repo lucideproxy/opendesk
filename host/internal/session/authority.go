@@ -30,42 +30,40 @@ func (v viewer) isSameUserAs(other viewer) bool {
 	return v.kind == other.kind && v.Issuer == other.Issuer && v.Subject == other.Subject
 }
 
-func (a Authority) admit(request protocol.SessionRequest, now time.Time) (admitted viewer, added bool, err error) {
-	issuerKey, err := trust.ReadIssuer(request.Grant)
-	if err != nil {
-		return viewer{}, false, fmt.Errorf("read the grant's issuer: %w", err)
-	}
-	if issuer, trusted := a.Access.Find(issuerKey); trusted {
-		admitted, err = a.checkGrant(request.Grant, issuer, now)
-		return admitted, false, err
-	}
-	browser := request.Browser
-	if browser == nil || browser.Key != issuerKey || !a.Access.BelongsToAccount() {
-		return viewer{}, false, errUntrusted
-	}
-	issuer := trust.Issuer{
-		Key: browser.Key, Kind: protocol.IssuerDevice, Label: browser.Label,
-		AddedAt: now.Unix(), SignedInAt: browser.SignedInAt,
-	}
-	admitted, err = a.checkGrant(request.Grant, issuer, now)
-	if err != nil {
-		return viewer{}, false, err
-	}
-	if err := a.Access.Add(issuer); err != nil {
-		return viewer{}, false, fmt.Errorf("add the signed-in browser: %w", err)
-	}
-	return admitted, true, nil
+type admission struct {
+	viewer   viewer
+	newcomer *trust.Issuer
+	label    string
 }
 
-func (a Authority) learnName(admitted *viewer, browser *protocol.SignedInBrowser) (learned bool, err error) {
-	if browser == nil || browser.Key != admitted.Issuer || admitted.kind != protocol.IssuerDevice {
-		return false, nil
+func (a Authority) admit(request protocol.SessionRequest, now time.Time) (admission, error) {
+	issuerKey, err := trust.ReadIssuer(request.Grant)
+	if err != nil {
+		return admission{}, fmt.Errorf("read the grant's issuer: %w", err)
 	}
-	learned, err = a.Access.NameUnnamed(browser.Key, browser.Label)
-	if learned {
-		admitted.name = browser.Label
+	browser := request.Browser
+	isVouchedFor := browser != nil && browser.Key == issuerKey
+	issuer, trusted := a.Access.Find(issuerKey)
+	if !trusted {
+		if !isVouchedFor || !a.Access.BelongsToAccount() {
+			return admission{}, errUntrusted
+		}
+		issuer = trust.Issuer{
+			Key: browser.Key, Kind: protocol.IssuerDevice, Label: browser.Label,
+			AddedAt: now.Unix(), SignedInAt: browser.SignedInAt,
+		}
 	}
-	return learned, err
+	admitted, err := a.checkGrant(request.Grant, issuer, now)
+	switch {
+	case err != nil:
+		return admission{}, err
+	case !trusted:
+		return admission{viewer: admitted, newcomer: &issuer}, nil
+	case isVouchedFor && issuer.Kind == protocol.IssuerDevice && issuer.Label == "":
+		return admission{viewer: admitted, label: browser.Label}, nil
+	default:
+		return admission{viewer: admitted}, nil
+	}
 }
 
 func (a Authority) checkGrant(token string, issuer trust.Issuer, now time.Time) (viewer, error) {

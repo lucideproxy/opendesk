@@ -18,6 +18,8 @@ const (
 	gamepadIdle     = time.Hour
 )
 
+var errGamepadWithheld = errors.New("the viewer can't see the screen")
+
 type remoteGamepad struct {
 	open    gamepad.Opener
 	tell    func(protocol.Message)
@@ -29,6 +31,7 @@ type remoteGamepad struct {
 	sequence uint32
 	state    gamepad.State
 	heardAt  time.Time
+	withheld bool
 
 	layout       protocol.GamepadLayout
 	controller   gamepad.Controller
@@ -49,7 +52,7 @@ func (g *remoteGamepad) request(message protocol.Gamepad) {
 
 func (g *remoteGamepad) handle(packet protocol.GamepadPacket) {
 	g.lock.Lock()
-	newer := protocol.IsNewer(packet.Sequence, g.sequence)
+	newer := !g.withheld && protocol.IsNewer(packet.Sequence, g.sequence)
 	if newer {
 		g.sequence, g.state, g.heardAt = packet.Sequence, gamepad.State(packet.GamepadState), time.Now()
 	}
@@ -64,6 +67,19 @@ func (g *remoteGamepad) release() {
 	g.state = gamepad.State{}
 	g.lock.Unlock()
 	g.wake()
+}
+
+func (g *remoteGamepad) withhold() {
+	g.lock.Lock()
+	g.withheld, g.state = true, gamepad.State{}
+	g.lock.Unlock()
+	g.wake()
+}
+
+func (g *remoteGamepad) isWithheld() bool {
+	g.lock.Lock()
+	defer g.lock.Unlock()
+	return g.withheld
 }
 
 func (g *remoteGamepad) wake() {
@@ -104,6 +120,10 @@ func (g *remoteGamepad) run(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
+		if g.controller != nil && g.isWithheld() {
+			g.answer(g.layout, protocol.GamepadFailed)
+			g.unplug()
+		}
 		if wish := g.takeWish(); wish != nil {
 			g.choose(ctx, wish.Layout)
 		}
@@ -128,6 +148,9 @@ func (g *remoteGamepad) choose(ctx context.Context, layout protocol.GamepadLayou
 func (g *remoteGamepad) plugIn(ctx context.Context, layout protocol.GamepadLayout) error {
 	if g.open == nil {
 		return errors.ErrUnsupported
+	}
+	if g.isWithheld() {
+		return errGamepadWithheld
 	}
 	wanted := gamepad.Xbox
 	if layout == protocol.GamepadPlayStation {

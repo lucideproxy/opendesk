@@ -1,6 +1,7 @@
 package linux
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os/exec"
@@ -21,7 +22,11 @@ type injector struct {
 	display          *x11.Display
 	held             []press
 	scrollX, scrollY float64
+	typing           context.Context
+	stopTyping       context.CancelFunc
 }
+
+var _ input.Interruptible = (*injector)(nil)
 
 type press struct{ kind, detail byte }
 
@@ -38,7 +43,8 @@ func New() (input.Injector, error) {
 		display.Close()
 		return nil, fmt.Errorf("find xdotool for text input: %w", err)
 	}
-	return &injector{display: display}, nil
+	typing, stopTyping := context.WithCancel(context.Background())
+	return &injector{display: display, typing: typing, stopTyping: stopTyping}, nil
 }
 
 func (i *injector) send(kind, detail byte, x, y int16) error {
@@ -98,6 +104,7 @@ func (i *injector) release(event press) error {
 }
 
 func (i *injector) Close() error {
+	i.stopTyping()
 	i.mu.Lock()
 	defer i.mu.Unlock()
 	if i.display == nil {
