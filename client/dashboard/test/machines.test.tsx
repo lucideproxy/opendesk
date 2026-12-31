@@ -233,3 +233,21 @@ describe("console setup", () => {
     expect(readController([{ ...pad, mapping: "" }])).toContain("nonstandard");
   });
 });
+
+test("host installer links accept secure public links and same-origin paths", async () => {
+  const { installerUrl } = await import("../src/components/host-downloads.tsx");
+  expect(installerUrl("/downloads/mac.zip")).toBe("https://desk.example.com/downloads/mac.zip");
+  expect(installerUrl("https://files.example.com/app.exe")).toBe(
+    "https://files.example.com/app.exe",
+  );
+  for (const input of [
+    undefined,
+    "",
+    "not a url",
+    "//example.com",
+    "https://user@example.com",
+    "http://desk.example.com",
+    "javascript:alert(1)",
+  ])
+    expect(installerUrl(input)).toBeNull();
+});

@@ -1,3 +1,4 @@
+import { HostDownloads } from "../components/host-downloads.tsx";
 import { PAIRING_CODE_LENGTH } from "@opendesk/protocol";
 import { type SyntheticEvent, useEffect, useEffectEvent, useRef, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -124,6 +125,7 @@ export function Pair({ login, onPaired }: { login: Login; onPaired: () => void }
         title="Pair a machine"
         description="On that computer, choose Sign In in the OpenDesk app to skip typing. On another device, enter the code shown in the app."
       >
+        <HostDownloads />
         <form className="grid gap-4" onSubmit={submit} noValidate>
           <CodeField
             label="Pairing code"
