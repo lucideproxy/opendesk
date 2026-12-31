@@ -20,8 +20,8 @@ type Display struct {
 }
 
 type Update struct {
-	At      time.Time
-	Skipped bool
+	At     time.Time
+	Missed int
 }
 
 type Grabber interface {

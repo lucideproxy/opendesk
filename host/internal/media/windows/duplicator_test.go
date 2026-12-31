@@ -240,8 +240,8 @@ func TestSkippedUpdatesAreNoticed(t *testing.T) {
 		update{screen: screen, presented: true, accumulated: 3},
 	)
 	running := duplicate(t, device, fake, 0, true)
-	for _, want := range []bool{false, true} {
-		if shown, changed, err := running.Next(soon); err != nil || !changed || shown.Skipped != want {
+	for _, want := range []int{0, 2} {
+		if shown, changed, err := running.Next(soon); err != nil || !changed || shown.Missed != want {
 			t.Fatalf("got %+v, changed is %v and the error %v", shown, changed, err)
 		}
 	}

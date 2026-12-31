@@ -31,6 +31,12 @@ func TestPicturesFollowTheWantedFrameRate(t *testing.T) {
 		"120 fps":                 {120, nil, 120, 1190, 1202, 0},
 		"uneven 120 fps":          {120, uneven, 120, 1180, 1202, 0},
 		"120 fps from 59 Hz":      {59, nil, 120, 585, 592, 0},
+		"121 Hz at 120 fps":       {121, nil, 120, 1195, 1202, 0},
+		"123 Hz at 120 fps":       {123, nil, 120, 1195, 1202, 0},
+		"uneven 123 Hz":           {123, uneven, 120, 1170, 1202, time.Second / 123},
+		"125 Hz at 120 fps":       {125, nil, 120, 1190, 1202, time.Second / 125},
+		"144 Hz at 120 fps":       {144, nil, 120, 1190, 1202, time.Second / 144},
+		"61 Hz at 60 fps":         {61, nil, 60, 595, 602, 0},
 	}
 	for name, test := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -51,9 +57,10 @@ func TestPicturesFollowTheWantedFrameRate(t *testing.T) {
 						t.Fatal("the same update was shown twice")
 					}
 				}
-				if watching.delay > test.delay {
-					t.Fatalf("a picture was %v old, want at most %v", watching.delay, test.delay)
+				if watching.oldest() > test.delay {
+					t.Fatalf("a picture was %v old, want at most %v", watching.oldest(), test.delay)
 				}
+				assertRate(t, pictures, test.fps)
 				watching.leave(t)
 			})
 		})
@@ -88,15 +95,77 @@ func TestPicturesStayFreshAfterAStall(t *testing.T) {
 				if test.milliHertz > 1100*test.fps {
 					allowed = system.period
 				}
-				if watching.delay > allowed {
-					t.Errorf("a picture was %v old, want at most %v", watching.delay, allowed)
+				if watching.oldest() > allowed {
+					t.Errorf("a picture was %v old, want at most %v", watching.oldest(), allowed)
 				}
 				if got, least := len(pictures), 60*min(test.fps, test.milliHertz/1000)-2; got < least {
 					t.Errorf("got %d pictures in a minute, want at least %d", got, least)
 				}
+				assertRate(t, pictures, test.fps)
 				watching.leave(t)
 			})
 		})
+	}
+}
+
+func assertRate(t *testing.T, pictures []picture, fps int) {
+	t.Helper()
+	interval := pipeline.FrameInterval(fps)
+	for _, count := range []int{fps / 4, fps, 10 * fps, 60 * fps} {
+		for index := count; index < len(pictures); index++ {
+			took := pictures[index].CapturedAt.Sub(pictures[index-count].CapturedAt)
+			if least := time.Duration(count-1) * interval; took < least {
+				t.Fatalf("%d pictures took only %v, want at least %v", count, took, least)
+			}
+		}
+	}
+}
+
+func TestAPointerThatMovesDoesNotRaiseTheFrameRate(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		system := usualSystem()
+		system.period, system.restless = time.Second/123, 2*time.Millisecond
+		watching := mustWatch(t, system)
+		watching.feed.Adjust(pipeline.Demand{FPS: 120, Area: pipeline.LargestArea})
+		time.Sleep(time.Second)
+		watching.forget()
+		time.Sleep(10 * time.Second)
+		pictures := watching.pictures()
+		if len(pictures) < 1195 || len(pictures) > 1202 || watching.oldest() > 0 {
+			t.Fatalf("got %d pictures that were up to %v old", len(pictures), watching.oldest())
+		}
+		assertRate(t, pictures, 120)
+		watching.leave(t)
+	})
+}
+
+func TestTheLastUpdateIsAlwaysShown(t *testing.T) {
+	for _, restless := range []time.Duration{0, 2 * time.Millisecond} {
+		withheld := 0
+		for updates := 100; updates < 200; updates++ {
+			synctest.Test(t, func(t *testing.T) {
+				system := usualSystem()
+				system.period, system.updates, system.restless = time.Second/123, updates, restless
+				watching := mustWatch(t, system)
+				watching.feed.Adjust(pipeline.Demand{FPS: 120, Area: pipeline.LargestArea})
+				time.Sleep(3 * time.Second)
+				pictures := watching.pictures()
+				last, want := pictures[len(pictures)-1].CapturedAt, system.opened()[0].updateAt(updates)
+				if !last.Equal(want) {
+					t.Fatalf("the last of %d updates is missing, the picture is %v older", updates, want.Sub(last))
+				}
+				if longest := 2 * pipeline.FrameInterval(120); watching.oldest() > longest {
+					t.Fatalf("the last of %d updates was shown after %v", updates, watching.oldest())
+				}
+				if watching.oldest() > 0 {
+					withheld++
+				}
+				watching.leave(t)
+			})
+		}
+		if withheld == 0 {
+			t.Fatal("no last update was withheld, so nothing was tested")
+		}
 	}
 }
 

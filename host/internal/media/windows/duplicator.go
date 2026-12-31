@@ -73,7 +73,7 @@ func (d *duplicator) Next(wait time.Duration) (shown capture.Update, changed boo
 	switch {
 	case presented:
 		d.announced = true
-		return capture.Update{At: d.clock.timeOf(frame.Info.PresentedAt), Skipped: frame.Info.Accumulated > 1}, true, nil
+		return capture.Update{At: d.clock.timeOf(frame.Info.PresentedAt), Missed: int(max(frame.Info.Accumulated, 1) - 1)}, true, nil
 	case pointed && d.announced:
 		return capture.Update{At: d.clock.timeOf(frame.Info.PointerChangedAt)}, true, nil
 	}

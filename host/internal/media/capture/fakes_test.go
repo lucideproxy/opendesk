@@ -34,6 +34,8 @@ type fakeSystem struct {
 	jitter       []time.Duration
 	stalls       []time.Duration
 	silence      time.Duration
+	restless     time.Duration
+	updates      int
 	hang         chan struct{}
 
 	entered, left int
@@ -138,14 +140,28 @@ func (g *fakeGrabber) Next(wait time.Duration) (Update, bool, error) {
 		return Update{}, false, g.trouble()
 	}
 	seen := g.updates
-	for !g.updateAt(g.updates + 1).After(time.Now()) {
+	for g.changesAgain() && !g.updateAt(g.updates+1).After(time.Now()) {
 		g.updates++
 	}
 	if g.updates == seen {
-		time.Sleep(time.Until(g.updateAt(seen + 1)))
+		if g.system.restless > 0 {
+			wait = min(wait, g.system.restless)
+		}
+		next := time.Until(g.updateAt(seen + 1))
+		if !g.changesAgain() {
+			next = wait + 1
+		}
+		time.Sleep(min(next, wait))
+		if next > wait {
+			return Update{}, false, nil
+		}
 		g.updates++
 	}
-	return Update{At: g.updateAt(g.updates), Skipped: g.updates > seen+1}, true, nil
+	return Update{At: g.updateAt(g.updates), Missed: g.updates - seen - 1}, true, nil
+}
+
+func (g *fakeGrabber) changesAgain() bool {
+	return g.system.updates == 0 || g.updates < g.system.updates
 }
 
 func (g *fakeGrabber) updateAt(index int) time.Time {
@@ -224,6 +240,12 @@ func (v *viewer) pictures() []picture {
 	v.lock.Lock()
 	defer v.lock.Unlock()
 	return slices.Clone(v.shown)
+}
+
+func (v *viewer) oldest() time.Duration {
+	v.lock.Lock()
+	defer v.lock.Unlock()
+	return v.delay
 }
 
 func (v *viewer) forget() {
