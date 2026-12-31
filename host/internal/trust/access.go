@@ -21,6 +21,7 @@ type Access struct {
 	lock             sync.RWMutex
 	record           AccessRecord
 	upcoming         *AccessRecord
+	queued           map[*Issuer]struct{}
 	revocations      int
 	savedRevocations int
 }
@@ -52,18 +53,35 @@ func (a *Access) Find(key string) (Issuer, bool) {
 }
 
 func (a *Access) Add(issuer Issuer) error {
-	return a.replaceWhenSaved(func(next *AccessRecord) (changed bool, err error) {
-		switch {
-		case next.indexOf(issuer.Key) >= 0:
-			return false, nil
-		case issuer.SignedInAt <= next.RemovedAt:
-			return false, ErrRemoved
-		case len(next.Issuers) >= maxIssuers:
-			return false, ErrTooManyIssuers
-		}
-		next.Issuers = append(slices.Clone(next.Issuers), issuer)
-		return true, nil
-	})
+	save := a.QueueAdd(issuer)
+	return save()
+}
+
+func (a *Access) QueueAdd(issuer Issuer) func() error {
+	a.lock.Lock()
+	if a.queued == nil {
+		a.queued = make(map[*Issuer]struct{})
+	}
+	a.queued[&issuer] = struct{}{}
+	a.lock.Unlock()
+	return func() error {
+		return a.replaceWhenSaved(func(next *AccessRecord) (changed bool, err error) {
+			if _, ok := a.queued[&issuer]; !ok {
+				return false, ErrRemoved
+			}
+			delete(a.queued, &issuer)
+			switch {
+			case next.indexOf(issuer.Key) >= 0:
+				return false, nil
+			case issuer.SignedInAt <= next.RemovedAt:
+				return false, ErrRemoved
+			case len(next.Issuers) >= maxIssuers:
+				return false, ErrTooManyIssuers
+			}
+			next.Issuers = append(slices.Clone(next.Issuers), issuer)
+			return true, nil
+		})
+	}
 }
 
 func (a *Access) Remove(key string, now time.Time) error {
@@ -82,24 +100,15 @@ func (a *Access) KeepOnly(keys []string) error {
 }
 
 func (a *Access) MarkRemoved(key string, now time.Time) {
-	a.revoke(func(record *AccessRecord) bool {
-		if index := record.indexOf(key); index >= 0 {
-			record.RemovedAt = max(record.RemovedAt, now.UnixMilli(), record.Issuers[index].SignedInAt)
-		}
-		return record.keep(func(issuer Issuer) bool { return issuer.Key != key })
-	})
+	a.revoke(func(issuer Issuer) bool { return issuer.Key != key }, now.UnixMilli())
 }
 
 func (a *Access) MarkDropped(key string) {
-	a.revoke(func(record *AccessRecord) bool {
-		return record.keep(func(issuer Issuer) bool { return issuer.Key != key })
-	})
+	a.revoke(func(issuer Issuer) bool { return issuer.Key != key }, 0)
 }
 
 func (a *Access) MarkUnlisted(listed []string) {
-	a.revoke(func(record *AccessRecord) bool {
-		return record.keep(func(issuer Issuer) bool { return slices.Contains(listed, issuer.Key) })
-	})
+	a.revoke(func(issuer Issuer) bool { return slices.Contains(listed, issuer.Key) }, 0)
 }
 
 func (a *Access) SavePending() error {
@@ -126,9 +135,25 @@ func (a *Access) NameUnnamed(key, label string) (named bool, err error) {
 	return named && err == nil, err
 }
 
-func (a *Access) revoke(change func(*AccessRecord) (changed bool)) {
+func (a *Access) revoke(keep func(Issuer) bool, removedAt int64) {
 	a.lock.Lock()
 	defer a.lock.Unlock()
+	for issuer := range a.queued {
+		if !keep(*issuer) {
+			delete(a.queued, issuer)
+		}
+	}
+	change := func(record *AccessRecord) bool {
+		return record.keep(func(issuer Issuer) bool {
+			if keep(issuer) {
+				return true
+			}
+			if removedAt != 0 {
+				record.RemovedAt = max(record.RemovedAt, removedAt, issuer.SignedInAt)
+			}
+			return false
+		})
+	}
 	changed := change(&a.record)
 	if a.upcoming != nil && change(a.upcoming) {
 		changed = true

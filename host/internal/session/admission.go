@@ -23,9 +23,13 @@ func (m *Manager) request(request protocol.SessionRequest) {
 	switch {
 	case err != nil:
 		m.refuse(request, err)
+	case (admitted.newcomer != nil || admitted.label != "") && m.saves >= maxUnfinishedSaves:
+		m.config.Log.Warn("too many changes are waiting to be saved", "session", request.SessionID)
+		m.reject(sessionID{request.SessionID, request.Attempt}, protocol.RejectInternal)
 	case admitted.newcomer != nil:
+		add := access.QueueAdd(*admitted.newcomer)
 		m.serveWhenSaved(request, func() error {
-			if err := access.Add(*admitted.newcomer); err != nil {
+			if err := add(); err != nil {
 				return fmt.Errorf("add the signed-in browser: %w", err)
 			}
 			return nil
@@ -46,12 +50,6 @@ func (m *Manager) request(request protocol.SessionRequest) {
 }
 
 func (m *Manager) serveWhenSaved(request protocol.SessionRequest, save func() error, then func(error)) {
-	requested := sessionID{request.SessionID, request.Attempt}
-	if m.saves >= maxUnfinishedSaves {
-		m.config.Log.Warn("too many changes are waiting to be saved", "session", request.SessionID)
-		m.reject(requested, protocol.RejectInternal)
-		return
-	}
 	m.waiting[request.SessionID] = request.Attempt
 	m.save(save, func(err error) {
 		then(err)

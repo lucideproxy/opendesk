@@ -247,3 +247,39 @@ func TestWaitingBrowsersAreBounded(t *testing.T) {
 	newcomer.request()
 	newcomer.expectReject(protocol.RejectInternal)
 }
+
+func TestQueuedBrowserApprovalCannotRestoreRevokedAccess(t *testing.T) {
+	for _, source := range []string{"server", "reconnect", "local"} {
+		t.Run(source, func(t *testing.T) {
+			h := startHost(t)
+			store := h.blockStore(t)
+			v := h.newSignedInViewer(t, time.Now())
+			v.request()
+			await(t, store.started, "the first browser write")
+			v.request()
+			eventually(t, "a second queued approval", func() (ready bool) {
+				h.inspect(func(m *Manager) { ready = m.waiting[v.session] == v.attempt })
+				return ready
+			})
+			key := v.issuer.PublicKey()
+			switch source {
+			case "server":
+				h.manager.Handle(protocol.ServerRevoked{Issuer: key})
+			case "reconnect":
+				h.manager.Handle(protocol.ServerReady{RouteTimeoutMs: 4000, Issuers: []string{h.issuer.PublicKey()}})
+			case "local":
+				h.manager.RemoveAccess(key)
+			}
+			h.expectWaiting(t, 1)
+			store.answers <- nil
+			store.answers <- nil
+			v.expectReject(protocol.RejectUnauthorized)
+			must(t, await(t, h.changes, "the first access change"))
+			must(t, await(t, h.changes, "the revocation to persist"))
+			h.expectNoAttempts(t)
+			h.expectOnlyThePairedKey(t)
+			paired := h.issuer.PublicKey()
+			store.expectSaved(t, []string{paired, key}, []string{paired})
+		})
+	}
+}
