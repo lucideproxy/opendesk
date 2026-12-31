@@ -84,6 +84,36 @@ test("holds host candidates until the offer is applied", async () => {
   ]);
 });
 
+test("keeps trying direct candidates after the browser rejects one", async () => {
+  const { host, view } = stage;
+  host.routes = ["direct", "cloudflare"];
+  host.handle = async (request, socket) => {
+    if (request.route !== "direct") return host.offer(request, socket);
+    const { sessionId, attempt } = request;
+    host.sendIce(request, socket);
+    const { peer } = host;
+    const add = peer.addIceCandidate.bind(peer);
+    peer.addIceCandidate = () => {
+      peer.addIceCandidate = add;
+      return Promise.reject(new DOMException("unsupported candidate", "OperationError"));
+    };
+    for (const candidate of ["unusable", "candidate:2 1 udp 1 192.0.2.2 9000 typ host"]) {
+      socket.deliver({
+        type: "session.candidate",
+        sessionId,
+        attempt,
+        candidate: { candidate, sdpMid: "0" },
+      });
+    }
+    socket.deliver(await host.signedOffer(request));
+  };
+  expect((await view().reaches("connected")).route).toBe("direct");
+  expect(host.peer.candidates).toMatchObject([
+    { candidate: "candidate:2 1 udp 1 192.0.2.2 9000 typ host" },
+  ]);
+  expect(host.requests).toHaveLength(1);
+});
+
 test("moves through the routes with a new attempt and peer connection each", async () => {
   const { host, view } = stage;
   host.workingRoutes = new Set(["direct"]);

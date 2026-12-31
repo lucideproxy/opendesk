@@ -47,11 +47,26 @@ export function readTotals(report: RTCStatsReport): StreamTotals | null {
 }
 
 function selectedPair(all: ReportEntry[]): ReportEntry | undefined {
-  const selectedId = all.find(({ type }) => type === "transport")?.["selectedCandidatePairId"];
+  const selectedId = all.find(
+    ({ type, selectedCandidatePairId }) =>
+      type === "transport" && typeof selectedCandidatePairId === "string",
+  )?.["selectedCandidatePairId"];
   const pairs = all.filter(({ type }) => type === "candidate-pair");
   return (
     pairs.find(({ id }) => id === selectedId) ??
-    pairs.find(({ selected, nominated, state }) => selected ?? (nominated && state === "succeeded"))
+    pairs.find(({ selected }) => selected === true) ??
+    pairs.find(
+      ({ selected, nominated, state }) => selected !== false && nominated && state === "succeeded",
+    )
+  );
+}
+
+function usesTurn({ candidateType, relayProtocol, url }: ReportEntry): boolean {
+  if (candidateType === "relay") return true;
+  if (candidateType !== "prflx") return false;
+  return (
+    (typeof relayProtocol === "string" && relayProtocol.length > 0) ||
+    (typeof url === "string" && /^turns?:/i.test(url))
   );
 }
 
@@ -60,5 +75,5 @@ export function isRelayed(report: RTCStatsReport): boolean {
   const pair = selectedPair(all);
   if (!pair) return false;
   const ends = [pair["localCandidateId"], pair["remoteCandidateId"]];
-  return all.some(({ id, candidateType }) => ends.includes(id) && candidateType === "relay");
+  return all.some((entry) => ends.includes(entry.id) && usesTurn(entry));
 }

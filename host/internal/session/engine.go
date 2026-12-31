@@ -62,9 +62,9 @@ func newPeer(request protocol.SessionRequest, codec protocol.Codec, tune func(*w
 func newSettings(route protocol.Route, tune func(*webrtc.SettingEngine)) webrtc.SettingEngine {
 	settings := webrtc.SettingEngine{}
 	settings.SetICETimeouts(disconnectedTimeout, failedTimeout, keepaliveInterval)
+	settings.SetSrflxAcceptanceMinWait(0)
+	settings.SetPrflxAcceptanceMinWait(0)
 	if route.IsRelay() {
-		settings.SetSrflxAcceptanceMinWait(0)
-		settings.SetPrflxAcceptanceMinWait(0)
 		settings.SetRelayAcceptanceMinWait(0)
 	}
 	if tune != nil {

@@ -143,12 +143,13 @@ func (v *testViewer) answer(offer protocol.SessionOffer) {
 	go v.applyCandidates(v.peer, attempt)
 }
 
-func (v *testViewer) answerSilently(offer protocol.SessionOffer) {
+func (v *testViewer) answerSilently(offer protocol.SessionOffer) webrtc.SessionDescription {
 	v.t.Helper()
 	must(v.t, v.peer.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: offer.SDP}))
 	answer, err := v.peer.CreateAnswer(nil)
 	must(v.t, err)
 	v.sendAnswer(offer, answer.SDP)
+	return answer
 }
 
 func (v *testViewer) sendAnswer(offer protocol.SessionOffer, sdp string) {

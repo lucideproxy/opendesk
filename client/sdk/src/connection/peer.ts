@@ -81,6 +81,7 @@ export class Peer {
   private hasOffer = false;
   private hasAnswered = false;
   private hasRemoteDescription = false;
+  private candidateError: DOMException | undefined;
   private readonly remoteCandidates: (Candidate | null)[] = [];
   private readonly localCandidates: (Candidate | null)[] = [];
 
@@ -100,7 +101,7 @@ export class Peer {
       closed: (error) => this.loseSignaling(error),
     });
     this.routeTimer = setTimeout(
-      () => this.fail(new RouteError("timeout")),
+      () => this.fail(new RouteError("timeout", this.candidateError)),
       options.routeTimeoutMs,
     );
     signaling.send({
@@ -156,7 +157,7 @@ export class Peer {
     this.fail(
       this.isConnected
         ? new OpenDeskError("connection-lost", "The connection to the host dropped")
-        : new RouteError("connection-failed"),
+        : new RouteError("connection-failed", this.candidateError),
     );
   }
 
@@ -287,6 +288,7 @@ export class Peer {
         clearTimeout(this.routeTimer);
         clearTimeout(this.dropTimer);
         this.dropTimer = undefined;
+        this.candidateError = undefined;
         this.isConnected = true;
         this.established.resolve(undefined);
         break;
@@ -344,7 +346,12 @@ export class Peer {
     this.connection
       .addIceCandidate(candidate && toRtcCandidate(candidate))
       .catch((cause: unknown) => {
-        if (!this.isConnected) this.fail(new RouteError("connection-failed", cause));
+        if (this.isConnected || this.isOver()) return;
+        if (candidate && cause instanceof DOMException && cause.name === "OperationError") {
+          this.candidateError = cause;
+          return;
+        }
+        this.fail(new RouteError("connection-failed", cause));
       });
   }
 
