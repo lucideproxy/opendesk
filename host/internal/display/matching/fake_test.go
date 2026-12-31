@@ -42,6 +42,7 @@ type fakePC struct {
 	unusable                    []Mode
 	becomes                     map[Mode]Mode
 	percent, maximum            int
+	lowest                      int32
 	scaleReadErr, scaleWriteErr error
 	settingScale                func()
 	events                      []string
@@ -64,19 +65,19 @@ func (f *fakePC) Shared() (Screen, float64, error) {
 	return f.shared, float64(max(f.percent, 100)) / 100, f.away
 }
 
-func (f *fakePC) ScalePercent(screen Screen) (int, int, error) {
+func (f *fakePC) ReadScale(screen Screen) (Scale, int, error) {
 	f.lock.Lock()
 	defer f.lock.Unlock()
 	if f.away != nil || screen != desk {
-		return 0, 0, ErrAway
+		return Scale{}, 0, ErrAway
 	}
 	if f.percent == 0 {
-		return 0, 0, errRefused
+		return Scale{}, 0, errRefused
 	}
-	return f.percent, f.maximum, f.scaleReadErr
+	return (Scale{Lowest: f.lowest}).at(f.percent), f.maximum, f.scaleReadErr
 }
 
-func (f *fakePC) SetScalePercent(screen Screen, expected, percent int) error {
+func (f *fakePC) SetScalePercent(screen Screen, expected Scale, percent int) error {
 	f.lock.Lock()
 	defer f.lock.Unlock()
 	if f.away != nil || screen != desk || percent > f.maximum {
@@ -85,7 +86,7 @@ func (f *fakePC) SetScalePercent(screen Screen, expected, percent int) error {
 	if f.settingScale != nil {
 		f.settingScale()
 	}
-	if expected != f.percent {
+	if expected != (Scale{Lowest: f.lowest}).at(f.percent) {
 		return ErrScaleChanged
 	}
 	if f.scaleWriteErr != nil {

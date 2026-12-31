@@ -28,7 +28,7 @@ var (
 	getConfigInfo      = user32.NewProc("DisplayConfigGetDeviceInfo")
 	setConfigInfo      = user32.NewProc("DisplayConfigSetDeviceInfo")
 
-	errSharedSource = errors.New("the display is duplicated, so its scale can't be told apart")
+	errSharedSource = fmt.Errorf("%w: the display is duplicated, so its scale can't be told apart", matching.ErrAway)
 	errNoPosition   = errors.New("the display has no position on the desktop")
 )
 

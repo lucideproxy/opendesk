@@ -29,7 +29,7 @@ func TestStepsAreReadAsPercentages(t *testing.T) {
 
 func TestImplausibleStepsAreRefused(t *testing.T) {
 	for _, steps := range []scaleSteps{
-		{1, 1, 3}, {-12, 0, 0}, {-1, 0, 11}, {-2, 1, -1}, {-1, -2, 2}, {-1, 3, 2},
+		{1, 1, 3}, {-12, 0, 0}, {-1, 0, 11}, {-2, 1, -1}, {-1, -12, 2}, {-1, 12, 2},
 		{math.MinInt32, 0, 0}, {0, 0, math.MaxInt32},
 	} {
 		if current, maximum, err := steps.percents(); !errors.Is(err, errOddScale) {
@@ -48,6 +48,14 @@ func TestOnlyOfferedPercentagesHaveAStep(t *testing.T) {
 	for _, percent := range []int{-100, 0, 75, 99, 110, 200, 500, 600} {
 		if step, err := steps.stepFor(percent); !errors.Is(err, errOddScale) {
 			t.Errorf("%d%% is step %d, %v", percent, step, err)
+		}
+	}
+}
+
+func TestStepCanBeLimitedByTheNewResolution(t *testing.T) {
+	for steps, want := range map[scaleSteps]int{{-1, -2, 2}: 100, {-1, 3, 2}: 175} {
+		if got, _, err := steps.percents(); err != nil || got != want {
+			t.Errorf("%+v got %d%%, %v, want %d%%", steps, got, err, want)
 		}
 	}
 }

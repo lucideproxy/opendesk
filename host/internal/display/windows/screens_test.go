@@ -134,16 +134,34 @@ func TestLiveMatching(t *testing.T) {
 	}
 }
 
-type fixedResolution struct{ Screens }
+type fixedResolution struct {
+	Screens
+	fixed bool
+}
 
-func (fixedResolution) Modes(matching.Screen) ([]matching.Mode, error) { return nil, nil }
+func (s *fixedResolution) Modes(screen matching.Screen) ([]matching.Mode, error) {
+	if s.fixed {
+		return nil, nil
+	}
+	return s.Screens.Modes(screen)
+}
 
 func TestLiveScaling(t *testing.T) {
 	if os.Getenv(liveVariable) != "1" {
 		t.Skipf("set %s=1 to change the main display's scale for a few seconds", liveVariable)
 	}
 	screen, mode := sharedScreen(t)
-	system := fixedResolution{}
+	t.Run("scale only", func(t *testing.T) {
+		checkLiveScale(t, screen, mode, display.Size{})
+	})
+	t.Run("scale then change resolution", func(t *testing.T) {
+		checkLiveScale(t, screen, mode, alternateSize(t, screen, mode))
+	})
+}
+
+func checkLiveScale(t *testing.T, screen matching.Screen, mode matching.Mode, resize display.Size) {
+	t.Helper()
+	system := &fixedResolution{fixed: true}
 	before, maximum, err := system.ScalePercent(screen)
 	if err != nil || maximum < 125 {
 		t.Skipf("no alternate scale available, maximum %d%%, %v", maximum, err)
@@ -162,6 +180,15 @@ func TestLiveScaling(t *testing.T) {
 		t.Fatal(err)
 	}
 	during, _, readErr := system.ScalePercent(screen)
+	if resize != (display.Size{}) {
+		system.fixed = false
+		if err := opened.Resize(resize); err != nil {
+			t.Errorf("resize after scaling: %v", err)
+		}
+		if now, err := system.Current(screen); err != nil || now.LooksLike(mode) {
+			t.Errorf("expected a different resolution, got %v, %v", now, err)
+		}
+	}
 	if err := opened.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -170,6 +197,9 @@ func TestLiveScaling(t *testing.T) {
 	}
 	if after, _, err := system.ScalePercent(screen); err != nil || after != before {
 		t.Errorf("scale afterwards is %d%%, %v, want %d%%", after, err, before)
+	}
+	if after, err := system.Current(screen); err != nil || !after.Matches(mode) {
+		t.Errorf("resolution afterwards is %v, %v, want %v", after, err, mode)
 	}
 }
 

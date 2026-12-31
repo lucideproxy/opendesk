@@ -135,14 +135,24 @@ func at125() fakeScale {
 	return fakeScale{reading: scaleReading{source: secondSource, steps: scaleSteps{-1, 0, 2}, dpi: 120}}
 }
 
+func expectedScale(percent int) matching.Scale {
+	step, _ := at125().reading.steps.stepFor(percent)
+	return matching.Scale{Percent: percent, Step: step, Lowest: -1}
+}
+
+func (s Screens) ScalePercent(screen matching.Screen) (int, int, error) {
+	got, maximum, err := s.ReadScale(screen)
+	return got.Percent, maximum, err
+}
+
 func TestTheScaleIsWrittenOnceAndVerified(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		pc := at125()
 		pc.lag = 3
-		if err := changeScale(125, 175, pc.read, pc.write); err != nil {
+		if err := changeScale(expectedScale(125), 175, pc.read, pc.write); err != nil {
 			t.Fatal(err)
 		}
-		if err := changeScale(175, 125, pc.read, pc.write); err != nil {
+		if err := changeScale(expectedScale(175), 125, pc.read, pc.write); err != nil {
 			t.Fatal(err)
 		}
 		if len(pc.written) != 2 || pc.written[0] != 2 || pc.written[1] != 0 || pc.reading.dpi != 120 {
@@ -167,7 +177,7 @@ func TestNothingIsWrittenUnlessTheDisplayIsAsExpected(t *testing.T) {
 	} {
 		pc := at125()
 		test.change(&pc)
-		if err := changeScale(test.expected, test.percent, pc.read, pc.write); !errors.Is(err, test.want) {
+		if err := changeScale(expectedScale(test.expected), test.percent, pc.read, pc.write); !errors.Is(err, test.want) {
 			t.Errorf("%s gave %v", name, err)
 		}
 		if len(pc.written) != 0 {
@@ -180,12 +190,12 @@ func TestAChangeThatDoesNotHappenFails(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		stuck := at125()
 		stuck.stuck = true
-		if err := changeScale(125, 150, stuck.read, stuck.write); err == nil {
+		if err := changeScale(expectedScale(125), 150, stuck.read, stuck.write); !errors.Is(err, matching.ErrScalePending) {
 			t.Error("a scale that stayed the same passed")
 		}
 		refused := at125()
 		refused.refusal = windows.ERROR_NOT_SUPPORTED
-		if err := changeScale(125, 150, refused.read, refused.write); !errors.Is(err, windows.ERROR_NOT_SUPPORTED) {
+		if err := changeScale(expectedScale(125), 150, refused.read, refused.write); !errors.Is(err, windows.ERROR_NOT_SUPPORTED) {
 			t.Errorf("a refused change gave %v", err)
 		}
 		if len(stuck.written) != 1 || len(refused.written) != 1 {
@@ -199,7 +209,7 @@ func TestAnUnidentifiedDisplayIsLeftAlone(t *testing.T) {
 		if _, _, err := (Screens{}).ScalePercent(screen); !errors.Is(err, errNoIdentity) {
 			t.Errorf("read %+v: %v", screen, err)
 		}
-		if err := (Screens{}).SetScalePercent(screen, 100, 125); !errors.Is(err, errNoIdentity) {
+		if err := (Screens{}).SetScalePercent(screen, expectedScale(100), 125); !errors.Is(err, errNoIdentity) {
 			t.Errorf("changed %+v: %v", screen, err)
 		}
 	}

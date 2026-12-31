@@ -10,14 +10,30 @@ import (
 	"github.com/lucideproxy/opendesk/host/internal/display"
 )
 
+const scaleSettle = 2 * time.Second
+
+type Scale struct {
+	Percent int   `json:"percent"`
+	Step    int32 `json:"step"`
+	Lowest  int32 `json:"lowest"`
+}
+
+func (s Scale) at(percent int) Scale {
+	return Scale{Percent: percent, Step: s.Lowest + int32(slices.Index(ScalePercents(), percent)), Lowest: s.Lowest}
+}
+
+func (s Scale) matches(now Scale) bool {
+	return s.Percent != 0 && (s.Step == now.Step || s.Percent == now.Percent && s.Lowest != now.Lowest)
+}
+
 type scaling struct {
-	Original int `json:"original"`
-	Shown    int `json:"shown"`
-	Pending  int `json:"pending,omitzero"`
+	Original Scale `json:"original"`
+	Shown    Scale `json:"shown"`
+	Pending  Scale `json:"pending,omitzero"`
 }
 
 func (s scaling) changed() bool {
-	return s.Pending != 0 || s.Shown != s.Original
+	return s.Pending.Percent != 0 || s.Shown.Step != s.Original.Step
 }
 
 func ScalePercents() []int {
@@ -46,73 +62,107 @@ func (m *Matcher) initialScale(screen Screen, scale float64) scaling {
 	if screen.Monitor == "" {
 		return scaling{}
 	}
-	percent, maximum, err := m.system.ScalePercent(screen)
+	now, maximum, err := m.system.ReadScale(screen)
+	percent := now.Percent
 	if err != nil || !slices.Contains(ScalePercents(), percent) || percent > maximum ||
-		percent != int(math.Round(scale*100)) {
+		now.at(percent).Step != now.Step || percent != int(math.Round(scale*100)) {
 		m.log.Debug("Windows scale is unavailable or custom", "error", err)
 		return scaling{}
 	}
-	return scaling{Original: percent, Shown: percent}
+	return scaling{Original: now, Shown: now}
 }
 
 func (m *Matcher) readScale(target *activeChange) (int, error) {
 	s := &target.DPI
-	now, maximum, err := m.system.ScalePercent(target.Screen)
+	now, maximum, err := m.system.ReadScale(target.Screen)
 	if err != nil {
 		return 0, fmt.Errorf("read Windows scale: %w", err)
 	}
-	if s.Pending != 0 && now == s.Pending {
+	switch {
+	case s.Pending.matches(now):
 		s.Shown = now
-	}
-	s.Pending = 0
-	if now != s.Shown {
-		m.log.Info("leaving Windows scale alone because somebody changed it", "percent", now)
+	case s.Shown.matches(now):
+		if s.Pending.Percent != 0 && time.Now().Before(target.confirmBy) {
+			return 0, ErrScalePending
+		}
+		s.Shown = now
+	default:
+		m.log.Info("leaving Windows scale alone because somebody changed it", "percent", now.Percent)
 		*s = scaling{}
 	}
+	s.Pending = Scale{}
+	target.confirmBy = time.Time{}
 	m.save()
 	return maximum, nil
 }
 
+func (m *Matcher) settledScale(target *activeChange) (int, error) {
+	deadline := time.Now().Add(scaleSettle)
+	for {
+		maximum, err := m.readScale(target)
+		if err == nil || errors.Is(err, ErrAway) {
+			return maximum, err
+		}
+		if !time.Now().Before(deadline) {
+			if errors.Is(err, ErrCustomScale) && target.DPI.Pending.Percent == 0 {
+				target.DPI = scaling{}
+				m.save()
+				return 0, nil
+			}
+			return 0, err
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
 func (m *Matcher) fitScale(target *activeChange, size display.Size) error {
-	if target.DPI.Original == 0 {
+	s := &target.DPI
+	if s.Original.Percent == 0 {
 		return nil
 	}
-	maximum, err := m.readScale(target)
-	for retry := 0; err != nil && retry < 2 && !errors.Is(err, ErrAway); retry++ {
-		time.Sleep(50 * time.Millisecond)
-		maximum, err = m.readScale(target)
-	}
-	if err != nil || target.DPI.Original == 0 {
+	maximum, err := m.settledScale(target)
+	if err != nil || s.Original.Percent == 0 {
 		return err
 	}
-	want := scaleFor(size, target.Shown, target.DPI.Shown, maximum)
-	if want == target.DPI.Shown {
+	want := scaleFor(size, target.Shown, s.Shown.Percent, maximum)
+	if want == s.Shown.Percent {
 		return nil
 	}
 	return m.setScale(target, want)
 }
 
 func (m *Matcher) restoreScale(target *activeChange) error {
-	if !target.DPI.changed() {
+	s := &target.DPI
+	if !s.changed() {
 		return nil
 	}
-	if _, err := m.readScale(target); err != nil || !target.DPI.changed() {
+	maximum, err := m.settledScale(target)
+	if err != nil || !s.changed() {
 		return err
 	}
-	return m.setScale(target, target.DPI.Original)
+	steps := ScalePercents()
+	index := int(s.Original.Step) - int(s.Shown.Lowest)
+	if index < 0 || index >= len(steps) || steps[index] > maximum {
+		return fmt.Errorf("the original scale step %d is unavailable on this display", s.Original.Step)
+	}
+	return m.setScale(target, steps[index])
 }
 
 func (m *Matcher) setScale(target *activeChange, percent int) error {
 	s := &target.DPI
 	before := s.Shown
-	s.Pending = percent
-	if percent != s.Original {
+	s.Pending = before.at(percent)
+	if s.Pending.Step != s.Original.Step {
 		if err := m.persist(); err != nil {
-			s.Pending = 0
+			s.Pending = Scale{}
 			return fmt.Errorf("save the original Windows scale: %w", err)
 		}
 	}
 	failure := m.system.SetScalePercent(target.Screen, before, percent)
+	if errors.Is(failure, ErrScalePending) {
+		target.confirmBy = time.Now().Add(scaleSettle)
+		return failure
+	}
 	if errors.Is(failure, ErrScaleChanged) {
 		m.log.Info("leaving Windows scale alone because somebody changed it", "error", failure)
 		*s = scaling{}
@@ -122,12 +172,12 @@ func (m *Matcher) setScale(target *activeChange, percent int) error {
 	if _, err := m.readScale(target); err != nil {
 		return errors.Join(failure, err)
 	}
-	if s.Shown != percent {
+	if s.Shown.Percent != percent {
 		if failure != nil {
 			return fmt.Errorf("change Windows scale to %d%%: %w", percent, failure)
 		}
 		return fmt.Errorf("couldn't verify Windows scale at %d%%", percent)
 	}
-	m.log.Info("changed Windows scale", "from", before, "to", percent)
+	m.log.Info("changed Windows scale", "from", before.Percent, "to", percent)
 	return nil
 }

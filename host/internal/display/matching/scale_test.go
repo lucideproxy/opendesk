@@ -39,7 +39,7 @@ func TestScaleOnlyChangeIsJournaledAndRestored(t *testing.T) {
 			saved := record{path: pc.path}
 			entries, err := saved.load()
 			must(t, err)
-			if len(entries) != 1 || entries[0].DPI.Original != 175 || entries[0].DPI.Pending != 100 {
+			if len(entries) != 1 || entries[0].DPI.Original.Percent != 175 || entries[0].DPI.Pending.Percent != 100 {
 				t.Fatalf("missing scale-only recovery before write: %+v", entries)
 			}
 			pc.settingScale = nil
@@ -136,7 +136,7 @@ func TestScaleRecoveryAfterCrash(t *testing.T) {
 			onPC(t, func(t *testing.T, pc *rig) {
 				pc.percent, pc.maximum = test.percent, 200
 				c := change{Screen: desk, Scale: 1.75, Original: native, Shown: native, Saved: native,
-					DPI: scaling{Original: 175, Shown: 175, Pending: 100}}
+					DPI: scaling{Original: Scale{}.at(175), Shown: Scale{}.at(175), Pending: Scale{}.at(100)}}
 				must(t, pc.record.save([]change{c}))
 				pc.restart()
 				pc.Recover()
@@ -191,7 +191,7 @@ func TestScaleWaitsForTheNewResolution(t *testing.T) {
 		pc.applying = func() {
 			pc.applying = func() {}
 			pc.scaleReadErr = errRefused
-			time.AfterFunc(75*time.Millisecond, func() { pc.change(func() { pc.scaleReadErr = nil }) })
+			time.AfterFunc(650*time.Millisecond, func() { pc.change(func() { pc.scaleReadErr = nil }) })
 		}
 		opened := pc.open(t, sameSize)
 		pc.expect(t, native, "show 1920x1080", "scale 100")
@@ -245,6 +245,86 @@ func TestScaleReadFailsAfterWriteAndDisplayReturns(t *testing.T) {
 		pc.change(func() { pc.scaleReadErr = nil })
 		time.Sleep(retryPause * 2)
 		pc.expect(t, native, "scale 150")
+		pc.expectRecord(t, false)
+	})
+}
+
+func TestWindowsRecommendsADifferentScaleAfterAResolutionChange(t *testing.T) {
+	for _, crash := range []bool{false, true} {
+		onPC(t, func(t *testing.T, pc *rig) {
+			pc.lowest, pc.percent, pc.maximum = -2, 150, 200
+			pc.offered = []Mode{native, forLaptop}
+			opened := pc.open(t, display.Size{Width: 1536, Height: 864})
+			pc.expect(t, native, "scale 125")
+			pc.applying = func() {
+				if pc.shown[desk] == native {
+					pc.lowest, pc.percent = -1, 100
+				} else {
+					pc.lowest, pc.percent = -2, 125
+				}
+			}
+			must(t, opened.Resize(laptop))
+			pc.expect(t, forLaptop, "show 1440x900")
+			pc.expectRecord(t, true)
+			if crash {
+				pc.restart()
+				pc.Recover()
+			} else {
+				must(t, opened.Close())
+			}
+			pc.expect(t, native, "put back 1920x1080", "scale 150")
+			pc.expectRecord(t, false)
+		})
+	}
+}
+
+func TestScaleCanArriveAfterWindowsTimesOut(t *testing.T) {
+	onPC(t, func(t *testing.T, pc *rig) {
+		pc.percent, pc.maximum = 150, 200
+		pc.settingScale = func() {
+			pc.scaleWriteErr, pc.settingScale = ErrScalePending, nil
+			time.AfterFunc(time.Second, func() {
+				pc.change(func() { pc.percent, pc.scaleWriteErr = 100, nil })
+			})
+		}
+		opened := pc.open(t, sameSize)
+		pc.expectRecord(t, true)
+		must(t, opened.Close())
+		pc.expect(t, native, "scale 150")
+		pc.expectRecord(t, false)
+	})
+}
+
+func TestUserChoosingCustomScaleStopsRecovery(t *testing.T) {
+	onPC(t, func(t *testing.T, pc *rig) {
+		pc.percent, pc.maximum = 150, 200
+		opened := pc.open(t, sameSize)
+		pc.expect(t, native, "scale 100")
+		pc.change(func() { pc.scaleReadErr = ErrCustomScale })
+		must(t, opened.Close())
+		pc.expect(t, native)
+		pc.expectRecord(t, false)
+	})
+}
+
+func TestResolutionMatchingContinuesWithAnUnreachableScale(t *testing.T) {
+	onPC(t, func(t *testing.T, pc *rig) {
+		pc.percent, pc.maximum = 150, 200
+		opened := pc.open(t, sameSize)
+		pc.expect(t, native, "scale 100")
+		pc.change(func() { pc.scaleReadErr = ErrAway })
+		if err := opened.Close(); !errors.Is(err, ErrAway) {
+			t.Fatal(err)
+		}
+		pc.expect(t, native)
+		pc.change(func() { pc.shown[desk] = forLaptop })
+		again := pc.open(t, sameSize)
+		pc.expect(t, native, "show 1920x1080")
+		pc.expectRecord(t, true)
+		pc.change(func() { pc.scaleReadErr = nil })
+		must(t, again.Close())
+		time.Sleep(retryPause)
+		pc.expect(t, forLaptop, "put back 1440x900", "scale 150")
 		pc.expectRecord(t, false)
 	})
 }

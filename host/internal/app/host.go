@@ -184,7 +184,7 @@ func (h *Host) queue(run func(context.Context) error) bool {
 
 func (h *Host) work(ctx context.Context) error {
 	defer h.retiring.Wait()
-	defer h.keepMonitor()()
+	defer h.keepMonitor(ctx)()
 	defer h.keepUpdated(ctx)()
 	defer h.saveBeforeStopping()
 	defer h.saveSoundBeforeStopping()

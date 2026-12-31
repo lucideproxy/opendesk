@@ -7,10 +7,14 @@ import (
 	"time"
 )
 
-const monitorRemovalPatience = 2 * time.Second
+const monitorRemovalPatience = 5 * time.Second
 
-func (h *Host) keepMonitor() (stop func()) {
-	ctx, cancel := context.WithCancel(context.Background())
+func (h *Host) keepMonitor(lifetime context.Context) (stop func()) {
+	parent := context.Background()
+	if h.equipment.fitter.NeedsSize {
+		parent = lifetime
+	}
+	ctx, cancel := context.WithCancel(parent)
 	removed := make(chan struct{})
 	go func() {
 		defer close(removed)

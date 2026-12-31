@@ -20,10 +20,11 @@ type scaleSteps struct {
 func (s scaleSteps) percents() (current, maximum int, err error) {
 	recommended, last := -int64(s.lowest), int64(len(scalePercents)-1)
 	if recommended < 0 || recommended > last || s.highest < 0 || recommended+int64(s.highest) > last ||
-		s.current < s.lowest || s.current > s.highest {
+		int64(s.current) < -last || int64(s.current) > last {
 		return 0, 0, fmt.Errorf("%w: step %d of %d to %d", errOddScale, s.current, s.lowest, s.highest)
 	}
-	return scalePercents[recommended+int64(s.current)], scalePercents[recommended+int64(s.highest)], nil
+	applied := min(max(s.current, s.lowest), s.highest)
+	return scalePercents[recommended+int64(applied)], scalePercents[recommended+int64(s.highest)], nil
 }
 
 func (s scaleSteps) stepFor(percent int) (int32, error) {

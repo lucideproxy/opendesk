@@ -24,7 +24,8 @@ type Matcher struct {
 
 type activeChange struct {
 	change
-	inUse bool
+	inUse     bool
+	confirmBy time.Time
 }
 
 func New(system System, recordPath string, log *slog.Logger) *Matcher {
@@ -66,7 +67,8 @@ func (m *Matcher) Open(size display.Size) (display.Monitor, error) {
 }
 
 func (m *Matcher) begin(screen Screen, scale float64) (*activeChange, error) {
-	if left := m.changes[screen]; left != nil {
+	left := m.changes[screen]
+	if left != nil {
 		touched, err := m.isTouched(left)
 		if err != nil {
 			return nil, err
@@ -74,16 +76,6 @@ func (m *Matcher) begin(screen Screen, scale float64) (*activeChange, error) {
 		if !touched {
 			left.inUse = true
 			return left, nil
-		}
-		if left.DPI.changed() {
-			if err := m.restoreScale(left); err != nil {
-				return nil, err
-			}
-			shared, restored, err := m.system.Shared()
-			if err != nil || shared != screen {
-				return nil, errors.Join(ErrAway, err)
-			}
-			scale = restored
 		}
 	}
 	current, err := m.system.Current(screen)
@@ -93,7 +85,11 @@ func (m *Matcher) begin(screen Screen, scale float64) (*activeChange, error) {
 	started := &activeChange{
 		change: change{Screen: screen, Scale: scale, Original: current, Shown: current}, inUse: true,
 	}
-	started.DPI = m.initialScale(screen, scale)
+	if left != nil && left.DPI.changed() {
+		started.DPI, started.confirmBy = left.DPI, left.confirmBy
+	} else {
+		started.DPI = m.initialScale(screen, scale)
+	}
 	m.noteSaved(started)
 	m.changes[screen] = started
 	m.save()

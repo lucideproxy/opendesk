@@ -26,19 +26,20 @@ type scaleReading struct {
 	dpi    uint32
 }
 
-func (Screens) ScalePercent(screen matching.Screen) (current, maximum int, err error) {
+func (Screens) ReadScale(screen matching.Screen) (current matching.Scale, maximum int, err error) {
 	read, err := readScale(screen)
 	if err != nil {
-		return 0, 0, err
+		return matching.Scale{}, 0, err
 	}
-	return read.percents()
+	percent, maximum, err := read.percents()
+	return matching.Scale{Percent: percent, Step: read.steps.current, Lowest: read.steps.lowest}, maximum, err
 }
 
-func (Screens) SetScalePercent(screen matching.Screen, expected, percent int) error {
+func (Screens) SetScalePercent(screen matching.Screen, expected matching.Scale, percent int) error {
 	return changeScale(expected, percent, func() (scaleReading, error) { return readScale(screen) }, writeStep)
 }
 
-func changeScale(expected, percent int, read func() (scaleReading, error), write func(configSource, int32) error) error {
+func changeScale(expected matching.Scale, percent int, read func() (scaleReading, error), write func(configSource, int32) error) error {
 	before, err := read()
 	if err != nil {
 		return err
@@ -47,30 +48,33 @@ func changeScale(expected, percent int, read func() (scaleReading, error), write
 	if err != nil {
 		return err
 	}
-	if current != expected {
-		return fmt.Errorf("%w: it is %d%%, not %d%%", matching.ErrScaleChanged, current, expected)
+	if current != expected.Percent || before.steps.current != expected.Step || before.steps.lowest != expected.Lowest {
+		return matching.ErrScaleChanged
 	}
 	step, err := before.steps.stepFor(percent)
 	if err != nil {
 		return err
 	}
-	if percent == current {
+	if step == before.steps.current {
 		return nil
 	}
 	if err := write(before.source, step); err != nil {
 		return err
 	}
-	return awaitScale(percent, read)
+	if err := awaitScale(percent, step, read); err != nil {
+		return errors.Join(matching.ErrScalePending, err)
+	}
+	return nil
 }
 
-func awaitScale(percent int, read func() (scaleReading, error)) error {
+func awaitScale(percent int, step int32, read func() (scaleReading, error)) error {
 	for deadline := time.Now().Add(scaleSettles); ; time.Sleep(scalePause) {
 		now, err := read()
 		current := 0
 		if err == nil {
 			current, _, err = now.percents()
 		}
-		if err == nil && current == percent {
+		if err == nil && current == percent && now.steps.current == step {
 			return nil
 		}
 		if time.Now().Before(deadline) {
@@ -89,7 +93,7 @@ func (r scaleReading) percents() (current, maximum int, err error) {
 		return 0, 0, err
 	}
 	if uint64(r.dpi)*100 != uint64(current)*standardDPI {
-		return 0, 0, fmt.Errorf("%w: it shows %d dots per inch at %d%%", errOddScale, r.dpi, current)
+		return 0, 0, fmt.Errorf("%w: it shows %d dots per inch at %d%%", errors.Join(errOddScale, matching.ErrCustomScale), r.dpi, current)
 	}
 	return current, maximum, nil
 }

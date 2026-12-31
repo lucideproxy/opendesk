@@ -8,6 +8,8 @@ import (
 var (
 	ErrUnavailable  = errors.New("this PC's resolution can't be changed right now, so your screen is shared as it is")
 	ErrAway         = errors.New("the display is out of reach")
+	ErrScalePending = errors.New("Windows hasn't confirmed the new scale yet")
+	ErrCustomScale  = errors.New("the effective DPI differs from the scale step")
 	ErrScaleChanged = errors.New("the display's scale was changed by somebody else")
 )
 
@@ -33,8 +35,8 @@ type System interface {
 	Check(screen Screen, mode Mode) error
 	Show(screen Screen, mode Mode) error
 	PutBack(screen Screen, mode Mode) error
-	ScalePercent(screen Screen) (current, maximum int, err error)
-	SetScalePercent(screen Screen, expected, percent int) error
+	ReadScale(screen Screen) (current Scale, maximum int, err error)
+	SetScalePercent(screen Screen, expected Scale, percent int) error
 }
 
 func (m Mode) LooksLike(other Mode) bool {
