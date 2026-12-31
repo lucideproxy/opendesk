@@ -101,6 +101,7 @@ jobs:
         working-directory: host
         env:
           OPENDESK_LIVE_INPUT: "1"
+          OPENDESK_LIVE_CLIPBOARD: "1"
 
   installer:
     name: Windows installer

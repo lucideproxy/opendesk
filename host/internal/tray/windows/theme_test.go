@@ -7,22 +7,13 @@ import (
 
 	"github.com/lucideproxy/opendesk/host/internal/tray/windows/look"
 	"github.com/lucideproxy/opendesk/host/internal/tray/windows/raster"
-	"golang.org/x/sys/windows/registry"
 )
 
-func setWindowsTheme(t *testing.T, setting string, light uint32) {
-	t.Helper()
-	key, _, err := registry.CreateKey(registry.CURRENT_USER, personalizationKey, registry.ALL_ACCESS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		_ = key.DeleteValue(setting)
-		_ = key.Close()
+func (a *app) changeTheme(lightApps, lightTaskbar bool) {
+	a.visit(func() {
+		a.tray.views.appearance.load = func() theme { return themeFor(lightApps, lightTaskbar) }
 	})
-	if err := key.SetDWordValue(setting, light); err != nil {
-		t.Fatal(err)
-	}
+	call(sendMessage, a.host, wmSettingChange, 0, 0)
 }
 
 func (a *app) background() (shown raster.Color) {
@@ -36,16 +27,15 @@ func (a *app) background() (shown raster.Color) {
 
 func TestTheWindowsFollowTheSystemTheme(t *testing.T) {
 	a := open(t, false, readyState)
+	a.changeTheme(true, true)
 	if got := a.background(); got != look.Light.Background {
 		t.Errorf("the light background is %06x", got)
 	}
-	setWindowsTheme(t, "AppsUseLightTheme", 0)
-	call(sendMessage, a.host, wmSettingChange, 0, 0)
+	a.changeTheme(false, true)
 	if got := a.background(); got != look.Dark.Background {
 		t.Errorf("the dark background is %06x", got)
 	}
-	setWindowsTheme(t, "AppsUseLightTheme", 1)
-	call(sendMessage, a.host, wmSettingChange, 0, 0)
+	a.changeTheme(true, true)
 	if got := a.background(); got != look.Light.Background {
 		t.Errorf("the background is %06x after going back", got)
 	}
@@ -53,13 +43,13 @@ func TestTheWindowsFollowTheSystemTheme(t *testing.T) {
 
 func TestTheStatusIconFollowsTheTaskbar(t *testing.T) {
 	a := open(t, true, readyState)
+	a.changeTheme(true, true)
 	image := func() (handle uintptr) {
 		a.visit(func() { handle = a.tray.status.image })
 		return handle
 	}
 	before := image()
-	setWindowsTheme(t, "SystemUsesLightTheme", 0)
-	call(sendMessage, a.host, wmSettingChange, 0, 0)
+	a.changeTheme(true, false)
 	if image() == before {
 		t.Error("the icon keeps its colour on a dark taskbar")
 	}
@@ -70,10 +60,10 @@ func TestTheStatusIconFollowsTheTaskbar(t *testing.T) {
 
 func TestATypedAddressSurvivesAThemeChange(t *testing.T) {
 	a := open(t, false, askingState)
+	a.changeTheme(true, true)
 	a.expectFocus("field ")
 	a.write("desk.example.com")
-	setWindowsTheme(t, "AppsUseLightTheme", 0)
-	call(sendMessage, a.host, wmSettingChange, 0, 0)
+	a.changeTheme(false, true)
 	a.expectFocus("field desk.example.com")
 }
 

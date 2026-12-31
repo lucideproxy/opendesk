@@ -19,6 +19,7 @@ type outfit struct {
 
 type appearance struct {
 	theme
+	load    func() theme
 	paper   *sheet
 	outfits map[layout.Scale]*outfit
 }
@@ -28,7 +29,7 @@ func newAppearance() (*appearance, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &appearance{theme: readTheme(), paper: paper, outfits: make(map[layout.Scale]*outfit)}, nil
+	return &appearance{theme: readTheme(), load: readTheme, paper: paper, outfits: make(map[layout.Scale]*outfit)}, nil
 }
 
 func (a *appearance) at(scale layout.Scale) *outfit {
@@ -52,7 +53,7 @@ func (a *appearance) brush(scale layout.Scale) draw.Brush {
 }
 
 func (a *appearance) refresh() (changed bool) {
-	read := readTheme()
+	read := a.load()
 	changed = !reflect.DeepEqual(a.theme, read)
 	a.theme = read
 	return changed

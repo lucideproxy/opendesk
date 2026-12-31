@@ -3,6 +3,7 @@
 package windows
 
 import (
+	"os"
 	"runtime"
 	"testing"
 	"unsafe"
@@ -32,6 +33,9 @@ func readClipboard(t *testing.T, read func()) {
 }
 
 func TestACopiedCodeStaysOutOfTheHistory(t *testing.T) {
+	if os.Getenv("OPENDESK_LIVE_CLIPBOARD") != "1" {
+		t.Skip("set OPENDESK_LIVE_CLIPBOARD=1 on a disposable desktop to replace the system clipboard")
+	}
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	owner, err := newHostWindow()

@@ -18,7 +18,7 @@ bun scripts/check.ts lint typecheck
 bun run format
 ```
 
-`lint:windows` and `vet:windows` check the Windows host from any system. Its tests need Windows, where `go test ./...` in `host` runs them. The ones that press real keys and move the real mouse only run with `OPENDESK_LIVE_INPUT=1`.
+`lint:windows` and `vet:windows` check the Windows host from any system. Its tests need Windows, where `go test ./...` in `host` runs them. The ones that press real keys and move the real mouse only run with `OPENDESK_LIVE_INPUT=1`. The Windows clipboard test replaces the clipboard and requires `OPENDESK_LIVE_CLIPBOARD=1`. Enable these only on a disposable desktop.
 
 On a Mac with Xcode 26, `format:swift`, `test:ios` and `build:ios` cover the iPhone app. Its protocol and account code is a Swift package in `client/ios/OpenDeskKit`, so `swift test` runs most of it without a simulator. The tests that talk to a real server and host are skipped unless you point them at one.
 
