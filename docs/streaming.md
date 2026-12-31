@@ -8,6 +8,8 @@ A fast browser display with spare capacity can try 120 fps at up to 50 Mbps. Aut
 
 Editing any stream limit switches to **Manual**. Existing manual settings survive an upgrade. **Automatic** resolution lets the host reduce the picture under load, including when only the bitrate has been changed. **Native** requests the host's current size, subject to a maximum area of 3840 × 2160 and a maximum side of 4096 pixels. A fixed resolution can reduce the highest achievable frame rate.
 
+When the host shrinks the picture to save bandwidth or encoding time, **Automatic** resolution moves it down to a standard size such as 2560 × 1440, 1920 × 1080 or 1680 × 1050. It keeps the shape of the desktop, so a desktop that isn't 16:9 or 16:10 gets a standard height and its own width: 2560 × 1661 becomes 1664 × 1080. A desktop that arrives at full size is left alone. The viewer tries a larger size again after 30 healthy seconds, and waits up to 10 minutes between attempts that fail. To get a full 16:9 or 16:10 picture from a Windows desktop with another shape, turn on **Match resolution** on that computer or choose the resolution in Windows.
+
 **Fit** shows the whole picture. **Fill** crops the edges. Neither mode changes the host display. On a Mac, the optional virtual monitor provides a separate desktop. On Windows, **Match resolution** changes the primary display temporarily to an existing mode. Leave it off when someone else is using the same screen.
 
 ## Read the stats

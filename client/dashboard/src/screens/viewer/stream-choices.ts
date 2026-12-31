@@ -1,6 +1,7 @@
 import type { SessionStats, StreamSettings } from "@opendesk/react";
 import { useState } from "react";
 import { adaptQuality, initialQuality, limits } from "./auto-quality.ts";
+import { adaptSize, canGrow, initialSize, sizeLimits } from "./standard-size.ts";
 import { useHighRefresh } from "./use-high-refresh.ts";
 
 type Option = { value: string; label: string; settings: StreamSettings };
@@ -97,12 +98,22 @@ function writeChoices(choices: StreamChoices): void {
   }
 }
 
+function sizesItself({ mode, resolution }: StreamChoices): boolean {
+  return mode === "auto" || resolution === "auto";
+}
+
+function initialAdaptation() {
+  return { quality: initialQuality(), size: initialSize() };
+}
+
 export function useStreamChoices(connected: boolean) {
   const [saved, setSaved] = useState(readChoices);
-  const [quality, setQuality] = useState(initialQuality);
+  const [adaptation, setAdaptation] = useState(initialAdaptation);
   const auto = saved.mode === "auto";
   const fast = useHighRefresh(connected && auto);
-  const settings: StreamSettings = auto ? limits(quality) : toStreamSettings(saved);
+  const automaticSize = sizesItself(saved);
+  const base: StreamSettings = auto ? limits(adaptation.quality) : toStreamSettings(saved);
+  const settings = automaticSize ? sizeLimits(adaptation.size, base) : base;
   const choices = auto
     ? {
         ...saved,
@@ -118,16 +129,25 @@ export function useStreamChoices(connected: boolean) {
       choice === "mode" || choice === "scale"
         ? { ...saved, [choice]: value }
         : { ...choices, mode: "manual", [choice]: value };
-    if (next.mode !== saved.mode) setQuality(initialQuality());
+    if (next.mode !== saved.mode)
+      setAdaptation((previous) => ({ ...previous, quality: initialQuality() }));
+    if (sizesItself(next) !== automaticSize)
+      setAdaptation((previous) => ({ ...previous, size: initialSize() }));
     setSaved(next);
     writeChoices(next);
   }
 
   function sample(stats: SessionStats) {
-    if (!auto || !connected || document.hidden) return;
+    if (!automaticSize || !connected || document.hidden) return;
     const highRefresh = fast.current;
-    setQuality((previous) => adaptQuality(previous, stats, highRefresh));
+    setAdaptation((previous) => {
+      const maxFps = auto ? limits(previous.quality).maxFps : (base.maxFps ?? 60);
+      const next = adaptSize(previous.size, stats, maxFps);
+      if (!auto) return { ...previous, size: next };
+      const mayRaise = highRefresh && (maxFps > 60 || !canGrow(next, stats, maxFps));
+      return { quality: adaptQuality(previous.quality, stats, mayRaise), size: next };
+    });
   }
 
-  return { choices, settings, choose, sample, reset: () => setQuality(initialQuality()) };
+  return { choices, settings, choose, sample, reset: () => setAdaptation(initialAdaptation()) };
 }

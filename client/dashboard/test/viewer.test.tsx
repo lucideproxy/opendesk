@@ -357,6 +357,32 @@ describe("viewer", () => {
     });
   });
 
+  test("automatic resolution settles on a standard size and leaves a chosen one alone", async () => {
+    const session = await openViewer();
+    await emit("state", connected);
+    await click(button("Quality"));
+    const odd = { fps: 11, roundTripMs: 18, width: 1786, height: 1158 };
+    const measure = async () => {
+      for (let i = 0; i < 3; i++) await emit("stats", odd);
+    };
+    const fullHd = { maxWidth: 1920, maxHeight: 1080, keepSize: false };
+    await measure();
+    expect(session.settingsUpdates.at(-1)).toMatchObject({ ...fullHd, maxFps: 60 });
+    await choose("Bitrate", "35 Mbps");
+    expect(session.settingsUpdates.at(-1)).toMatchObject({ ...fullHd, maxKbps: 35_000 });
+    await choose("Resolution", "4K");
+    await measure();
+    const largest = { maxWidth: 3840, maxHeight: 2160 };
+    expect(session.settingsUpdates.at(-1)).toMatchObject({ ...largest, keepSize: true });
+    await choose("Resolution", "Automatic");
+    expect(session.settingsUpdates.at(-1)).toMatchObject({ ...largest, keepSize: false });
+    await measure();
+    expect(session.settingsUpdates.at(-1)).toMatchObject(fullHd);
+    await click(button("View only"));
+    expect(session.settingsUpdates.at(-1)).toMatchObject(fullHd);
+    expect(openSession()).toBe(session);
+  });
+
   test("Fill changes the picture without reconnecting or changing the stream", async () => {
     const session = await openViewer();
     await emit("state", connected);
