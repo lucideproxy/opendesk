@@ -18,7 +18,7 @@ public final class DeviceList {
 
   public func refresh() async {
     do throws(ServerFailure) {
-      try await account.register()
+      try await registerUnlessFull()
       devices = try await account.perform { client throws(ServerFailure) in
         try await client.devices()
       }
@@ -37,5 +37,14 @@ public final class DeviceList {
       try await client.removeDevice(device.key)
     }
     devices?.removeAll { $0.key == device.key }
+    if devices?.contains(where: isThisDevice) == false { await refresh() }
+  }
+
+  private func registerUnlessFull() async throws(ServerFailure) {
+    do {
+      try await account.register()
+    } catch {
+      guard error.reason == .conflict else { throw error }
+    }
   }
 }

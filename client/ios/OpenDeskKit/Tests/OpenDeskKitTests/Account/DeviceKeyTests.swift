@@ -179,14 +179,55 @@ struct DeviceKeyTests {
     }
   }
 
+  private func device(_ key: PublicKey) -> JSONValue {
+    .object([
+      "key": .string(key.text), "label": .string("Safari on macOS"), "createdAt": .number(1),
+    ])
+  }
+
+  @Test func aFullAccountCanMakeRoomForThisDevice() async throws {
+    let account = try await stage.signedIn()
+    let (own, other) = (try #require(account.deviceKey), SigningKey().publicKey)
+    stage.server.on("POST /api/devices") { _ in FakeServer.refusal(409, "conflict") }
+    stage.server.on("GET /api/devices") { [self] _ in
+      FakeServer.Answer(body: .array([device(other)]))
+    }
+    stage.server.on("DELETE /api/devices/\(other)") { [self] _ in
+      stage.server.on("POST /api/devices") { _ in FakeServer.Answer(status: 201) }
+      stage.server.on("GET /api/devices") { [self] _ in
+        FakeServer.Answer(body: .array([device(own)]))
+      }
+      return FakeServer.Answer()
+    }
+    let list = DeviceList(account: account)
+    await list.refresh()
+    #expect(list.failure == nil)
+    let devices = try #require(list.devices)
+    #expect(devices.map(list.isThisDevice) == [false])
+    try await list.remove(devices[0])
+    #expect(list.devices?.map(list.isThisDevice) == [true])
+    #expect(stage.server.calls(to: "POST /api/devices").count == 2)
+    #expect(account.phase == .signedIn)
+  }
+
+  @Test(arguments: [401, 403, 500])
+  func otherRegistrationRefusalsStillStopTheList(status: Int) async throws {
+    let account = try await stage.signedIn()
+    stage.server.on("POST /api/devices") { _ in FakeServer.refusal(status, "x") }
+    if status == 401 {
+      stage.server.on("GET /api/auth/get-session") { _ in FakeServer.Answer(body: .null) }
+    }
+    let list = DeviceList(account: account)
+    await list.refresh()
+    #expect(list.failure != nil)
+    #expect(list.devices == nil)
+    #expect(stage.server.calls(to: "GET /api/devices").isEmpty)
+    #expect(account.phase == (status == 401 ? .signedOut : .signedIn))
+  }
+
   @Test func removingThisDeviceSignsOutAndRemovingAnotherDoesNot() async throws {
     let account = try await stage.signedIn()
     let other = SigningKey().publicKey
-    func device(_ key: PublicKey) -> JSONValue {
-      .object([
-        "key": .string(key.text), "label": .string("Safari on macOS"), "createdAt": .number(1),
-      ])
-    }
     let own = try #require(account.deviceKey)
     stage.server.on("GET /api/devices") { _ in
       FakeServer.Answer(body: .array([device(own), device(other)]))
