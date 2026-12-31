@@ -241,6 +241,26 @@ describe("viewer", () => {
     expect(document.activeElement).toBe(surface());
   });
 
+  test("the keyboard shortcut still focuses the controls without a second toolbar row", async () => {
+    await openViewer();
+    await emit("state", connected);
+    const controls = find('[role="group"]', "Session controls");
+    const shortcut = new KeyboardEvent("keydown", {
+      code: "KeyM",
+      altKey: true,
+      shiftKey: true,
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    await settle(() => surface().dispatchEvent(shortcut));
+    expect(shortcut.defaultPrevented).toBe(true);
+    expect(controls.contains(document.activeElement)).toBe(true);
+    expect(controls.textContent).not.toContain("Ctrl+Alt+Shift+M");
+    const description = surface().getAttribute("aria-describedby");
+    expect(document.getElementById(description ?? "")?.textContent).toContain("Ctrl+Alt+Shift+M");
+  });
+
   test("gives the keyboard back to the screen when the mouse closes the quality panel", async () => {
     await openViewer();
     await emit("state", connected);

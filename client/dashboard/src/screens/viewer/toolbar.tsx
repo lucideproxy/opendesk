@@ -1,4 +1,4 @@
-import { RELEASE_KEYBOARD_SHORTCUT, type SoundState } from "@opendesk/react";
+import type { SoundState } from "@opendesk/react";
 import { cn } from "cn";
 import {
   ChartColumn,
@@ -70,7 +70,7 @@ export function Toolbar(props: ToolbarProps) {
       aria-label="Session controls"
       data-visible={props.visible}
       className={cn(
-        "group absolute top-[max(0.5rem,env(safe-area-inset-top))] left-1/2 z-30 flex w-max max-w-[calc(100%-1rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-xl border bg-popover p-1.5 transition-[opacity,translate] duration-150",
+        "absolute top-[max(0.5rem,env(safe-area-inset-top))] left-1/2 z-30 flex w-max max-w-[calc(100%-1rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-xl border bg-popover p-1.5 transition-[opacity,translate] duration-150",
         "data-[visible=false]:not-focus-within:pointer-events-none data-[visible=false]:not-focus-within:-translate-y-3 data-[visible=false]:not-focus-within:opacity-0",
       )}
     >
@@ -157,9 +157,6 @@ export function Toolbar(props: ToolbarProps) {
           </Link>
         </span>
       </div>
-      <p className="hidden w-0 basis-full text-center text-xs text-muted-foreground md:group-focus-within:block">
-        {RELEASE_KEYBOARD_SHORTCUT} moves the keyboard from the remote screen to these controls.
-      </p>
     </div>
   );
 }
