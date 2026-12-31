@@ -276,6 +276,20 @@ test.each([true, false])(
   },
 );
 
+test("disconnect grace does not make a broken route count as stable", async () => {
+  const { host, view } = stage;
+  const viewer = view({
+    routes: ["direct", "cloudflare"],
+    timing: { disconnectGraceMs: 160, stableAfterMs: 120 },
+  });
+  for (let i = 0; i < 2; i++) {
+    expect((await viewer.reaches("connected")).route).toBe("direct");
+    host.peer.become("disconnected");
+    await until(() => host.requests.length === i + 2, "disconnect grace to expire");
+  }
+  expect((await viewer.reaches("connected")).route).toBe("cloudflare");
+});
+
 test("two socket closures never demote a working media route", async () => {
   const { host, view } = stage;
   const viewer = view();

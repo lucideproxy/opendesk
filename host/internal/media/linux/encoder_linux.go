@@ -37,7 +37,7 @@ func (e *encoder) open() error {
 		"-framerate", strconv.Itoa(settings.FPS), "-i", "pipe:0",
 		"-map", "0:v", "-c:v", "libx264", "-profile:v", profile, "-preset", "ultrafast", "-tune", "zerolatency",
 		"-x264-params", "8x8dct=" + transform + ":repeat-headers=1:ref=1:scenecut=0",
-		"-b:v", rate, "-maxrate", rate, "-bufsize", strconv.Itoa(max(1, settings.Kbps/2)) + "k",
+		"-b:v", rate, "-maxrate", rate, "-bufsize", strconv.Itoa(max(1, settings.Kbps*4/settings.FPS)) + "k",
 		"-g", strconv.Itoa(10 * settings.FPS),
 		"-f", "tee", "[f=framecrc:flush_packets=1]pipe:3|[f=h264:flush_packets=1]pipe:1",
 	}
@@ -63,8 +63,14 @@ func (e *encoder) needsRestart() bool {
 	if e.wanted == e.running {
 		return false
 	}
-	const coalesce = time.Second
-	return e.wanted.FPS != e.running.FPS || e.wanted.Kbps*2 <= e.running.Kbps || time.Since(e.started) >= coalesce
+	if e.wanted.FPS != e.running.FPS || e.wanted.Kbps*4 <= e.running.Kbps*3 {
+		return true
+	}
+	age := time.Since(e.started)
+	if e.wanted.Kbps < e.running.Kbps {
+		return age >= 3*time.Second && e.wanted.Kbps*10 <= e.running.Kbps*9
+	}
+	return age >= 5*time.Second && e.wanted.Kbps*10 >= e.running.Kbps*13
 }
 
 func (e *encoder) Encode(shown *surface.Surface, forceKeyframe bool) (pipeline.AccessUnit, error) {

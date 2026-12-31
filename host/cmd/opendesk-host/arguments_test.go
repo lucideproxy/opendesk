@@ -13,6 +13,20 @@ import (
 	"github.com/lucideproxy/opendesk/host/internal/app"
 )
 
+func TestPatternOnlyInjectsWhenExplicit(t *testing.T) {
+	for _, input := range []string{"", "native", "log", "none"} {
+		args := []string{"--source", "pattern", "--config-dir", t.TempDir()}
+		want := app.InputNone
+		if input != "" {
+			args, want = append(args, "--input", input), app.InputKind(input)
+		}
+		got, err := parse(args, io.Discard)
+		if err != nil || got.options.Input != want {
+			t.Fatalf("input %q: got %q, want %q, error %v", input, got.options.Input, want, err)
+		}
+	}
+}
+
 func TestNoArgumentsRunTheApp(t *testing.T) {
 	parsed, err := parse(nil, io.Discard)
 	if err != nil {

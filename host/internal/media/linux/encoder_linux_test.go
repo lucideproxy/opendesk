@@ -6,10 +6,32 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/lucideproxy/opendesk/host/internal/media"
 	"github.com/lucideproxy/opendesk/host/internal/media/mediatest"
 )
+
+func TestEncoderRateChanges(t *testing.T) {
+	var e encoder
+	e.running.Kbps, e.running.FPS = 10000, 60
+	for _, step := range []struct {
+		kbps, fps, age int
+		restart        bool
+	}{
+		{10500, 60, 2, false}, {11000, 60, 5, false}, {9500, 60, 10, false},
+		{8500, 60, 1, false}, {8500, 60, 4, true}, {7500, 60, 0, true},
+		{14000, 60, 3, false}, {14000, 60, 6, true}, {10000, 30, 0, true},
+	} {
+		e.started = time.Now().Add(-time.Duration(step.age) * time.Second)
+		if err := e.SetRate(step.kbps, step.fps); err != nil {
+			t.Fatal(err)
+		}
+		if e.needsRestart() != step.restart {
+			t.Errorf("unexpected restart decision for %+v", step)
+		}
+	}
+}
 
 func TestFrameBoundaries(t *testing.T) {
 	lines := bufio.NewScanner(strings.NewReader("#tb 0: 1/30\n0, 0, 0, 1,  3145, 0x1234, S=1\n0, 1, 1, 1, 93, 0x2345\n"))

@@ -217,7 +217,7 @@ export class ViewerSession {
     live.setGamepad(this.gamepadMode);
     const failure = await peer.ended();
     this.leaveLive();
-    if (Date.now() - connectedAt >= this.timing.stableAfterMs) {
+    if (peer.activeUntil - connectedAt >= this.timing.stableAfterMs) {
       this.retry = 0;
       this.lastDrop = this.unstable = null;
     } else if (peer.dropped) {

@@ -78,6 +78,7 @@ export class Peer {
   private controlTimer: ReturnType<typeof setTimeout> | undefined;
   private controlOpen = false;
   private transportLost = false;
+  private interruptedAt: number | undefined;
   private connection: RTCPeerConnection | null = null;
   private videoReceiver: RTCRtpReceiver | null = null;
   private isConnected = false;
@@ -101,6 +102,7 @@ export class Peer {
         pointer: handlers.pointer,
         closed: () => {
           this.controlOpen = false;
+          this.interruptedAt ??= Date.now();
           this.controlTimer ??= setTimeout(() => this.lose(), options.endReasonGraceMs);
         },
       },
@@ -123,6 +125,10 @@ export class Peer {
       challenge: this.challenge,
       video,
     });
+  }
+
+  get activeUntil(): number {
+    return this.interruptedAt ?? Date.now();
   }
 
   get dropped(): boolean {
@@ -314,11 +320,14 @@ export class Peer {
       case "connected":
         clearTimeout(this.dropTimer);
         this.dropTimer = undefined;
+        if (this.controlOpen) this.interruptedAt = undefined;
         this.establish();
         break;
       case "disconnected":
-        if (this.isConnected)
+        if (this.isConnected) {
+          this.interruptedAt ??= Date.now();
           this.dropTimer ??= setTimeout(() => this.lose(), this.options.disconnectGraceMs);
+        }
         break;
       case "failed":
       case "closed":

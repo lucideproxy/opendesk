@@ -113,7 +113,7 @@ func parse(arguments []string, output io.Writer) (request, error) {
 	server := flags.String("server", "", "server address, https unless it is this computer; needed for the first pairing without a menu")
 	folder := flags.String("config-dir", "", "folder for settings, one host can run per folder")
 	source := flags.String("source", string(app.SourceScreen), "what to show: screen or pattern")
-	input := flags.String("input", string(app.InputNative), "where input goes: native, log or none")
+	input := flags.String("input", string(app.InputNative), "where input goes: native, log or none (pattern defaults to none)")
 	name := flags.String("name", app.DefaultName(), "name shown in the dashboard")
 	flags.BoolVar(&parsed.options.Headless, "headless", false, "print to stdout instead of opening a window")
 	flags.BoolVar(&parsed.options.MatchDisplay, "match-display", false, "make the shared screen fit the viewer")
@@ -129,6 +129,14 @@ func parse(arguments []string, output io.Writer) (request, error) {
 		return request{}, fmt.Errorf("unexpected argument %q", flags.Arg(0))
 	}
 	parsed.options.Source, parsed.options.Input = app.SourceKind(*source), app.InputKind(*input)
+	if parsed.options.Source == app.SourcePattern {
+		parsed.options.Input = app.InputNone
+		flags.Visit(func(f *flag.Flag) {
+			if f.Name == "input" {
+				parsed.options.Input = app.InputKind(*input)
+			}
+		})
+	}
 	parsed.options.Name = *name
 	parsed.options.StartAtLogin = !parsed.options.Headless && *folder == ""
 	return parsed, parsed.finish(*server, *folder)

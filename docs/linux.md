@@ -40,7 +40,7 @@ Enter the latest `OPENDESK_PAIRING_CODE` in the dashboard. Keep terminal output 
 
 ## Test without sharing a desktop
 
-Run `./opendesk-host run --headless --source pattern --input none` after pairing to send a moving test pattern. Always specify `--input none` for a noninteractive test. The default input setting is native even when a pattern is selected.
+Run `./opendesk-host run --headless --source pattern --input none` after pairing to send a moving test pattern. Test patterns ignore remote input by default. Use `--input log` to inspect test events without controlling the desktop.
 
 With `xvfb` and the runtime dependencies installed, run the following from `host/`.
 
