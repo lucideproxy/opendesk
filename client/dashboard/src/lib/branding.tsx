@@ -9,6 +9,8 @@ const STANDARD: Branding = {
   downloads: { mac: null, windows: null },
 };
 
+const BrandName = createContext("OpenDesk");
+export const useBrandName = () => useContext(BrandName);
 const BrandingContext = createContext(STANDARD);
 
 export const useBranding = () => useContext(BrandingContext);
@@ -18,20 +20,24 @@ export function servedName(): string {
   return meta?.content || "OpenDesk";
 }
 
-type BrandingProviderProps = { branding: Branding | undefined; children: ReactNode };
+type BrandingProviderProps = { name: string; branding: Branding | undefined; children: ReactNode };
 
-export function BrandingProvider({ branding = STANDARD, children }: BrandingProviderProps) {
+export function BrandingProvider({ name, branding = STANDARD, children }: BrandingProviderProps) {
   const { accent } = branding;
 
   useLayoutEffect(() => {
     if (!accent) return;
     const { style } = document.documentElement;
     const variables = Object.entries(accentVariables(accent));
-    for (const [name, value] of variables) style.setProperty(name, value);
+    for (const [property, value] of variables) style.setProperty(property, value);
     return () => {
-      for (const [name] of variables) style.removeProperty(name);
+      for (const [property] of variables) style.removeProperty(property);
     };
   }, [accent]);
 
-  return <BrandingContext value={branding}>{children}</BrandingContext>;
+  return (
+    <BrandName value={name}>
+      <BrandingContext value={branding}>{children}</BrandingContext>
+    </BrandName>
+  );
 }

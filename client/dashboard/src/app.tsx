@@ -243,9 +243,10 @@ function Screens({ config, name }: { config: Resource<ServerConfig>; name: strin
 
 export function App() {
   const config = useResource(getServerConfig);
+  const name = config.data?.name ?? servedName();
   return (
-    <BrandingProvider branding={config.data?.branding}>
-      <Screens config={config} name={config.data?.name ?? servedName()} />
+    <BrandingProvider name={name} branding={config.data?.branding}>
+      <Screens config={config} name={name} />
     </BrandingProvider>
   );
 }

@@ -3,7 +3,7 @@ import type { PageName } from "../render.tsx";
 
 const TITLE = "OpenDesk: your desktop, in a browser tab";
 const DESCRIPTION =
-  "Free, open-source remote desktop in the browser. Control your own Windows, Mac or Linux computer from a browser, host the server yourself, or embed it in your product.";
+  "Control a Windows, Mac or Linux computer from your browser. OpenDesk is a free, open-source remote desktop you can self-host or embed in your product.";
 
 type Props = { page: PageName; site: SiteConfig };
 

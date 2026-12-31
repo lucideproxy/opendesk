@@ -62,11 +62,12 @@ describe("a branded server", () => {
   test("keeps them after signing in and offers its installers", async () => {
     await openApp({ signedIn: true, branding });
     await see("No machines yet");
+    await see("Install Acme Remote on a computer");
     expect(find("header a", "Acme Remote").querySelector("img")).not.toBeNull();
-    expect(find("a", "Download OpenDesk for Mac").getAttribute("href")).toBe(
+    expect(find("a", "Download Acme Remote for Mac").getAttribute("href")).toBe(
       "https://files.example/mac.zip",
     );
-    expect(() => find("a", "Download OpenDesk for Windows")).toThrow();
+    expect(() => find("a", "Download Acme Remote for Windows")).toThrow();
     await click(button("Account"));
     await until(() => document.querySelector('[role="menu"]') !== null, "the account menu");
     expect(find('[role="menuitem"]', "Help").getAttribute("href")).toBe(

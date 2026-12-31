@@ -19,8 +19,12 @@ export function PairForm({ onPaired }: { onPaired: () => void }) {
   return (
     <form className="card" onSubmit={submit}>
       <h2>Add a computer</h2>
+      <p>
+        Run <code>opendesk-host pair</code> with your project server and a separate settings folder.
+        Keep the code private.
+      </p>
       <label>
-        Pairing code from the computer
+        Project code from the host CLI
         <input name="code" autoComplete="off" spellCheck={false} required />
       </label>
       {task.error ? <p role="alert">{task.error}</p> : null}

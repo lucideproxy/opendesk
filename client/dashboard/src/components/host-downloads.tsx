@@ -1,6 +1,6 @@
 import { Download } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
-import { useBranding } from "../lib/branding.tsx";
+import { useBranding, useBrandName } from "../lib/branding.tsx";
 
 export function installerUrl(value: unknown): string | null {
   if (typeof value !== "string" || !value.trim()) return null;
@@ -19,6 +19,7 @@ export function installerUrl(value: unknown): string | null {
 }
 
 export function HostDownloads() {
+  const name = useBrandName();
   const { downloads: hosted } = useBranding();
   const downloads = [
     {
@@ -39,7 +40,7 @@ export function HostDownloads() {
           href={url}
           rel="noreferrer"
           className={buttonVariants({ variant: "outline", className: "flex-1" })}
-          aria-label={`Download OpenDesk for ${platform}`}
+          aria-label={`Download ${name} for ${platform}`}
         >
           <Download aria-hidden="true" />
           {platform}
