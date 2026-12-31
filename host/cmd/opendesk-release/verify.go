@@ -15,7 +15,12 @@ import (
 )
 
 func verify(publicPath, directory string, notes *log.Logger) (err error) {
-	encoded, err := os.ReadFile(publicPath)
+	keys, err := os.OpenRoot(filepath.Dir(publicPath))
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, keys.Close()) }()
+	encoded, err := keys.ReadFile(filepath.Base(publicPath))
 	if err != nil {
 		return err
 	}

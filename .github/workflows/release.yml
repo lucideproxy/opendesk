@@ -141,7 +141,7 @@ jobs:
           [[ $SIGNED == true ]] || suffix=-unsigned
           mkdir dist
           for arch in arm64 amd64; do
-            ditto -c -k --keepParent "build/$arch/OpenDesk.app" "dist/OpenDesk-$VERSION-$arch.zip"
+            ditto -c -k --norsrc --keepParent "build/$arch/OpenDesk.app" "dist/OpenDesk-$VERSION-$arch.zip"
             bash host/packaging/macos/make-dmg.sh "build/$arch/OpenDesk.app" "dist/OpenDesk-$VERSION-$arch$suffix.dmg"
           done
       - name: Delete the signing keychain

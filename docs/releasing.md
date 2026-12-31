@@ -1,6 +1,6 @@
 # Releasing OpenDesk
 
-Pushing a tag such as `v1.2.3` or `v1.2.3-rc.1` builds a disk image for Apple silicon and Intel and an installer for Windows, publishes the server image to GitHub's container registry and drafts a release for you to publish. The disk images are signed and notarized when the Apple secrets exist. Without them the release still builds, the file names end in `-unsigned` and the draft says how to check and open them. If only some of the Apple secrets are set, the release fails and names the missing ones. The Windows installer is never signed.
+Pushing a tag such as `v1.2.3` or `v1.2.3-rc.1` builds Mac disk images and updater ZIPs, a Windows installer and Linux archives, publishes the server image to GitHub's container registry and drafts a release for you to publish. The disk images are signed and notarized when the Apple secrets exist. Without them the release still builds, the file names end in `-unsigned` and the draft says how to check and open them. If only some of the Apple secrets are set, the release fails and names the missing ones. The Windows installer is never signed.
 
 ```sh
 git tag v1.2.3
@@ -8,6 +8,31 @@ git push origin v1.2.3
 ```
 
 The server image's `latest` tag moves only when the release has the highest version of all tags without a suffix. A patch for an older line, or an old release that runs again, leaves it alone.
+
+## Desktop previews and updates
+
+For an official preview built locally on macOS, install Go, the Xcode command line tools and NSIS. Use a clean checkout, a new output directory and the existing private signing key. The preview script produces ad hoc signed Mac apps and an unsigned Windows installer. Mark the release as a preview and describe both OS warnings.
+
+```sh
+bash host/packaging/build-preview.sh 0.1.0 build/preview "$KEY_FILE"
+```
+
+Keep the Ed25519 private key outside the checkout with an encrypted backup. Only the matching public key belongs in `host/packaging/update-key.pub`. Losing the private key means existing clients cannot authenticate a replacement without a manual upgrade. Never put the private key in an app, server or release.
+
+For builds from the official tag workflow, download the draft assets and verify their attestations before signing them. Use the final artifacts, including both Mac ZIPs and the Windows installer. Sign only plain three-part versions. Run these commands from `host/` with absolute paths.
+
+```sh
+public=$(go run ./cmd/opendesk-release sign -key "$KEY_FILE" -version "$VERSION" -dir "$DIST")
+test "$public" = "$(cat packaging/update-key.pub)" || exit 1
+go run ./cmd/opendesk-release verify -public packaging/update-key.pub -dir "$DIST"
+```
+
+1. Include `updates.json` in the GitHub release and regenerate `SHA256SUMS` if signing a workflow draft. Publish the release with the matching `v` tag. Avoid replacing published packages.
+2. Download all published packages and the manifest into a fresh directory and rerun `verify` against that directory. It checks each listed file with the repository public key.
+3. To offer this version to installed apps, copy the verified `updates.json` to `client/site/public/updates.json`, update the download page and its tests, and deploy the site. Verify that `https://opendesk.rip/updates.json` serves the signed file. Publishing a tag alone never advances the feed. The first preview and later releases share this feed.
+4. Test a manual check, an idle automatic update, and a restart with an existing custom server. Check both desktop platforms before promoting a build beyond preview.
+
+The packaged apps suggest `https://opendesk.rip`. Set `OPENDESK_DEFAULT_SERVER` to change the suggested HTTPS origin for a custom build. Standard source builds omit the update key. A private distribution should keep that default or supply its own feed, repositories and keys. The selected dashboard cannot direct the official updater to another download source.
 
 ## Environments and secrets
 
