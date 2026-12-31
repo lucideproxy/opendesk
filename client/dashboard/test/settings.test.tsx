@@ -90,7 +90,7 @@ describe("signed-in browsers", () => {
     const calls = devicesServer();
     const signOut = await renderDevices();
     await click(button("Remove Safari on iPad"));
-    await see("It's signed out and loses access to your Macs.");
+    await see("It's signed out and loses access to your computers.");
     expect(calls.some((call) => call.method === "DELETE")).toBe(false);
     await click(button("Remove"));
     await until(() => !text().includes("Remove Safari on iPad?"), "the dialog to close");

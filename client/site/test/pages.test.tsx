@@ -57,7 +57,12 @@ describe("home page", () => {
     expect(document.querySelector("link[rel=canonical]")?.getAttribute("href")).toBe(
       "https://desk.dev/",
     );
-    expect(content("meta[property='og:image']")).toBe("https://desk.dev/og.png");
+    const image = content("meta[property='og:image']");
+    expect(image).toBe("https://desk.dev/og.png?v=desktop");
+    expect(content("meta[name='twitter:image']")).toBe(image);
+    expect(content("meta[property='og:image:alt']")).toContain(
+      document.querySelector("h1")?.textContent ?? "missing headline",
+    );
     expect(content("meta[name=description]")?.length).toBeLessThan(165);
   });
 

@@ -15,6 +15,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { DocumentPage, Guide } from "../../prerender/guides.ts";
 import type { SiteConfig } from "../../site.config.ts";
 import { Manual } from "../docs/manual.tsx";
+import { SocialImage } from "../components/page-head.tsx";
 import type { RenderedPage } from "../render.tsx";
 
 function Contents({ pages, current }: { pages: Guide[]; current: Guide }) {
@@ -202,7 +203,7 @@ export function renderGuide(
         <meta name="description" content={page.description} />
         <meta property="og:title" content={title} />
         <meta property="og:description" content={page.description} />
-        <meta property="og:image" content={site.origin + "/og.png"} />
+        <SocialImage site={site} />
         <link rel="canonical" href={site.origin + page.url} />
         <link rel="alternate" type="text/markdown" href={site.origin + page.raw} />
       </>,

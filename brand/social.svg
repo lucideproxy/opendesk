@@ -2,7 +2,7 @@
   <style>
     @font-face { font-family: "Geist Pixel"; src: url("../client/ui/src/fonts/geist-pixel.woff2"); }
     @font-face { font-family: "Geist"; src: url("../client/ui/src/fonts/geist-sans.woff2"); font-weight: 100 900; }
-    .headline { font: 88px "Geist Pixel"; }
+    .headline { font: 76px "Geist Pixel"; letter-spacing: -2px; }
     .name { font: 500 32px "Geist"; }
     .line { font: 400 28px "Geist"; }
   </style>
@@ -45,7 +45,7 @@
   <path fill="#f5f3fb" transform="translate(69 69) scale(3)" d="M2 2h12v1h1v10h-1v1H9v-3h2v-1h-1V9H9V8H8V7H7V6H6V5H5V4H4v7h1v3H2v-1H1V3h1z"/>
   <text class="name" x="130" y="104" fill="#f5f3fb">OpenDesk</text>
   <g class="headline" fill="#f5f3fb">
-    <text x="72" y="276">Your Mac,</text>
+    <text x="72" y="276">Your desktop,</text>
     <text x="72" y="368">from any</text>
     <text x="72" y="460">browser</text>
   </g>

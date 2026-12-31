@@ -48,7 +48,7 @@ export function Devices({ login, onSignOut }: DevicesProps) {
           removeWarning={(entry) =>
             entry.current
               ? "This signs you out here."
-              : "It's signed out and loses access to your Macs."
+              : "It's signed out and loses access to your computers."
           }
           onRemove={async (entry) => {
             await removeDevice(entry.key, login.userId);

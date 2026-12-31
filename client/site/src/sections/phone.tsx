@@ -4,7 +4,7 @@ import dashboardPhone from "../pictures/dashboard-phone.webp";
 
 export function Phone() {
   return (
-    <Card id="phone" title="Works from your phone too" line="Tap, scroll, pinch and type">
+    <Card id="phone" title="Use your phone’s browser" line="Tap, scroll, pinch and type">
       <div className="stage phone-stage">
         <img
           className="stage-glow"

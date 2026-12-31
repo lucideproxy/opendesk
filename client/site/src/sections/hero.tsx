@@ -6,13 +6,14 @@ import deskWide from "../art/desk-wide.png";
 import dashboardMedium from "../pictures/dashboard-medium.webp";
 import dashboardPhone from "../pictures/dashboard-phone.webp";
 import dashboardWide from "../pictures/dashboard-wide.webp";
+import { HEADLINE } from "../headline.ts";
 
 export function Hero({ site }: { site: SiteConfig }) {
   return (
     <section className="hero" aria-labelledby="hero-title">
       <div className="hero-words shell">
         <h1 id="hero-title">
-          Your desktop, <span>in a browser tab</span>
+          {HEADLINE[0]} <span>{HEADLINE[1]}</span>
         </h1>
         <p>Free, open-source remote desktop for Windows, macOS and Linux</p>
         <div className="hero-actions">

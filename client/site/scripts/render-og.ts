@@ -6,6 +6,7 @@ import { dither } from "../art/dither.ts";
 import { PALETTE } from "../art/palette.ts";
 import { encodePng } from "../art/png.ts";
 import { field } from "../art/scenes/field.ts";
+import { HEADLINE } from "../src/headline.ts";
 
 const CHROME =
   process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
@@ -35,7 +36,7 @@ const html = `<!doctype html>
   p { position: absolute; bottom: 52px; left: 60px; margin: 0; font: 500 32px Sans; letter-spacing: -0.015em; }
 </style>
 <div>${mark}OpenDesk</div>
-<h1>Your Mac,<br>in a browser tab</h1>
+<h1>${HEADLINE.join("<br>")}</h1>
 <p>Open-source remote desktop</p>`;
 
 const workspace = await mkdtemp(join(tmpdir(), "opendesk-og-"));
