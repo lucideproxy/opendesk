@@ -46,7 +46,7 @@ func Poll(ctx context.Context, tap Tap, deliver func(Block)) error {
 		}
 		now := time.Now()
 		if isPlaying && now.Sub(lastHeard) >= idleLimit {
-			deliver(Block{Samples: make([]float32, MomentsIn(now.Sub(lastHeard))*Channels), EndedAt: now})
+			deliver(Block{Samples: make([]float32, MomentsIn(idleLimit)*Channels), EndedAt: lastHeard.Add(idleLimit)})
 			isPlaying = false
 		}
 		if now.Sub(lastChecked) < moveInterval {

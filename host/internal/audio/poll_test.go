@@ -103,3 +103,27 @@ func TestPollingEndsWhenTheDeviceChanges(t *testing.T) {
 		})
 	}
 }
+
+func TestLongPollStallOnlyFlushesTheLastAudioPacket(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		var blocks []audio.Block
+		tap := &fakeTap{waiting: [][]float32{tone.Samples(0, 100)}}
+		err := audio.Poll(ctx, tap, func(block audio.Block) {
+			blocks = append(blocks, block)
+			if len(blocks) == 1 {
+				time.Sleep(time.Hour)
+			} else {
+				cancel()
+			}
+		})
+		if err != nil || len(blocks) != 2 {
+			t.Fatalf("%d blocks, %v", len(blocks), err)
+		}
+		const tail = 40 * time.Millisecond
+		if blocks[1].EndedAt.Sub(blocks[0].EndedAt) != tail || len(blocks[1].Samples) != audio.MomentsIn(tail)*audio.Channels {
+			t.Fatalf("unexpected end of sound after a long stall: %v, %d samples", blocks[1].EndedAt, len(blocks[1].Samples))
+		}
+	})
+}
