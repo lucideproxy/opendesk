@@ -46,6 +46,12 @@ func (e Effects) Perform(chosen Command, payload string, state tray.State) {
 		startWith(e.Actions.SetSoundSharing, payload == strconv.FormatBool(true))
 	case CommandSaveSoundSharing:
 		start(e.Actions.SaveSoundSharing)
+	case CommandSetAutomaticUpdates:
+		startWith(e.Actions.SetAutomaticUpdates, payload == strconv.FormatBool(true))
+	case CommandCheckForUpdates:
+		start(e.Actions.CheckForUpdates)
+	case CommandInstallUpdate:
+		start(e.Actions.InstallUpdate)
 	case CommandCopy:
 		e.Copy(payload)
 	case CommandAskServer:

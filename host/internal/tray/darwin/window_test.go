@@ -129,6 +129,32 @@ func TestSettingsSwitchesAndButtonsWork(t *testing.T) {
 	r.ExpectAnyOrder(t, "remove one", "unpair")
 }
 
+func TestUpdatesAreCheckedAndInstalledFromSettings(t *testing.T) {
+	target, r := newRecordedTray()
+	state := tray.State{Status: tray.StatusReady, Server: server, Version: "1.2.3", Update: tray.Update{Offered: true}}
+	var checked, found, busy string
+	onWindows(t, target, func(built appWindows) {
+		show := func() string {
+			target.Update(state)
+			built.settings.fill(panel.SettingsPage(words, state))
+			return built.settings.describe()
+		}
+		checked = show()
+		built.settings.click("Check for Updates")
+		built.settings.click("Automatic updates")
+		state.Update.Stage, state.Update.Version = tray.UpdateAvailable, "1.3.0"
+		found = show()
+		built.settings.click("Install Update")
+		state.Status = tray.StatusConnected
+		busy = show()
+		built.settings.click("Install Update")
+	})
+	describes(t, checked, "label Version 1.2.3", "button Check for Updates", "switch Automatic updates off")
+	describes(t, found, "button Install Update")
+	describes(t, busy, "button Install Update disabled")
+	r.ExpectAnyOrder(t, "automatic updates true", "check for updates", "install update")
+}
+
 func TestASwitchShowsTheSettingAndNotTheClick(t *testing.T) {
 	target, r := newRecordedTray()
 	state := tray.State{Server: server, CanStartAtLogin: true}

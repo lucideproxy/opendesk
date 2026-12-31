@@ -95,12 +95,35 @@ func settings() []Sample {
 	unsaved.CanShareSound, unsaved.SoundUnsaved = true, "The sound setting isn't saved: access is denied (0x80070005)."
 	locked := unsaved
 	locked.Status = tray.StatusConnected
-	return []Sample{
+	return append([]Sample{
 		{Name: "settings-sound-locked", Settings: true, State: locked},
 		{Name: "settings-sound-unsaved", Settings: true, State: unsaved},
 		{Name: "settings", Settings: true, State: paired},
 		{Name: "settings-crowded", Settings: true, State: crowded},
 		{Name: "settings-empty", Settings: true, State: tray.State{Server: Server, CanChangeServer: true, CanStartAtLogin: true}},
 		{Name: "settings-unset", Settings: true, State: tray.State{NeedsServer: true, CanChangeServer: true}},
+	}, updates(paired)...)
+}
+
+func updates(paired tray.State) []Sample {
+	paired.Version = "1.2.3"
+	sample := func(name string, status tray.Status, update tray.Update) Sample {
+		state := paired
+		state.Status, state.Update = status, update
+		return Sample{Name: name, Settings: true, State: state}
+	}
+	const next = "1.3.0"
+	return []Sample{
+		sample("settings-version", tray.StatusReady, tray.Update{}),
+		sample("settings-updates", tray.StatusReady, tray.Update{Offered: true}),
+		sample("settings-update-check", tray.StatusReady, tray.Update{Offered: true, Automatic: true, Stage: tray.UpdateChecking}),
+		sample("settings-update-ready", tray.StatusReady, tray.Update{Offered: true, Stage: tray.UpdateAvailable, Version: next}),
+		sample("settings-update-waiting", tray.StatusConnected, tray.Update{
+			Offered: true, Automatic: true, Stage: tray.UpdateWaiting, Version: next,
+		}),
+		sample("settings-update-download", tray.StatusReady, tray.Update{Offered: true, Stage: tray.UpdateDownloading, Version: next}),
+		sample("settings-update-failed", tray.StatusReady, tray.Update{
+			Offered: true, Problem: "The update couldn't be installed: the file does not match its signed SHA-256.",
+		}),
 	}
 }

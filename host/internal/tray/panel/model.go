@@ -16,6 +16,9 @@ const (
 	CommandSetVirtualMonitor
 	CommandSetSoundSharing
 	CommandSaveSoundSharing
+	CommandSetAutomaticUpdates
+	CommandCheckForUpdates
+	CommandInstallUpdate
 	CommandCopy
 	CommandAskServer
 	CommandCancelServer

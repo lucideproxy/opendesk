@@ -105,6 +105,23 @@ func TestSavingTheSoundSettingAgainCannotChangeIt(t *testing.T) {
 	r.Expect(t, "save sound sharing")
 }
 
+func TestUpdateChoicesReachTheirActions(t *testing.T) {
+	r := paneltest.NewRecorder()
+	for _, press := range []struct {
+		command panel.Command
+		payload string
+		want    string
+	}{
+		{panel.CommandSetAutomaticUpdates, "true", "automatic updates true"},
+		{panel.CommandSetAutomaticUpdates, "false", "automatic updates false"},
+		{panel.CommandCheckForUpdates, "", "check for updates"},
+		{panel.CommandInstallUpdate, "", "install update"},
+	} {
+		r.Effects(words).Perform(press.command, press.payload, tray.State{})
+		r.Expect(t, press.want)
+	}
+}
+
 func TestCommandsWithoutAnActionDoNothing(t *testing.T) {
 	quiet := paneltest.NewRecorder().Effects(words)
 	quiet.Actions = tray.Actions{}
@@ -112,7 +129,8 @@ func TestCommandsWithoutAnActionDoNothing(t *testing.T) {
 	for _, chosen := range []panel.Command{
 		panel.CommandPair, panel.CommandStartOver, panel.CommandUnpair, panel.CommandDisconnect,
 		panel.CommandRemoveAccess, panel.CommandDismissNotice, panel.CommandSetStartAtLogin, panel.CommandSetVirtualMonitor,
-		panel.CommandSetSoundSharing, panel.CommandSaveSoundSharing, panel.CommandQuit, panel.CommandNone,
+		panel.CommandSetSoundSharing, panel.CommandSaveSoundSharing, panel.CommandSetAutomaticUpdates,
+		panel.CommandCheckForUpdates, panel.CommandInstallUpdate, panel.CommandQuit, panel.CommandNone,
 	} {
 		quiet.Perform(chosen, "1", state)
 	}

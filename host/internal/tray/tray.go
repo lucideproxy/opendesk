@@ -22,6 +22,26 @@ type Access struct {
 	IsService   bool
 }
 
+type UpdateStage int
+
+const (
+	UpdateUnknown UpdateStage = iota
+	UpdateChecking
+	UpdateCurrent
+	UpdateAvailable
+	UpdateWaiting
+	UpdateDownloading
+	UpdateInstalling
+)
+
+type Update struct {
+	Offered   bool
+	Automatic bool
+	Stage     UpdateStage
+	Version   string
+	Problem   string
+}
+
 type State struct {
 	Status      Status
 	MachineName string
@@ -47,6 +67,9 @@ type State struct {
 	CanShareSound bool
 	SoundSharing  bool
 	SoundUnsaved  string
+
+	Version string
+	Update  Update
 }
 
 type Actions struct {
@@ -62,8 +85,13 @@ type Actions struct {
 	SetVirtualMonitor func(enabled bool)
 	SetSoundSharing   func(enabled bool)
 	SaveSoundSharing  func()
-	Quit              func()
-	Stop              func()
+
+	SetAutomaticUpdates func(enabled bool)
+	CheckForUpdates     func()
+	InstallUpdate       func()
+
+	Quit func()
+	Stop func()
 }
 
 type Tray interface {

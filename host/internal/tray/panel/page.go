@@ -238,6 +238,7 @@ func pairingCard(words Words, state tray.State) Card {
 func SettingsPage(words Words, state tray.State) Page {
 	shown := Page{Tone: ToneIdle}
 	shown.add(generalCard(words, state))
+	shown.add(versionCard(state))
 	shown.add(accessCard(words, state))
 	if state.Status == tray.StatusReady || state.Status == tray.StatusOffline {
 		shown.add(Card{{
