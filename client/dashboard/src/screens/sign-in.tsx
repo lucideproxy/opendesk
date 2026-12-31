@@ -10,6 +10,7 @@ import { ErrorNotice } from "../components/notice.tsx";
 import { CenteredCard } from "../components/page.tsx";
 import { PendingButton } from "../components/pending-button.tsx";
 import { TextField } from "../components/text-field.tsx";
+import { Turnstile, type Proof } from "../components/turnstile.tsx";
 import { UserFacingError } from "../lib/errors.ts";
 import { formText } from "../lib/form-text.ts";
 import { useTask } from "../lib/use-task.ts";
@@ -26,6 +27,8 @@ type SignInProps = {
   name: string;
   onConfirmEmail?: (() => void) | undefined;
   securityEvents?: ServerConfig["securityEvents"];
+  turnstileSiteKey?: ServerConfig["turnstileSiteKey"];
+  signInOrigin?: ServerConfig["signInOrigin"];
   signupAllowed: boolean;
   sendsEmail: boolean;
   onSignupChanged: () => Promise<void>;
@@ -36,6 +39,8 @@ const SIGNUP_CLOSED = "Sign-up has closed on this server. Sign in with an existi
 export function SignIn({
   name,
   securityEvents,
+  turnstileSiteKey,
+  signInOrigin,
   signupAllowed,
   sendsEmail,
   onSignupChanged,
@@ -45,7 +50,14 @@ export function SignIn({
   const task = useTask();
   const creating = step.name === "sign-up" && signupAllowed;
 
+  const [proof, setProof] = useState<Proof | null>(null);
+  const action = creating ? "signup" : "login";
+  const challengeRequired = turnstileSiteKey !== undefined;
+  const verified = proof?.action === action && proof.siteKey === turnstileSiteKey && !!proof.token;
+  const options = verified ? { headers: { "x-opendesk-turnstile": proof.token } } : {};
+
   function goTo(next: Step) {
+    setProof(null);
     task.fail(null);
     setStep(next);
   }
@@ -70,7 +82,7 @@ export function SignIn({
   }
 
   async function signIn(email: string, password: string) {
-    const result = await auth.signIn.email({ email, password });
+    const result = await auth.signIn.email({ email, password }, options);
     if (result.error?.code === "EMAIL_NOT_VERIFIED") {
       await expectAuth(auth.sendVerificationEmail({ email }));
       awaitConfirmation(email);
@@ -81,7 +93,7 @@ export function SignIn({
 
   async function createAccount(account: { email: string; password: string; name: string }) {
     try {
-      await expectAuth(auth.signUp.email(account));
+      await expectAuth(auth.signUp.email(account, options));
     } catch (cause) {
       if ((await getServerConfig()).signup) throw cause;
       setStep({ name: "sign-in" });
@@ -97,13 +109,26 @@ export function SignIn({
     const form = new FormData(event.currentTarget);
     const email = formText(form, "email").trim();
     const password = formText(form, "password");
-    void task.run(() =>
-      creating
-        ? createAccount({ email, password, name: formText(form, "name").trim() })
-        : signIn(email, password),
-    );
+    if (task.pending || (challengeRequired && !verified)) return;
+    void task.run(async () => {
+      try {
+        if (creating) await createAccount({ email, password, name: formText(form, "name").trim() });
+        else await signIn(email, password);
+      } finally {
+        proof?.reset();
+      }
+    });
   }
 
+  if (signInOrigin) {
+    return (
+      <CenteredCard scene="desk" title="Sign-in has moved">
+        <a className={buttonVariants()} href={new URL("/machines", signInOrigin).href}>
+          Continue to {new URL(signInOrigin).host}
+        </a>
+      </CenteredCard>
+    );
+  }
   const backToSignIn = () => goTo({ name: "sign-in" });
   if (step.name === "check-email") {
     return <CheckEmail description={step.description} resend={step.resend} onBack={backToSignIn} />;
@@ -134,8 +159,15 @@ export function SignIn({
                 : "This server logs sign-in and connection activity with hashed account IDs to detect abuse."}
             </p>
           ) : null}
+          {challengeRequired ? (
+            <Turnstile siteKey={turnstileSiteKey} action={action} onChange={setProof} />
+          ) : null}
           {task.error ? <ErrorNotice message={task.error} /> : null}
-          <PendingButton type="submit" pending={task.pending}>
+          <PendingButton
+            type="submit"
+            pending={task.pending}
+            disabled={challengeRequired && !verified}
+          >
             {creating ? "Create account" : "Sign in"}
           </PendingButton>
         </form>
@@ -145,6 +177,7 @@ export function SignIn({
           <Button
             variant="link"
             className="text-muted-foreground"
+            disabled={task.pending}
             onClick={() => goTo({ name: "forgot" })}
           >
             Forgot password?
@@ -154,6 +187,7 @@ export function SignIn({
           <Button
             variant="link"
             className="text-muted-foreground"
+            disabled={task.pending}
             onClick={() => goTo({ name: creating ? "sign-in" : "sign-up" })}
           >
             {creating ? "Sign in instead" : "Create an account"}

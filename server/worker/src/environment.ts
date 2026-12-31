@@ -1,1 +1,8 @@
-export type WorkerEnvironment = Env & { COTURN_SECRET?: string; SITE?: Fetcher };
+export type WorkerEnvironment = Env & {
+  COTURN_SECRET?: string;
+  SITE?: Fetcher;
+  TURNSTILE_SITE_KEY?: string;
+  TURNSTILE_SECRET?: string;
+  TURN_ANALYTICS_TOKEN?: string;
+  TURN_ANALYTICS_ACCOUNT_ID?: string;
+};

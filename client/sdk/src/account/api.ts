@@ -22,6 +22,7 @@ export type Call<Schema> = {
   schema: Schema;
   body?: object;
   expectedUserId?: string;
+  turnstileToken?: string | undefined;
   options: RequestOptions;
 };
 
@@ -83,6 +84,7 @@ export class AccountApi {
         method,
         credentials: "include",
         headers: {
+          ...(call.turnstileToken && { "x-opendesk-turnstile": call.turnstileToken }),
           ...(body && { "content-type": "application/json" }),
           ...(expectedUserId !== undefined && { [EXPECTED_USER_HEADER]: expectedUserId }),
         },

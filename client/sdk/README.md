@@ -209,6 +209,8 @@ await account.signOut();
 
 **Cancelling:** every method that talks to the server, apart from `registerBrowser`, takes `{ signal }` last and rejects with the signal's reason. There's no timeout unless you pass one, such as `AbortSignal.timeout(10_000)`. To cancel a connection, close its session.
 
+When `getServerConfig()` returns `signInOrigin`, direct the user there to sign in. When it returns `turnstileSiteKey`, render the Cloudflare widget with that key and action `login` on the dashboard origin. Pass its fresh response as `desk.signIn({ email, password, turnstileToken })`. Reset the widget after each attempt. The token is single-use and belongs only to that sign-in request.
+
 **Errors** are `OpenDeskError`s. Signing in fails with `invalid-credentials`, or `email-unconfirmed` when the server is waiting for the person to open its email. The rest are `unauthorized` (nobody is signed in any more), `forbidden` (the page is on another origin), `not-found`, `conflict` (the account has too many browsers), `invalid-request`, `rate-limited`, `server-error` and `server-unreachable`. When `connect` can't get a grant, the session closes as `grant-failed` and the `cause` of its error is one of these.
 
 When `desk.getServerConfig()` returns `relayMetered: true`, show the account's `getRelayUsage()` result separately from the viewer's live byte counters. Account requests include `x-opendesk-expected-user`. Preserve this header in custom proxies so an account switch in another tab causes a refusal instead of applying a change to the wrong account.

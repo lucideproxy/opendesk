@@ -176,3 +176,16 @@ test("refuses options that cannot work", async () => {
   await expect(account.removeMachine("..")).rejects.toMatchObject({ code: "invalid-options" });
   expect(calls).toHaveLength(1);
 });
+
+test("a Turnstile proof is sent on the sign-in request only", async () => {
+  const proofs: (string | null)[] = [];
+  answer = (_url, init) => {
+    proofs.push(new Headers(init.headers).get("x-opendesk-turnstile"));
+    return Response.json({ user });
+  };
+  const connection = client();
+  await connection.signIn({ ...CREDENTIALS, turnstileToken: "proof" });
+  await connection.signIn(CREDENTIALS);
+  expect(proofs).toEqual(["proof", null]);
+  expect(calls[0]?.body).toEqual(CREDENTIALS);
+});

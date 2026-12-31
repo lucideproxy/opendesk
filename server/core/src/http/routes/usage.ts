@@ -12,11 +12,13 @@ export function usageRoutes(dependencies: AppDependencies, auth: Auth) {
   const routes = new Hono<UserEnvironment>();
   routes.use(requireUser(dependencies, auth));
   routes.get("/", async (context) => {
-    const { accountHash } = await identifyUser(context.get("userId"));
-    const month = monthOf(clock.now());
+    const { accountHash, userHash } = await identifyUser(context.get("userId"));
+    const now = clock.now();
+    const month = monthOf(now);
     const minutes = configuration.relayMinutesPerMonth;
     const allowance: RelayAllowance = {
       month,
+      ...(dependencies.turnUsage && { cloudflare: await dependencies.turnUsage(userHash, now) }),
       reservedSeconds: await reservedSeconds(database, accountHash, month),
       limitSeconds: minutes === null ? null : minutes * 60,
     };

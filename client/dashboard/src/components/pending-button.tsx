@@ -10,7 +10,7 @@ export function PendingButton({ pending, className, children, ...rest }: Pending
     <Button
       {...rest}
       className={cn("data-disabled:pointer-events-none data-disabled:opacity-50", className)}
-      disabled={pending}
+      disabled={pending || rest.disabled}
       focusableWhenDisabled
       aria-busy={pending}
     >

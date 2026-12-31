@@ -23,6 +23,8 @@ export const ServerConfig = v.object({
   name: v.string(),
   routes: v.array(Route),
   signup: v.boolean(),
+  turnstileSiteKey: v.optional(v.string()),
+  signInOrigin: v.optional(v.pipe(v.string(), v.url(), v.startsWith("https://"))),
   email: v.boolean(),
   branding: v.optional(Branding),
   securityEvents: v.optional(v.picklist(["hashed", "ip"])),
@@ -32,6 +34,16 @@ export const ServerConfig = v.object({
 export const RelayAllowance = v.object({
   month: v.string(),
   reservedSeconds: v.number(),
+  cloudflare: v.optional(
+    v.nullable(
+      v.object({
+        ingressBytes: v.number(),
+        egressBytes: v.number(),
+        from: v.string(),
+        to: v.string(),
+      }),
+    ),
+  ),
   limitSeconds: v.nullable(v.number()),
 });
 

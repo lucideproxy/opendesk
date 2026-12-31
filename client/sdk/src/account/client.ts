@@ -12,7 +12,7 @@ export type AccountClientOptions = {
   fetch?: Fetch | undefined;
 };
 
-export type Credentials = { email: string; password: string };
+export type Credentials = { email: string; password: string; turnstileToken?: string | undefined };
 
 export interface AccountClient {
   getServerConfig(options?: RequestOptions): Promise<ServerConfig>;
@@ -38,10 +38,14 @@ export class ServerAccountClient implements AccountClient {
     });
   }
 
-  async signIn({ email, password }: Credentials, options: RequestOptions = {}): Promise<Account> {
+  async signIn(
+    { email, password, turnstileToken }: Credentials,
+    options: RequestOptions = {},
+  ): Promise<Account> {
     const { user } = await this.api.request({
       method: "POST",
       path: "api/auth/sign-in/email",
+      turnstileToken,
       body: { email, password },
       schema: SignedIn,
       options,

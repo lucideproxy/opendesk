@@ -26,6 +26,30 @@ function keepOtherUserSignedIn(auth: Auth): MiddlewareHandler<AppEnvironment> {
   };
 }
 
+function challengePassword(
+  dependencies: AppDependencies,
+  action: "login" | "signup",
+): MiddlewareHandler<AppEnvironment> {
+  return async (context, next) => {
+    const challenge = dependencies.turnstile;
+    if (challenge) {
+      const req = context.req.raw;
+      const token = req.headers.get("x-opendesk-turnstile");
+      const allowed =
+        challenge.origin === dependencies.configuration.publicOrigin &&
+        new URL(req.url).origin === challenge.origin &&
+        token &&
+        (await challenge.verify(action, token, dependencies.clientAddress(req)));
+      if (!allowed)
+        return context.json(
+          { code: "VERIFICATION_REQUIRED", message: "Verification failed. Please try again." },
+          403,
+        );
+    }
+    await next();
+  };
+}
+
 export function authRoutes(dependencies: AppDependencies, auth: Auth, events: SecurityEvents) {
   const { configuration, limiter } = dependencies;
   const routes = new Hono<AppEnvironment>();
@@ -33,6 +57,8 @@ export function authRoutes(dependencies: AppDependencies, auth: Auth, events: Se
   routes.post("/sign-in/email", recordAuthEvents(dependencies, events, "auth.sign-in"));
   routes.post("/sign-up/email", recordAuthEvents(dependencies, events, "auth.sign-up"));
   for (const path of PASSWORD_PATHS) routes.use(path, limitByAddress(limiter, "sign-in"));
+  routes.post("/sign-in/email", challengePassword(dependencies, "login"));
+  routes.post("/sign-up/email", challengePassword(dependencies, "signup"));
   routes.use("/sign-in/email", limitByEmail(limiter, "sign-in-email"));
   for (const path of MAIL_PATHS) {
     routes.use(path, limitByAddress(limiter, "sign-in"), limitByEmail(limiter, "mail"));

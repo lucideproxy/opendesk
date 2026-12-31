@@ -38,7 +38,10 @@ export function createApp(
   const signalingHub = withViewerAddress(dependencies.hub, events, clientAddress);
   const app = new Hono<AppEnvironment>();
 
-  app.use(securityHeaders(configuration.publicOrigin));
+  const challenge = dependencies.turnstile;
+  const signInOrigin =
+    challenge && challenge.origin !== configuration.publicOrigin ? challenge.origin : undefined;
+  app.use(securityHeaders(configuration.publicOrigin, !!challenge && !signInOrigin));
   app.use("/api/*", async (context, next) => {
     context.set("address", addressBucket(clientAddress(context.req.raw)));
     await next();
@@ -54,11 +57,12 @@ export function createApp(
     const response: ServerConfig = {
       name,
       routes,
-      signup,
+      signup: !signInOrigin && signup,
+      ...(signInOrigin ? { signInOrigin } : challenge && { turnstileSiteKey: challenge.siteKey }),
       email: mailer !== null,
       branding,
       ...(securityEvents !== "off" && { securityEvents }),
-      ...(relayMinutesPerMonth !== null && { relayMetered: true }),
+      ...((relayMinutesPerMonth !== null || dependencies.turnUsage) && { relayMetered: true }),
     };
     return context.json(response);
   });

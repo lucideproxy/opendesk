@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
 import { type Call, json, serve } from "./support/fake-server.ts";
-import { button, cleanup, click, field, render, see, text, type } from "./support/ui.tsx";
+import { button, cleanup, click, field, render, see, settle, text, type } from "./support/ui.tsx";
 
 const { SignIn } = await import("../src/screens/sign-in.tsx");
 
@@ -125,4 +125,88 @@ test.each(["hashed", "ip"] as const)("discloses %s security logs before sign-in"
   );
   expect(text()).toContain("to detect abuse");
   expect(text().includes("IP address")).toBe(mode === "ip");
+});
+
+test("a protected server uses one proof per attempt and switches actions", async () => {
+  type Options = {
+    action: string;
+    sitekey: string;
+    callback: (token: string) => void;
+    "expired-callback": () => void;
+  };
+  const widgets: Options[] = [];
+  const reset = mock(() => undefined);
+  const remove = mock(() => undefined);
+  Object.defineProperty(window, "turnstile", {
+    configurable: true,
+    value: {
+      render: (_host: HTMLElement, opts: Options) => String(widgets.push(opts)),
+      reset,
+      remove,
+    },
+  });
+  try {
+    const calls = serve({
+      "POST /api/auth/sign-in/email": () => json({ code: "NO", message: "Unable to sign in" }, 403),
+      "POST /api/auth/sign-up/email": () => json({ message: "Try another address" }, 422),
+      "GET /api/config": () =>
+        json({ name: "Desk", routes: [], signup: true, email: false, turnstileSiteKey: "example" }),
+    });
+    await render(
+      <SignIn
+        name="Desk"
+        signupAllowed
+        sendsEmail={false}
+        turnstileSiteKey="example"
+        onSignupChanged={async () => {}}
+      />,
+    );
+    expect(widgets.at(-1)).toMatchObject({ action: "login", sitekey: "example" });
+    await type(field("Email"), "robin@example.com");
+    await type(field("Password"), "password-for-fake-server");
+    await click(button("Sign in"));
+    expect(calls).toHaveLength(0);
+    await settle(() => widgets.at(-1)?.callback("first"));
+    await click(button("Sign in"));
+    await see("Unable to sign in");
+    expect(calls[0]?.headers.get("x-opendesk-turnstile")).toBe("first");
+    expect(reset).toHaveBeenCalledTimes(1);
+    await click(button("Sign in"));
+    expect(calls).toHaveLength(1);
+    const login = widgets.at(-1);
+    await click(button("Create an account"));
+    expect(widgets.at(-1)?.action).toBe("signup");
+    expect(remove).toHaveBeenCalled();
+    await type(field("Name"), "Robin");
+    await type(field("Email"), "robin@example.com");
+    await type(field("Password"), "password-for-fake-server");
+    await settle(() => login?.callback("stale"));
+    await click(button("Create account"));
+    expect(calls).toHaveLength(1);
+    await settle(() => widgets.at(-1)?.callback("expired"));
+    await settle(() => widgets.at(-1)?.["expired-callback"]());
+    await click(button("Create account"));
+    expect(calls).toHaveLength(1);
+    await settle(() => widgets.at(-1)?.callback("second"));
+    await click(button("Create account"));
+    await see("Try another address");
+    expect(calls[1]?.headers.get("x-opendesk-turnstile")).toBe("second");
+  } finally {
+    await cleanup();
+    Reflect.deleteProperty(window, "turnstile");
+  }
+});
+
+test("the previous origin links to the designated site without showing a password form", async () => {
+  await render(
+    <SignIn
+      name="Desk"
+      signupAllowed={false}
+      sendsEmail={false}
+      signInOrigin="https://desk.example"
+      onSignupChanged={async () => {}}
+    />,
+  );
+  expect(document.querySelector("a")?.href).toBe("https://desk.example/machines");
+  expect(document.querySelector("input")).toBeNull();
 });

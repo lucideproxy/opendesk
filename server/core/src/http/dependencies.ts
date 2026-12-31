@@ -11,4 +11,17 @@ export type AppDependencies = RoomDependencies & {
   clientAddress: (request: Request) => string;
   dashboard: (request: Request) => Promise<Response>;
   brandAssets?: BrandAssets;
+  turnstile?:
+    | {
+        siteKey: string;
+        origin: string;
+        verify: (action: "login" | "signup", token: string, address: string) => Promise<boolean>;
+      }
+    | undefined;
+  turnUsage?:
+    | ((
+        userHash: string,
+        now: Date,
+      ) => Promise<{ ingressBytes: number; egressBytes: number; from: string; to: string } | null>)
+    | undefined;
 };

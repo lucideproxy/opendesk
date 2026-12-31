@@ -152,6 +152,12 @@ With both limits on, Cloudflare credentials reserve their full lifetime up front
 
 **Settings → Relay usage** shows used and reserved time for the account. **Stats** in the viewer shows the bytes this browser counted in the current session, including direct traffic and reconnects. For provider traffic use [Cloudflare TURN analytics](https://developers.cloudflare.com/realtime/turn/analytics/) grouped by `keyId` and `customIdentifier` with `ingressBytes` and `egressBytes`. Keep analytics credentials on the operator side. For your own relays, measure transfer at each relay and apply [coturn capacity and allocation limits](https://github.com/coturn/coturn/blob/master/examples/etc/turnserver.conf). Time limits cannot guarantee a byte limit or a maximum invoice.
 
+### Cloudflare relay traffic
+
+On a Worker with Cloudflare TURN, set `TURN_ANALYTICS_ACCOUNT_ID` and add a separate `TURN_ANALYTICS_TOKEN` secret with **Account Analytics Read** for that account. The signed-in user's Settings page then shows incoming and outgoing bytes for the previous 24 complete hours, refreshed at most once every five minutes per active Worker instance. Direct traffic, project grants and other users are excluded. If the provider is unavailable the dashboard shows that instead of a zero.
+
+[Cloudflare can sample these totals](https://developers.cloudflare.com/realtime/turn/replacing-existing/#how-to-bill-end-users-for-their-turn-usage). The provider measures relay traffic, while the streaming panel measures traffic observed by the browser. Use the provider's billing records to reconcile charges.
+
 ## Running coturn
 
 Set these in `.env`, then run `docker compose up -d`:

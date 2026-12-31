@@ -13,11 +13,16 @@ function transportHeaders(publicOrigin: string): Record<string, string> {
   return publicOrigin.startsWith("https:") ? HSTS : {};
 }
 
-function dashboardPolicy(publicOrigin: string): string {
+function dashboardPolicy(publicOrigin: string, challenge: boolean): string {
   const socketOrigin = publicOrigin.replace(/^http/, "ws");
   return [
     "default-src 'none'",
-    "script-src 'self'",
+    ...(challenge
+      ? [
+          "script-src 'self' https://challenges.cloudflare.com",
+          "frame-src https://challenges.cloudflare.com",
+        ]
+      : ["script-src 'self'"]),
     "style-src 'self'",
     "img-src 'self' data: blob:",
     "font-src 'self'",
@@ -50,20 +55,20 @@ function brandAssetHeaders(publicOrigin: string): Record<string, string> {
   };
 }
 
-function dashboardHeaders(publicOrigin: string): Record<string, string> {
+function dashboardHeaders(publicOrigin: string, challenge: boolean): Record<string, string> {
   return {
     ...COMMON,
     ...transportHeaders(publicOrigin),
-    "content-security-policy": dashboardPolicy(publicOrigin),
+    "content-security-policy": dashboardPolicy(publicOrigin, challenge),
     "referrer-policy": "same-origin",
     "permissions-policy": "camera=(), geolocation=(), microphone=(), payment=(), usb=()",
   };
 }
 
-export function securityHeaders(publicOrigin: string): MiddlewareHandler {
+export function securityHeaders(publicOrigin: string, challenge = false): MiddlewareHandler {
   const api = apiHeaders(publicOrigin);
   const brandAsset = brandAssetHeaders(publicOrigin);
-  const dashboard = dashboardHeaders(publicOrigin);
+  const dashboard = dashboardHeaders(publicOrigin, challenge);
   const headersFor = (path: string) => {
     if (path.startsWith("/api/")) return api;
     return path.startsWith(`${BRANDING_PATH}/`) ? brandAsset : dashboard;

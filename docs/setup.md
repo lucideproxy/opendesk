@@ -102,6 +102,12 @@ To have people confirm their address and reset their own password, turn on [Emai
 
 To let more people in later, set `SIGNUP` in `wrangler.jsonc` to `open` and deploy again. It takes `first`, which is the default, `open` or `closed`.
 
+### Optional Turnstile on a public Worker
+
+Self-hosted servers skip this check by default. For a public Worker, create a managed [Turnstile widget](https://developers.cloudflare.com/turnstile/) for the HTTPS hostname of `PUBLIC_ORIGIN`. Set `TURNSTILE_SITE_KEY` in the Worker's variables and store `TURNSTILE_SECRET` as a Worker secret. Keep both together. With only one value configured, password sign-in and sign-up are blocked.
+
+The dashboard requests a fresh token for each attempt. The Worker checks the hostname and the `login` or `signup` action with Cloudflare before processing the password. Users visiting `PREVIOUS_ORIGIN` are directed to the current domain to sign in. Test sign-in before setting `SIGNUP=open`. Keep email verification and [relay budgets](self-hosting.md#relay-budgets) enabled on public servers.
+
 ### Move a Worker to another domain
 
 Keep both domains on the same Worker and use the existing database and Durable Objects. Set `PUBLIC_ORIGIN` to the new HTTPS origin and `PREVIOUS_ORIGIN` to the old HTTPS origin without a trailing slash. Only use an address you still control. Hosts sign requests for their configured server, so they need the old address to keep working. Each domain checks its own request origin and users sign in again on the new domain.

@@ -221,3 +221,26 @@ test("relay usage shows the account reservation and limit in minutes", async () 
   expect(calls[0]?.headers.get("x-opendesk-expected-user")).toBe("owner");
   expect(document.querySelector("progress")?.value).toBe(622);
 });
+
+test("relay bytes can be reported without enforcing a time allowance", async () => {
+  const { RelayUsage } = await import("../src/screens/settings/relay-usage.tsx");
+  serve({
+    "GET /api/usage": () =>
+      json({
+        month: "2026-12",
+        reservedSeconds: 0,
+        limitSeconds: null,
+        cloudflare: {
+          ingressBytes: 125,
+          egressBytes: 34,
+          from: "2026-12-30T00:00:00Z",
+          to: "2026-12-31T00:00:00Z",
+        },
+      }),
+  });
+  await render(<RelayUsage userId="owner" />);
+  await see("125 bytes");
+  expect(text()).toContain("34 bytes");
+  expect(text()).toContain("Cloudflare may sample");
+  expect(document.querySelector("progress")).toBeNull();
+});

@@ -6,6 +6,8 @@ import type { WorkerEnvironment } from "./environment.ts";
 import { createMailer } from "./mailer.ts";
 import { createServices } from "./services.ts";
 import { belongsToSite, redirectToPublicOrigin } from "./site.ts";
+import { turnUsage } from "./turn-usage-provider.ts";
+import { turnstile } from "./turnstile.ts";
 
 export { MachineRoom } from "./machine-room.ts";
 
@@ -23,6 +25,8 @@ export default {
     if (environment.SITE && belongsToSite(url.pathname)) return environment.SITE.fetch(request);
     const app = createApp({
       ...services,
+      turnstile: turnstile(environment),
+      turnUsage: turnUsage(environment),
       hub: createDurableHub(environment),
       passwords: scryptPasswords,
       mailer: createMailer(environment, services.configuration, services.log),
