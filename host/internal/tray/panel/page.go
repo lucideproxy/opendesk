@@ -149,7 +149,7 @@ func noticeCard(state tray.State) Card {
 	}
 	buttons := []Button{{Title: "See Who Has Access", Command: CommandShowSettings, Style: StylePlain}}
 	if state.Status != tray.StatusConnected {
-		buttons = append(buttons, Button{Title: "It Was Me", Command: CommandDismissNotice, Style: StylePlain})
+		buttons = append(buttons, Button{Title: "It Was Me", Command: CommandDismissNotice, Payload: state.NoticeID, Style: StylePlain})
 	}
 	return Card{
 		{Kind: KindHeading, Text: "Someone new has access"},

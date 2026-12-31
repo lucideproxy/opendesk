@@ -28,6 +28,7 @@ type State struct {
 	ViewerName  string
 	SignInURL   string
 	Notice      string
+	NoticeID    string
 	Problem     string
 
 	Server          string
@@ -55,7 +56,7 @@ type Actions struct {
 	Unpair            func()
 	Disconnect        func()
 	RemoveAccess      func(id string)
-	DismissNotice     func()
+	DismissNotice     func(string)
 	SetStartAtLogin   func(enabled bool)
 	CheckStartAtLogin func()
 	SetVirtualMonitor func(enabled bool)

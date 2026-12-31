@@ -153,7 +153,7 @@ func TestFirstRunPairsAndGoesOnline(t *testing.T) {
 		t.Fatalf("lists %+v", state.Access)
 	}
 
-	menu.actions.DismissNotice()
+	menu.actions.DismissNotice(state.NoticeID)
 	menu.await(t, "the notice to disappear", func(state tray.State) bool { return state.Notice == "" })
 
 	machine, err := rig.vault().Load()
@@ -589,7 +589,7 @@ func TestApprovingStartAtLoginInSystemSettingsIsNoticed(t *testing.T) {
 	menu.actions.SetStartAtLogin(true)
 	menu.await(t, "the problem", isWaiting)
 	menu.actions.CheckStartAtLogin()
-	menu.actions.DismissNotice()
+	menu.actions.DismissNotice(rig.issuer.PublicKey())
 	menu.await(t, "the check", func(state tray.State) bool { return state.Notice == "" && isWaiting(state) })
 
 	rig.system.setting.become(true, nil)
@@ -614,7 +614,7 @@ func TestAnotherStartAtLoginFailureSurvivesACheck(t *testing.T) {
 	menu.await(t, "the problem", func(state tray.State) bool { return state.Problem == "Refused." })
 	rig.system.setting.become(false, nil)
 	menu.actions.CheckStartAtLogin()
-	menu.actions.DismissNotice()
+	menu.actions.DismissNotice(rig.issuer.PublicKey())
 	if state := menu.await(t, "the check", func(state tray.State) bool { return state.Notice == "" }); state.Problem != "Refused." {
 		t.Fatalf("shows %+v", state)
 	}

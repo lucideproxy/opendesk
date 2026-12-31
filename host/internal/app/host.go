@@ -148,7 +148,7 @@ func (h *Host) actions(quit func()) tray.Actions {
 		Unpair:            func() { command(h.unpair) },
 		Disconnect:        func() { command(always(h.disconnect)) },
 		RemoveAccess:      func(id string) { command(always(func() { h.removeAccess(id) })) },
-		DismissNotice:     func() { command(always(h.dismissNotice)) },
+		DismissNotice:     func(id string) { command(always(func() { h.dismissNotice(id) })) },
 		SetStartAtLogin:   func(enabled bool) { command(always(func() { h.setStartAtLogin(enabled) })) },
 		CheckStartAtLogin: func() { command(always(h.checkStartAtLogin)) },
 		SetVirtualMonitor: func(enabled bool) { command(always(func() { h.setVirtualMonitor(enabled) })) },
@@ -364,11 +364,11 @@ func (h *Host) removeAccess(id string) {
 	}
 }
 
-func (h *Host) dismissNotice() {
+func (h *Host) dismissNotice(id string) {
 	if h.machine == nil {
 		return
 	}
-	if issuer, waiting := unacknowledged(h.machine.Access.Issuers()); waiting {
+	if issuer, waiting := unacknowledged(h.machine.Access.Issuers()); waiting && issuer.Key == id {
 		h.reportAccess(h.machine.Access.Acknowledge(issuer.Key))
 		h.showMachine()
 	}

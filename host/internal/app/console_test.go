@@ -1,10 +1,14 @@
 package app
 
 import (
+	"context"
 	"errors"
+	"io"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/lucideproxy/opendesk/host/internal/protocol"
@@ -123,4 +127,36 @@ func TestNamesFromHostsAreUsable(t *testing.T) {
 			t.Errorf("%q became %q", host, name)
 		}
 	}
+}
+
+func TestHeadlessNoticeRetriesWithDelayAndFollowsTheDisplayedKey(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		c := newConsole(io.Discard)
+		var seen []string
+		actions := tray.Actions{DismissNotice: func(id string) { seen = append(seen, id) }}
+		go func() {
+			if err := c.Run(ctx, actions); err != nil {
+				t.Error(err)
+			}
+		}()
+		for range 10 {
+			c.Update(tray.State{Notice: "Access", NoticeID: "first"})
+		}
+		synctest.Wait()
+		if !slices.Equal(seen, []string{"first"}) {
+			t.Fatalf("duplicate notices caused %v", seen)
+		}
+		time.Sleep(storeRetryDelay)
+		synctest.Wait()
+		c.Update(tray.State{Notice: "Access", NoticeID: "second"})
+		c.Update(tray.State{})
+		synctest.Wait()
+		time.Sleep(2 * storeRetryDelay)
+		synctest.Wait()
+		if !slices.Equal(seen, []string{"first", "first", "second"}) {
+			t.Fatalf("acknowledgments: %v", seen)
+		}
+	})
 }

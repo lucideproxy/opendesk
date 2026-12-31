@@ -103,6 +103,7 @@ func (v *view) state() tray.State {
 	}
 	if issuer, waiting := unacknowledged(v.issuers); waiting {
 		state.Notice = notice(issuer)
+		state.NoticeID = issuer.Key
 	}
 	if !v.connected {
 		state.SignInURL = v.signInURL

@@ -6,6 +6,7 @@ import (
 	"io"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/lucideproxy/opendesk/host/internal/tray"
 )
@@ -40,19 +41,30 @@ func (c *console) Update(state tray.State) {
 }
 
 func (c *console) Run(ctx context.Context, actions tray.Actions) error {
+	var pending string
+	var retry <-chan time.Time
+	acknowledge := func() {
+		actions.DismissNotice(pending)
+		retry = time.After(storeRetryDelay)
+	}
 	for {
 		for _, state := range c.take() {
 			if err := c.print(state); err != nil {
 				return err
 			}
-			if state.Notice != "" {
-				actions.DismissNotice()
+			if state.NoticeID != pending {
+				pending, retry = state.NoticeID, nil
+				if pending != "" {
+					acknowledge()
+				}
 			}
 		}
 		select {
 		case <-ctx.Done():
 			return nil
 		case <-c.wake:
+		case <-retry:
+			acknowledge()
 		}
 	}
 }

@@ -37,7 +37,7 @@ func (e Effects) Perform(chosen Command, payload string, state tray.State) {
 	case CommandRemoveAccess:
 		e.removeAccess(payload, state.Access)
 	case CommandDismissNotice:
-		start(e.Actions.DismissNotice)
+		startWith(e.Actions.DismissNotice, payload)
 	case CommandSetStartAtLogin:
 		startWith(e.Actions.SetStartAtLogin, payload == strconv.FormatBool(true))
 	case CommandSetVirtualMonitor:

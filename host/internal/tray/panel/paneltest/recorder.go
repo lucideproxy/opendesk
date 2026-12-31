@@ -35,7 +35,7 @@ func (r *Recorder) Effects(words panel.Words) panel.Effects {
 			Unpair:            record("unpair"),
 			Disconnect:        record("disconnect"),
 			RemoveAccess:      func(id string) { r.Record("remove " + id) },
-			DismissNotice:     record("dismiss notice"),
+			DismissNotice:     func(id string) { r.Record("dismiss notice " + id) },
 			SetStartAtLogin:   func(on bool) { r.Record("start at login " + strconv.FormatBool(on)) },
 			CheckStartAtLogin: record("check start at login"),
 			SetVirtualMonitor: func(on bool) { r.Record("virtual monitor " + strconv.FormatBool(on)) },
