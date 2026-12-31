@@ -71,6 +71,10 @@ export class CursorView {
     this.pacer.request();
   }
 
+  showHostPosition(): void {
+    this.localPointer?.stepAside();
+  }
+
   dispose(): void {
     this.lifetime.abort();
     this.options.state.onChange = () => undefined;

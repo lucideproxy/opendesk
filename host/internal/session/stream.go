@@ -15,6 +15,7 @@ func (a *attempt) stream(failed func(error)) {
 	a.tasks.Go(func() { a.pipeline.run(a.ctx) })
 	a.tasks.Go(func() { a.keyframes.run(a.ctx, a.capture.requestKeyframe) })
 	a.tasks.Go(a.sendStats)
+	a.tasks.Go(func() { a.gamepad.run(a.ctx) })
 	a.tasks.Go(func() {
 		a.openInput()
 		if err := a.captureScreen(); err != nil && a.ctx.Err() == nil {

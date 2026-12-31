@@ -1,5 +1,6 @@
 import * as v from "valibot";
 import { NoticeCode } from "./codes.ts";
+import { GamepadMessage, GamepadStatusMessage } from "./gamepad.ts";
 import { MaxHeight, MaxWidth } from "./picture-size.ts";
 
 const Unit = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(65_535));
@@ -108,6 +109,7 @@ export const ControlFromViewer = v.variant("type", [
   SettingsMessage,
   ViewportMessage,
   PingMessage,
+  GamepadMessage,
 ]);
 export const ControlFromHost = v.variant("type", [
   DisplayMessage,
@@ -116,6 +118,7 @@ export const ControlFromHost = v.variant("type", [
   NoticeMessage,
   CursorShapeMessage,
   CursorMessage,
+  GamepadStatusMessage,
 ]);
 
 export type ControlFromViewer = v.InferOutput<typeof ControlFromViewer>;

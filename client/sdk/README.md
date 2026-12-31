@@ -67,6 +67,7 @@ session.close();
 | `notice`   | A problem on the host, such as `input-permission-missing`                          |
 | `error`    | An `OpenDeskError` with a `code`                                                   |
 | `keyboard` | `open`, and the `modifiers` waiting for the next key                               |
+| `gamepad`  | The chosen `mode`, whether a `controller` was found, and what the `host` answered  |
 
 `on` returns a function that removes the listener.
 
@@ -112,6 +113,25 @@ session.on("keyboard", ({ open, modifiers }) => {
 ```
 
 A modifier applies to the next key and then lets go. `pressKey` takes the same names as [`KeyboardEvent.code`](https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/code). Call `preventDefault()` on `mousedown` for buttons next to the keyboard, or tapping them closes it. `closeKeyboard()` closes it for you.
+
+## Game controllers
+
+A controller does nothing until you turn it on, and never with `viewOnly` or a grant without `control`:
+
+```ts
+controllerSelect.addEventListener("change", () => {
+  session.setGamepad(controllerSelect.value === "off" ? null : controllerSelect.value);
+});
+session.on("gamepad", ({ mode, controller, host }) => console.log(mode, controller, host));
+```
+
+| Mode                    | On the computer                                                                              |
+| ----------------------- | -------------------------------------------------------------------------------------------- |
+| `xbox` or `playstation` | A virtual controller that apps can see. Needs Windows with a driver that's already installed |
+| `keyboard`              | Key presses and mouse movement, on Windows and Mac. Apps don't see a controller              |
+| `null`                  | Nothing                                                                                      |
+
+`controller` is `connected`, `missing`, `unrecognized` or `blocked`, and `host` is `waiting`, `ready`, `driver-missing`, `unsupported` or `failed`. The SDK never switches modes by itself, so offer `keyboard` when `host` isn't `ready`. [The controller guide](https://github.com/lucideproxy/opendesk/blob/main/docs/gamepad.md) has the button table and the limits.
 
 ## Good to know
 

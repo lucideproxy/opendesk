@@ -168,6 +168,41 @@ describe("phone keyboard", () => {
   });
 });
 
+describe("gamepad", () => {
+  test("is off by default, follows the prop and survives a reconnect", async () => {
+    const handle = createRef<RemoteDesktopHandle>();
+    await render(<RemoteDesktop {...props} ref={handle} />);
+    const first = onlySession();
+    expect(first.gamepad).toBeNull();
+    await render(<RemoteDesktop {...props} ref={handle} gamepad="xbox" />);
+    expect(first.gamepad).toBe("xbox");
+    await settle(() => handle.current?.reconnect());
+    expect(onlySession()).not.toBe(first);
+    expect(onlySession().gamepad).toBe("xbox");
+    await render(<RemoteDesktop {...props} ref={handle} gamepad={null} />);
+    expect(onlySession().gamepad).toBeNull();
+  });
+
+  test("is off while viewing only, and reports reach the callback", async () => {
+    const seen: unknown[] = [];
+    const view = (viewOnly: boolean) => (
+      <RemoteDesktop
+        {...props}
+        gamepad="keyboard"
+        viewOnly={viewOnly}
+        onGamepadChange={(report) => seen.push(report)}
+      />
+    );
+    await render(view(true));
+    expect(onlySession().gamepad).toBeNull();
+    await render(view(false));
+    expect(onlySession().gamepad).toBe("keyboard");
+    const report = { mode: "keyboard", controller: "missing", host: "ready" };
+    await settle(() => onlySession().emit("gamepad", report));
+    expect(seen).toEqual([report]);
+  });
+});
+
 describe("forwarding", () => {
   test("state, stats, notices and errors reach the callbacks", async () => {
     const received: unknown[] = [];

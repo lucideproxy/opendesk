@@ -259,6 +259,7 @@ func (m *Manager) connectionChanged(a *attempt, state webrtc.PeerConnectionState
 		a.stream(func(err error) { m.post(func() { m.captureFailed(a, err) }) })
 	case webrtc.PeerConnectionStateDisconnected:
 		a.input.release()
+		a.gamepad.release()
 	case webrtc.PeerConnectionStateFailed, webrtc.PeerConnectionStateClosed:
 		a.log.Info("the connection was lost")
 		m.drop(a)

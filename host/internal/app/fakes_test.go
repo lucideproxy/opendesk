@@ -11,6 +11,7 @@ import (
 	"github.com/lucideproxy/opendesk/host/internal/autostart"
 	"github.com/lucideproxy/opendesk/host/internal/cursor"
 	"github.com/lucideproxy/opendesk/host/internal/display"
+	"github.com/lucideproxy/opendesk/host/internal/gamepad"
 	"github.com/lucideproxy/opendesk/host/internal/input"
 	"github.com/lucideproxy/opendesk/host/internal/keystore"
 	"github.com/lucideproxy/opendesk/host/internal/media"
@@ -42,11 +43,14 @@ func newFakeSystem() *fakeSystem {
 	}
 }
 
-func (f *fakeSystem) Name() string                          { return "macos" }
-func (f *fakeSystem) ScreenSource() (media.Source, error)   { return nil, media.ErrPermission }
-func (f *fakeSystem) PatternSource() (media.Source, error)  { return nil, media.ErrUnavailable }
-func (f *fakeSystem) Cursor() (cursor.Watcher, error)       { return nil, cursor.ErrUnavailable }
-func (f *fakeSystem) Injector() (input.Injector, error)     { return nil, input.ErrPermission }
+func (f *fakeSystem) Name() string                         { return "macos" }
+func (f *fakeSystem) ScreenSource() (media.Source, error)  { return nil, media.ErrPermission }
+func (f *fakeSystem) PatternSource() (media.Source, error) { return nil, media.ErrUnavailable }
+func (f *fakeSystem) Cursor() (cursor.Watcher, error)      { return nil, cursor.ErrUnavailable }
+func (f *fakeSystem) Injector() (input.Injector, error)    { return nil, input.ErrPermission }
+func (f *fakeSystem) Gamepad(context.Context, gamepad.Layout) (gamepad.Controller, error) {
+	return nil, errors.ErrUnsupported
+}
 func (f *fakeSystem) Keystore() (keystore.Store, error)     { return f.secrets, nil }
 func (f *fakeSystem) Tray() (tray.Tray, error)              { return f.tray, f.trayErr }
 func (f *fakeSystem) Autostart() (autostart.Setting, error) { return f.setting, f.settingOK }

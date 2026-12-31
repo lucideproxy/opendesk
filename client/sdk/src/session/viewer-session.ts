@@ -6,6 +6,7 @@ import { CursorState } from "../cursor/cursor-state.ts";
 import { delay } from "../delay.ts";
 import { Emitter } from "../emitter.ts";
 import { OpenDeskError, toOpenDeskError } from "../errors.ts";
+import type { GamepadMode, GamepadReport } from "../gamepad/gamepad-capture.ts";
 import type { Size } from "../input/content-box.ts";
 import type { KeyboardState, ModifierKey } from "../input/screen-keyboard.ts";
 import { claimSurface } from "../input/surface-claim.ts";
@@ -33,6 +34,7 @@ export type SessionEvents = {
   display: Size;
   notice: { code: NoticeCode };
   keyboard: KeyboardState;
+  gamepad: GamepadReport;
   error: OpenDeskError;
 };
 
@@ -50,6 +52,7 @@ export class ViewerSession {
   private releaseSurface: (() => void) | null = null;
   private peerChannels: OpenConnection["peer"]["channels"] | null = null;
   private display: Size | null = null;
+  private gamepadMode: GamepadMode | null = null;
   private retry = 0;
   private hasConnected = false;
 
@@ -102,6 +105,11 @@ export class ViewerSession {
 
   toggleModifier(modifier: ModifierKey): void {
     this.live?.keyboard?.toggleModifier(modifier);
+  }
+
+  setGamepad(mode: GamepadMode | null): void {
+    this.gamepadMode = mode;
+    this.live?.setGamepad(mode);
   }
 
   close(): void {
@@ -185,7 +193,7 @@ export class ViewerSession {
     this.hasConnected = true;
     this.holdSurface(canControl);
     if (peer.receiver) this.playback.show(peer.receiver);
-    this.live = new LiveView({
+    const live = new LiveView({
       connection: { ...opened, canControl },
       cursor,
       video: this.options.video,
@@ -197,10 +205,13 @@ export class ViewerSession {
         this.events.emit("keyboard", state);
         this.viewport?.reportSoon();
       },
+      gamepadChanged: (change) => this.events.emit("gamepad", change),
       report: (error) => this.events.emit("error", toOpenDeskError(error)),
     });
+    this.live = live;
     const relayed = report !== null && isRelayed(report);
     this.enter({ status: "connected", route, relayed, canControl });
+    live.setGamepad(this.gamepadMode);
     const failure = await peer.ended();
     this.leaveLive();
     if (Date.now() - connectedAt >= this.timing.stableAfterMs) this.retry = 0;

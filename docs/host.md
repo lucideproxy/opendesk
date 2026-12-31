@@ -30,6 +30,14 @@ Each operating system implements the interfaces in `host/internal/media`, `host/
 - `Wheel` takes DOM pixels. Positive `dy` scrolls down and positive `dx` scrolls right.
 - `Close` releases every held key and button.
 
+## Virtual controller
+
+- `Gamepad` plugs in one controller of the asked layout and returns once Windows can use it. It returns `gamepad.ErrDriverMissing` when no driver is installed and `errors.ErrUnsupported` on a platform that can't do it, such as a Mac. The host never installs a driver.
+- On Windows it talks to an installed [ViGEmBus](https://github.com/nefarius/ViGEmBus) driver directly, without its client library.
+- `Update` takes the whole state. After an error the session tries the current state again every 4 ms, and gives up and unplugs after a second of errors.
+- `Close` unplugs the controller. The driver also unplugs it when the host's process ends, so a crash leaves nothing behind.
+- The session opens a controller only for a viewer that may control the computer and asked for one, and it puts the controller back to neutral after 500 ms without a packet.
+
 ## Virtual monitor
 
 - `VirtualMonitor` returns `errors.ErrUnsupported` when the platform can't create one. The settings window then leaves the option out.

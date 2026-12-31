@@ -1,13 +1,16 @@
-import type { ControlFromViewer, PointerPacket } from "@opendesk/protocol";
+import type { ControlFromViewer, GamepadPacket, PointerPacket } from "@opendesk/protocol";
 import { generateSigningKey, randomId, signGrant, type SigningKey } from "@opendesk/grants";
 import { openDevice } from "../../../src/device/index.ts";
 import {
   connect,
+  type GamepadMode,
+  type GamepadReport,
   type KeyboardState,
   type Session,
   type SessionState,
   type SessionStats,
 } from "../../../src/index.ts";
+import { type Controls, fakeGamepad } from "../../fake-gamepad.ts";
 import { FakeHost } from "./fake-host.ts";
 import { createTestCursor, CURSOR } from "./test-picture.ts";
 
@@ -18,6 +21,8 @@ export type Snapshot = {
   stats: SessionStats | null;
   control: ControlFromViewer[];
   packets: PointerPacket[];
+  gamepads: GamepadPacket[];
+  gamepadReports: GamepadReport[];
   ends: string[];
   violations: string[];
   keyboard: KeyboardState[];
@@ -44,6 +49,7 @@ class Harness {
   private readonly errors: string[] = [];
   private readonly violations: string[] = [];
   private readonly keyboard: KeyboardState[] = [];
+  private readonly gamepadReports: GamepadReport[] = [];
   private stats: SessionStats | null = null;
 
   constructor() {
@@ -77,6 +83,7 @@ class Harness {
       this.stats = stats;
     });
     this.session.on("keyboard", (state) => this.keyboard.push(state));
+    this.session.on("gamepad", (report) => this.gamepadReports.push(report));
   }
 
   get viewer(): Session {
@@ -104,6 +111,14 @@ class Harness {
     this.host?.moveCursor(x, y);
   }
 
+  setGamepad(mode: GamepadMode | null): void {
+    this.session?.setGamepad(mode);
+  }
+
+  holdController(controls: Controls | null): void {
+    navigator.getGamepads = () => [controls && fakeGamepad(controls)];
+  }
+
   dropPeer(): void {
     this.host?.dropPeer();
   }
@@ -126,6 +141,8 @@ class Harness {
       stats: this.stats,
       control: host.control,
       packets: host.packets,
+      gamepads: host.gamepads,
+      gamepadReports: this.gamepadReports,
       ends: host.ends,
       violations: this.violations,
       keyboard: this.keyboard,

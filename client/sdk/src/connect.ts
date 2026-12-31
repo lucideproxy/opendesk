@@ -1,3 +1,4 @@
+import type { GamepadMode } from "./gamepad/gamepad-capture.ts";
 import type { ModifierKey } from "./input/screen-keyboard.ts";
 import type { StreamSettings } from "./media/settings.ts";
 import { checkOptions, type ConnectOptions } from "./session/options.ts";
@@ -16,6 +17,7 @@ export interface Session {
   closeKeyboard(): void;
   pressKey(code: string): void;
   toggleModifier(modifier: ModifierKey): void;
+  setGamepad(mode: GamepadMode | null): void;
   close(): void;
 }
 

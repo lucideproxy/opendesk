@@ -171,6 +171,30 @@ The viewer can draw the cursor itself, so the pointer moves without waiting for 
 - While the viewer controls the pointer in absolute mode, it shows the shape as its own mouse cursor. When it only watches, when the pointer is locked, or when the local pointer is outside the video, it draws the shape at the reported position.
 - The viewer always draws a shape at the `width` and `height` from the message and clips it to the video. It scales both by the shown video width divided by `displayWidth`, and the host sends a new `cursor` when that width changes.
 
+### Gamepad
+
+A viewer can forward one game controller. It's off until the viewer asks, and the host ignores all of it when the grant lacks `control`.
+
+| Message   | From   | Fields                                                                                                                          |
+| --------- | ------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `gamepad` | viewer | `layout`: `xbox`, `playstation` or `off`, and `sequence`, the number of the last gamepad packet sent, or 0 before the first one |
+| `gamepad` | host   | `layout`: `xbox` or `playstation`, and `status`: `ready`, `driver-missing`, `unsupported` or `failed`                           |
+
+- The host answers every layout except `off` with its status, and sends `failed` later when a controller stops working. It never sends `gamepad` to a viewer that didn't ask. An older host doesn't answer at all, so a viewer that hears nothing for 8 seconds treats the host as `unsupported`.
+- `gamepad` puts every stick, trigger and button back to neutral, and the host then drops packets that aren't newer than `sequence`. A viewer sends its current layout again to let go of everything reliably. With the same layout the virtual controller stays plugged in.
+- `off`, another layout and the end of the session unplug the virtual controller.
+
+The state goes over the `pointer` channel, because a late packet is worth nothing once a newer one exists:
+
+| Kind    | Layout                                                                                                                                     |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Gamepad | `u8 3`, `u32 sequence`, `u32 buttons`, `u8 leftTrigger`, `u8 rightTrigger`, `i16 leftX`, `i16 leftY`, `i16 rightX`, `i16 rightY`, 19 bytes |
+
+- Each packet holds the whole state. Its sequence is separate from the one of the pointer packets and compared in the same way.
+- Bit `n` of `buttons` is button `n` of the W3C standard gamepad, from 0 to 17, where 17 is the touchpad button. Bits 6 and 7 stay 0, because those are the triggers. A packet with those or higher bits set is malformed.
+- Sticks go from -32767 to 32767, and positive is right and down. A packet with -32768 is malformed.
+- The viewer sends a packet when the state changes, at most every 8 ms, and repeats it every 100 ms. After 500 ms without a packet the host puts everything back to neutral, so nothing stays held when a tab freezes.
+
 ## Timing code
 
 Test sources draw a row of 72 black or white cells at the top left. Each cell is `floor(width / 80)` pixels square. Bits are least significant first and white is 1: 32 bits of frame number, 32 bits of capture time in Unix milliseconds modulo 2^32, then 8 bits that are the XOR of the previous 8 bytes.

@@ -173,6 +173,7 @@ bun run e2e
 - [Architecture](docs/architecture.md): how the pieces fit, the trust model and its limits
 - [Protocol](docs/protocol.md)
 - [Embedding](docs/embedding.md)
+- [Game controllers](docs/gamepad.md)
 - [Self-hosting](docs/self-hosting.md)
 - [Security policy](SECURITY.md)
 

@@ -4,6 +4,8 @@ export {
   connect,
   DEFAULT_SETTINGS,
   type ErrorCode,
+  type GamepadMode,
+  type GamepadReport,
   type GetGrant,
   type GrantRequest,
   type KeyboardState,

@@ -15,6 +15,7 @@ import (
 	"github.com/pion/webrtc/v4"
 
 	"github.com/lucideproxy/opendesk/host/internal/cursor"
+	"github.com/lucideproxy/opendesk/host/internal/gamepad"
 	"github.com/lucideproxy/opendesk/host/internal/input"
 	"github.com/lucideproxy/opendesk/host/internal/media"
 	"github.com/lucideproxy/opendesk/host/internal/protocol"
@@ -37,6 +38,8 @@ type testHost struct {
 	prepare     func() *fakeSource
 	openErr     error
 	injectorErr error
+	gamepadErr  error
+	gamepads    []*fakeGamepad
 	sources     []*fakeSource
 	injectors   []*fakeInjector
 	cursorErr   error
@@ -85,7 +88,8 @@ func startHostPairedWith(t *testing.T, kind protocol.IssuerKind) *testHost {
 		Authority: Authority{MachineID: testMachine, Key: hostKey, Access: access},
 		Log:       log, Send: func(message protocol.Message) error { return client.Send(message) },
 		OpenSource: h.openSource, OpenInjector: h.openInjector, OpenCursor: h.openCursor,
-		Monitor: h.monitors.keeper, TuneNetwork: h.tuneNetwork,
+		OpenGamepad: h.openGamepad,
+		Monitor:     h.monitors.keeper, TuneNetwork: h.tuneNetwork,
 		OnViewer: h.noteViewer, OnAccess: func(err error) { h.changes <- err }, OnProblem: h.noteProblem,
 	})
 	timing := signaling.DefaultTiming
@@ -131,6 +135,17 @@ func (h *testHost) openInjector() (input.Injector, error) {
 	injector := &fakeInjector{}
 	h.injectors = append(h.injectors, injector)
 	return injector, nil
+}
+
+func (h *testHost) openGamepad(_ context.Context, layout gamepad.Layout) (gamepad.Controller, error) {
+	h.lock.Lock()
+	defer h.lock.Unlock()
+	if h.gamepadErr != nil {
+		return nil, h.gamepadErr
+	}
+	opened := &fakeGamepad{layout: layout}
+	h.gamepads = append(h.gamepads, opened)
+	return opened, nil
 }
 
 func (h *testHost) openCursor() (cursor.Watcher, error) {
@@ -247,6 +262,11 @@ func (h *testHost) expectEverythingStopped(t *testing.T) {
 	}
 	if h.monitors.isPresent() {
 		t.Error("a virtual monitor was left behind")
+	}
+	for index, controller := range h.gamepads {
+		if !controller.isClosed() {
+			t.Errorf("virtual controller %d is still plugged in", index)
+		}
 	}
 	for index, injector := range h.injectors {
 		if !injector.isClosed() {

@@ -52,6 +52,10 @@ export class InputCapture {
     this.keyboardLock.sync();
   }
 
+  movePointer(dx: number, dy: number): void {
+    this.pointer.moveBy(dx, dy);
+  }
+
   dispose(): void {
     if (this.lifetime.signal.aborted) return;
     this.lifetime.abort();

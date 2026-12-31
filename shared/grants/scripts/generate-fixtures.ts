@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { buildGamepadFixtures } from "./fixtures/gamepad.ts";
 import { buildControlFixtures, buildSignalingFixtures } from "./fixtures/messages.ts";
 import { buildPointerFixtures, buildTimingFixtures } from "./fixtures/packets.ts";
 import {
@@ -16,6 +17,7 @@ export async function buildFixtures(): Promise<Record<string, unknown>> {
     "control.json": buildControlFixtures(),
     "descriptions.json": await buildDescriptionFixtures(),
     "fingerprints.json": await buildFingerprintFixtures(),
+    "gamepad.json": buildGamepadFixtures(),
     "pairing.json": await buildPairingFixtures(),
     "pointer.json": buildPointerFixtures(),
     "signaling.json": await buildSignalingFixtures(),

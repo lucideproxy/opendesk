@@ -27,6 +27,7 @@ var (
 		"settings": parseSettings,
 		"viewport": parseViewport,
 		"ping":     parsePing,
+		"gamepad":  parseGamepad,
 	}
 	controlFromHost = parsers{
 		"display": parseDisplay,
@@ -36,6 +37,7 @@ var (
 
 		"cursor-shape": parseCursorShape,
 		"cursor":       parseCursor,
+		"gamepad":      parseGamepadStatus,
 	}
 )
 

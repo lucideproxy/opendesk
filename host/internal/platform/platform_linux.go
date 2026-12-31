@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"context"
 	"errors"
 
 	"github.com/lucideproxy/opendesk/host/internal/autostart"
@@ -8,6 +9,7 @@ import (
 	"github.com/lucideproxy/opendesk/host/internal/cursor"
 	cursorlinux "github.com/lucideproxy/opendesk/host/internal/cursor/linux"
 	"github.com/lucideproxy/opendesk/host/internal/display"
+	"github.com/lucideproxy/opendesk/host/internal/gamepad"
 	"github.com/lucideproxy/opendesk/host/internal/input"
 	inputlinux "github.com/lucideproxy/opendesk/host/internal/input/linux"
 	"github.com/lucideproxy/opendesk/host/internal/keystore"
@@ -48,6 +50,10 @@ func (native) Keystore() (keystore.Store, error) {
 		return nil, err
 	}
 	return keystorelinux.New(account), nil
+}
+
+func (native) Gamepad(context.Context, gamepad.Layout) (gamepad.Controller, error) {
+	return nil, errors.ErrUnsupported
 }
 
 func (native) Tray() (tray.Tray, error) { return nil, errors.ErrUnsupported }

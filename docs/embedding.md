@@ -106,6 +106,8 @@ The component fills its parent, so give the parent a height. Once it has the key
 
 On a phone, people tap, swipe, hold and pinch the picture as they'd expect. To let them type, add a button that calls `desktop.current?.openKeyboard()`, since browsers only show the keyboard from inside a tap. `onKeyboardChange` tells you when it opens and closes, and `pressKey` and `toggleModifier` on the same handle are for keys that phones don't have, such as Escape and Command. The dashboard's [`key-row.tsx`](../client/dashboard/src/screens/viewer/key-row.tsx) is a complete row of them.
 
+To let people use a game controller, pass `gamepad="xbox"`, `"playstation"` or `"keyboard"` from a control of yours, and `null` to turn it off again. The first two need Windows with a driver that's already there, and `onGamepadChange` reports whether the computer has it. [The controller guide](gamepad.md) explains the difference.
+
 ## View-only access
 
 Sign `perm: ["view"]` and the host ignores all input from that session, whatever the page does. The `viewOnly` prop on its own only stops the viewer from capturing the mouse and keyboard and from reshaping a Mac's virtual monitor, which is fine for a "just watching" toggle but isn't a restriction. If a user mustn't control a computer, decide that in your backend and don't take the browser's word for it, as the example does when it lets the user pick.

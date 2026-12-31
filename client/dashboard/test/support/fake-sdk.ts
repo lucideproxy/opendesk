@@ -28,6 +28,7 @@ export class FakeSession implements client.Session {
   keyboard: client.KeyboardState = { open: false, modifiers: [] };
   readonly pressedKeys: string[] = [];
   readonly settingsUpdates: unknown[] = [];
+  gamepad: client.GamepadMode | null = null;
   private readonly listeners = new Map<string, Set<Listener>>();
 
   constructor(readonly options: client.ConnectOptions) {}
@@ -69,6 +70,10 @@ export class FakeSession implements client.Session {
       open,
       modifiers: others.length < modifiers.length ? others : [...others, modifier],
     });
+  }
+
+  setGamepad(mode: client.GamepadMode | null): void {
+    this.gamepad = mode;
   }
 
   close(): void {

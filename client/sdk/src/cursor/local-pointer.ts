@@ -25,6 +25,10 @@ export class LocalPointer {
     return holdsPointerLock(this.options.surface) ? null : this.overPicture;
   }
 
+  stepAside(): void {
+    this.set(null);
+  }
+
   private follow(event: PointerEvent): void {
     if (!event.isPrimary) return;
     const box = event.pointerType === "touch" ? null : this.options.measure();

@@ -8,10 +8,12 @@ import {
 import {
   ControlFromViewer,
   type ControlFromHost,
+  decodeGamepad,
   decodePointer,
   encodePointer,
   type FromHost,
   type FromViewer,
+  type GamepadPacket,
   parseMessage,
   type PointerPacket,
   signalingProtocols,
@@ -26,6 +28,7 @@ type Session = { request: Request; peer: RTCPeerConnection; challenge: string };
 export class FakeHost {
   readonly control: ControlFromViewer[] = [];
   readonly packets: PointerPacket[] = [];
+  readonly gamepads: GamepadPacket[] = [];
   readonly ends: string[] = [];
   answersVerified = 0;
   private session: Session | null = null;
@@ -157,10 +160,17 @@ export class FakeHost {
       if (!message) return;
       this.control.push(message);
       if (message.type === "ping") reply({ ...message, type: "pong" });
+      if (message.type === "gamepad" && message.layout !== "off") {
+        reply({ type: "gamepad", layout: message.layout, status: "ready" });
+      }
     });
     pointer.addEventListener("message", ({ data }) => {
-      const packet = data instanceof ArrayBuffer ? decodePointer(new Uint8Array(data)) : null;
+      if (!(data instanceof ArrayBuffer)) return;
+      const bytes = new Uint8Array(data);
+      const packet = decodePointer(bytes);
       if (packet) this.packets.push(packet);
+      const gamepad = decodeGamepad(bytes);
+      if (gamepad) this.gamepads.push(gamepad);
     });
   }
 }

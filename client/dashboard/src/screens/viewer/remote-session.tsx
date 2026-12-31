@@ -1,5 +1,7 @@
 import type { Machine } from "@opendesk/protocol";
 import {
+  type GamepadMode,
+  type GamepadReport,
   type KeyboardState,
   type NoticeCode,
   type OpenDeskError,
@@ -60,8 +62,11 @@ export function RemoteSession(props: RemoteSessionProps) {
   const stream = useStreamChoices(state.status === "connected");
   const [qualityOpen, setQualityOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
+  const [gamepad, setGamepad] = useState<GamepadMode | null>(null);
+  const [gamepadReport, setGamepadReport] = useState<GamepadReport | null>(null);
+  const [gamepadOpen, setGamepadOpen] = useState(false);
   const [keyboard, setKeyboard] = useState<KeyboardState>({ open: false, modifiers: [] });
-  const toolbar = useAutoHide(state.status !== "connected" || qualityOpen);
+  const toolbar = useAutoHide(state.status !== "connected" || qualityOpen || gamepadOpen);
   const fullscreen = useFullscreen(stage);
   const visibleArea = useVisibleArea(keyboard.open);
   const canType = state.status === "connected" && state.canControl && !viewOnly;
@@ -79,6 +84,7 @@ export function RemoteSession(props: RemoteSessionProps) {
       return;
     }
     setSamples([]);
+    setGamepadReport(null);
     stream.reset();
     if (next.status === "closed") {
       if (mayBeSignedOut(next.reason)) void confirmSession();
@@ -112,6 +118,7 @@ export function RemoteSession(props: RemoteSessionProps) {
           getGrant={credentials.getGrant}
           viewOnly={viewOnly}
           settings={stream.settings}
+          gamepad={gamepad}
           scale={stream.choices.scale === "fill" ? "fill" : "fit"}
           label={`Screen of ${machine.name}`}
           onStateChange={follow}
@@ -122,6 +129,7 @@ export function RemoteSession(props: RemoteSessionProps) {
           onNotice={setNotice}
           onError={setProblem}
           onKeyboardChange={setKeyboard}
+          onGamepadChange={setGamepadReport}
           onKeyboardRelease={() => {
             toolbar.reveal();
             exit.current?.querySelector("a")?.focus();
@@ -159,6 +167,15 @@ export function RemoteSession(props: RemoteSessionProps) {
         choices={stream.choices}
         qualityOpen={qualityOpen}
         statsOpen={statsOpen}
+        gamepad={{
+          machineName: machine.name,
+          platform: machine.platform,
+          mode: gamepad,
+          report: gamepadReport,
+          open: gamepadOpen,
+          onMode: setGamepad,
+          onOpen: setGamepadOpen,
+        }}
         fullscreen={fullscreen}
         onViewOnly={setViewOnly}
         onChoose={stream.choose}

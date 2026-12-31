@@ -56,6 +56,12 @@ export class PointerTracker {
     this.pacer.request();
   }
 
+  moveBy(dx: number, dy: number): void {
+    this.totalX += dx;
+    this.totalY += dy;
+    this.sendTotals();
+  }
+
   hold(buttons: number, position = this.position): void {
     this.position = position;
     this.syncButtons(buttons);
@@ -103,15 +109,19 @@ export class PointerTracker {
 
   private sendPosition(): void {
     if (this.isLocked) {
-      this.sendPacket({
-        kind: "relative",
-        totalX: Math.round(this.totalX) | 0,
-        totalY: Math.round(this.totalY) | 0,
-      });
+      this.sendTotals();
       return;
     }
     const box = this.measure();
     if (box) this.sendPacket({ kind: "absolute", ...toDisplayPoint(this.position, box) });
+  }
+
+  private sendTotals(): void {
+    this.sendPacket({
+      kind: "relative",
+      totalX: Math.round(this.totalX) | 0,
+      totalY: Math.round(this.totalY) | 0,
+    });
   }
 
   private sendPacket(

@@ -90,6 +90,21 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+function sendAsOptions() {
+  const label = [...document.querySelectorAll("label")].find(
+    ({ textContent }) => textContent === "Send as",
+  );
+  const select = document.getElementById(label?.htmlFor ?? "") as HTMLSelectElement;
+  return [...select.options].map(({ textContent }) => textContent);
+}
+
+function serveWindows() {
+  serve({
+    "GET /api/machines": () => json([{ ...studio, name: "Den PC", platform: "windows" }]),
+    "POST /api/devices": () => json({}, 201),
+  });
+}
+
 describe("viewer", () => {
   test("connects a browser the account has never seen, once it is registered", async () => {
     const registration = Promise.withResolvers<Response>();
@@ -343,6 +358,63 @@ describe("viewer", () => {
     await cleanup();
     localStorage.setItem("opendesk.stream", "not json");
     expect((await openViewer()).options.settings).toEqual({ maxFps: 60, maxKbps: 20_000 });
+  });
+
+  describe("controller", () => {
+    test("starts off every time, even after it was on before", async () => {
+      serveWindows();
+      expect((await openViewer()).gamepad).toBeNull();
+      await emit("state", connected);
+      await click(button("Controller"));
+      expect(sendAsOptions()).toEqual(["Off", "Xbox", "PlayStation", "Keyboard and mouse"]);
+      await choose("Send as", "Xbox");
+      expect(openSession().gamepad).toBe("xbox");
+      expect(button("Controller").getAttribute("aria-pressed")).toBe("true");
+      await choose("Send as", "Off");
+      expect(openSession().gamepad).toBeNull();
+      await choose("Send as", "PlayStation");
+      await cleanup();
+      expect((await openViewer()).gamepad).toBeNull();
+    });
+
+    test("offers a Mac only the mapped controls and says apps see no controller", async () => {
+      await openViewer();
+      await emit("state", connected);
+      await click(button("Controller"));
+      expect(sendAsOptions()).toEqual(["Off", "Keyboard and mouse"]);
+      expect(document.querySelector("optgroup")?.label).toBe("Mapped controls");
+      await choose("Send as", "Keyboard and mouse");
+      await emit("gamepad", { mode: "keyboard", controller: "connected", host: "ready" });
+      expect(text()).toContain("Apps won't see a controller.");
+    });
+
+    test("explains a missing driver and a missing controller", async () => {
+      serveWindows();
+      await openViewer();
+      await emit("state", connected);
+      await click(button("Controller"));
+      await choose("Send as", "Xbox");
+      const report = { mode: "xbox", controller: "missing", host: "driver-missing" };
+      await emit("gamepad", report);
+      expect(text()).toContain("Den PC doesn't have the ViGEmBus driver.");
+      await emit("gamepad", { ...report, host: "ready" });
+      expect(text()).toContain("Press a button on your controller.");
+      await emit("gamepad", { ...report, controller: "connected", host: "ready" });
+      expect(text()).toContain("Den PC sees a controller.");
+    });
+
+    test("can't be used without control", async () => {
+      await openViewer();
+      await emit("state", connected);
+      await click(button("Controller"));
+      await choose("Send as", "Keyboard and mouse");
+      await click(button("View only"));
+      expect(openSession().gamepad).toBeNull();
+      expect(button("Controller").disabled).toBe(true);
+      await click(button("View only"));
+      await emit("state", { ...connected, canControl: false });
+      expect(button("Controller").disabled).toBe(true);
+    });
   });
 
   test("keeps the controls on screen while the quality panel is open", async () => {

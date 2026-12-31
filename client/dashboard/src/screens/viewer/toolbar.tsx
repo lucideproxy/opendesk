@@ -3,22 +3,23 @@ import { cn } from "cn";
 import {
   ChartColumn,
   Eye,
-  type LucideIcon,
   Maximize,
   Minimize,
   MousePointer2,
   Power,
   SlidersHorizontal,
 } from "lucide-react";
-import { type ComponentProps, type MouseEvent, type Ref, type RefObject, useState } from "react";
+import { type MouseEvent, type Ref, type RefObject, useState } from "react";
 import { flushSync } from "react-dom";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Link } from "../../components/link.tsx";
 import { Status, type StatusTone } from "../../components/status.tsx";
 import { HOME } from "../../lib/router.ts";
 import { QualityPanel } from "./quality-panel.tsx";
 import type { StreamChoice, StreamChoices } from "./stream-choices.ts";
+import { GamepadTool, type GamepadToolProps } from "./gamepad-tool.tsx";
+import { Tool } from "./tool.tsx";
 
 export type ToolbarProps = {
   machineName: string;
@@ -32,6 +33,7 @@ export type ToolbarProps = {
   choices: StreamChoices;
   qualityOpen: boolean;
   statsOpen: boolean;
+  gamepad: Omit<GamepadToolProps, "stage" | "disabled" | "onDone">;
   fullscreen: { active: boolean; supported: boolean; toggle: () => void };
   onViewOnly: (viewOnly: boolean) => void;
   onChoose: (choice: StreamChoice, value: string) => void;
@@ -40,27 +42,6 @@ export type ToolbarProps = {
   onStats: (open: boolean) => void;
   onDone: () => void;
 };
-
-type ToolProps = Omit<ComponentProps<typeof Button>, "className"> & {
-  icon: LucideIcon;
-  className?: string;
-  children: string;
-};
-
-function Tool({ icon: Icon, className, children, ...rest }: ToolProps) {
-  return (
-    <Button
-      variant="ghost"
-      size="sm"
-      className={cn("aria-pressed:bg-muted", className)}
-      title={children}
-      {...rest}
-    >
-      <Icon aria-hidden="true" />
-      <span className="max-md:sr-only">{children}</span>
-    </Button>
-  );
-}
 
 export function Toolbar(props: ToolbarProps) {
   const { viewOnly, canControl, statsOpen, fullscreen, onDone } = props;
@@ -111,6 +92,12 @@ export function Toolbar(props: ToolbarProps) {
         >
           Lock pointer
         </Tool>
+        <GamepadTool
+          {...props.gamepad}
+          stage={props.stage}
+          disabled={watching}
+          onDone={returnToScreen}
+        />
         <Popover
           open={props.qualityOpen}
           onOpenChange={(open, { reason, event }) => {

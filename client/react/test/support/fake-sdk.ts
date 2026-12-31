@@ -9,6 +9,7 @@ export class FakeSession implements sdk.Session {
   keyboard: sdk.KeyboardState = { open: false, modifiers: [] };
   readonly pressedKeys: string[] = [];
   readonly settingsUpdates: unknown[] = [];
+  gamepad: sdk.GamepadMode | null = null;
   private readonly listeners = new Map<string, Set<Listener>>();
 
   constructor(readonly options: sdk.ConnectOptions) {}
@@ -54,6 +55,10 @@ export class FakeSession implements sdk.Session {
       open,
       modifiers: others.length < modifiers.length ? others : [...others, modifier],
     });
+  }
+
+  setGamepad(mode: sdk.GamepadMode | null): void {
+    this.gamepad = mode;
   }
 
   close(): void {

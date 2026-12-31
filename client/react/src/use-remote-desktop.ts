@@ -12,6 +12,8 @@ import {
   type ConnectOptions,
   connect,
   DEFAULT_SETTINGS,
+  type GamepadMode,
+  type GamepadReport,
   type GetGrant,
   type KeyboardState,
   type ModifierKey,
@@ -33,11 +35,13 @@ export type UseRemoteDesktopOptions = {
   viewOnly?: boolean | undefined;
   routes?: readonly Route[] | undefined;
   settings?: StreamSettings | undefined;
+  gamepad?: GamepadMode | null | undefined;
   onStateChange?: ((state: SessionState) => void) | undefined;
   onStats?: ((stats: SessionStats) => void) | undefined;
   onNotice?: ((code: NoticeCode) => void) | undefined;
   onError?: ((error: OpenDeskError) => void) | undefined;
   onKeyboardChange?: ((keyboard: KeyboardState) => void) | undefined;
+  onGamepadChange?: ((report: GamepadReport) => void) | undefined;
   onKeyboardRelease?: (() => void) | undefined;
 };
 
@@ -83,6 +87,10 @@ function asOpenDeskError(cause: unknown): OpenDeskError {
 function closeReason(cause: unknown) {
   const isInsecure = cause instanceof OpenDeskError && cause.code === "insecure-context";
   return isInsecure ? "unsupported-browser" : "internal";
+}
+
+function chosenGamepad({ gamepad, viewOnly }: UseRemoteDesktopOptions): GamepadMode | null {
+  return viewOnly ? null : (gamepad ?? null);
 }
 
 export function useRemoteDesktop(options: UseRemoteDesktopOptions): RemoteDesktopSession {
@@ -172,8 +180,10 @@ export function useRemoteDesktop(options: UseRemoteDesktopOptions): RemoteDeskto
         change({ keyboard });
         latest.current.onKeyboardChange?.(keyboard);
       }),
+      session.on("gamepad", (report) => latest.current.onGamepadChange?.(report)),
       session.on("error", fail),
     ];
+    session.setGamepad(chosenGamepad(latest.current));
     return () => {
       for (const unsubscribe of subscriptions) unsubscribe();
       current.current = null;
@@ -193,6 +203,11 @@ export function useRemoteDesktop(options: UseRemoteDesktopOptions): RemoteDeskto
   useLayoutEffect(() => {
     if (viewOnly) current.current?.closeKeyboard();
   }, [viewOnly]);
+
+  const gamepad = chosenGamepad(options);
+  useLayoutEffect(() => {
+    current.current?.setGamepad(gamepad);
+  }, [gamepad]);
 
   const controls = useMemo((): RemoteDesktopControls => {
     const controlled = () => (latest.current.viewOnly ? null : current.current);

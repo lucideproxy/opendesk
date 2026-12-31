@@ -6,6 +6,7 @@ import (
 	"github.com/lucideproxy/opendesk/host/internal/app/rehearsal"
 	"github.com/lucideproxy/opendesk/host/internal/cursor"
 	"github.com/lucideproxy/opendesk/host/internal/display"
+	"github.com/lucideproxy/opendesk/host/internal/gamepad"
 	"github.com/lucideproxy/opendesk/host/internal/input"
 	"github.com/lucideproxy/opendesk/host/internal/media"
 	"github.com/lucideproxy/opendesk/host/internal/platform"
@@ -17,6 +18,8 @@ type equipment struct {
 	openInjector func() (input.Injector, error)
 	fitter       display.Fitter
 	fitterErr    error
+
+	openGamepad gamepad.Opener
 }
 
 func chooseEquipment(options Options, system platform.Platform) equipment {
@@ -30,7 +33,7 @@ func chooseEquipment(options Options, system platform.Platform) equipment {
 	}
 	switch options.Input {
 	case InputNative:
-		chosen.openInjector = system.Injector
+		chosen.openInjector, chosen.openGamepad = system.Injector, system.Gamepad
 	case InputLog:
 		chosen.openInjector = func() (input.Injector, error) {
 			injector, err := stage.Injector(options.Folder.InputLogPath())

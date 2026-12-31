@@ -45,6 +45,7 @@ type attempt struct {
 	control   *controlChannel
 	pointer   *webrtc.DataChannel
 	input     *remoteInput
+	gamepad   *remoteGamepad
 	monitor   *display.Visitor
 	capture   *capture
 	pipeline  *pipeline
@@ -85,6 +86,7 @@ func newAttempt(config Config, request protocol.SessionRequest, viewer viewer) (
 	}
 	a.ctx, a.cancel = context.WithCancel(context.Background())
 	a.input = newRemoteInput(a.reportInput)
+	a.gamepad = newRemoteGamepad(config.OpenGamepad, a.tell, a.log)
 	a.monitor = config.Monitor.NewVisitor(viewer.CanControl())
 	a.governor = newBitrateGovernor(a.capture.setBitrate)
 	a.pipeline = newPipeline(a.track, a.keyframes, a.governor.current, a.announceSize)
@@ -214,6 +216,10 @@ func (a *attempt) receiveControl(message webrtc.DataChannelMessage) {
 		a.applySettings(parsed)
 	case protocol.Viewport:
 		a.monitor.Fit(display.Size(parsed))
+	case protocol.Gamepad:
+		if a.viewer.CanControl() {
+			a.gamepad.request(parsed)
+		}
 	default:
 		a.input.handleControl(parsed)
 	}
@@ -228,11 +234,23 @@ func (a *attempt) applySettings(settings protocol.Settings) {
 }
 
 func (a *attempt) receivePointer(message webrtc.DataChannelMessage) {
+	if protocol.IsGamepadPacket(message.Data) {
+		a.receiveGamepad(message)
+		return
+	}
 	packet, err := protocol.DecodePointer(message.Data)
 	if err != nil || message.IsString {
 		return
 	}
 	a.input.handlePointer(packet)
+}
+
+func (a *attempt) receiveGamepad(message webrtc.DataChannelMessage) {
+	packet, err := protocol.DecodeGamepad(message.Data)
+	if err != nil || message.IsString || !a.viewer.CanControl() {
+		return
+	}
+	a.gamepad.handle(packet)
 }
 
 func (a *attempt) tell(message protocol.Message) {
