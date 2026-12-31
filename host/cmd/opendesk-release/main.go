@@ -11,7 +11,8 @@ import (
 
 const usage = `usage:
   opendesk-release keygen -out FILE
-  opendesk-release sign -key FILE -version 1.2.3 -dir DIRECTORY`
+  opendesk-release sign -key FILE -version 1.2.3 -dir DIRECTORY
+  opendesk-release verify -public FILE -dir DIRECTORY`
 
 var errUsage = errors.New(usage)
 
@@ -44,6 +45,13 @@ func run(arguments []string, output io.Writer, notes *log.Logger) error {
 			return err
 		}
 		return generate(*path, output)
+	case "verify":
+		public := flags.String("public", "", "")
+		directory := flags.String("dir", "", "")
+		if err := parse(flags, arguments[1:], public, directory); err != nil {
+			return err
+		}
+		return verify(*public, *directory, notes)
 	case "sign":
 		key := flags.String("key", "", "")
 		version := flags.String("version", "", "")

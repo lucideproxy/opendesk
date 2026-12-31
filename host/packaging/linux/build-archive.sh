@@ -9,6 +9,7 @@ if [[ ! $release =~ ^[[:alnum:]][[:alnum:].+-]*$ ]]; then
 fi
 
 host=$(cd "$(dirname "$0")/../.." && pwd)
+server_flag=$(bash "$host/packaging/default-server.sh")
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$output"
@@ -21,7 +22,7 @@ for arch in amd64 arm64; do
   (
     cd "$host"
     CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -mod=readonly -trimpath \
-      -ldflags "-s -w -X main.release=$release" -o "$work/$name/opendesk-host" ./cmd/opendesk-host
+      -ldflags "-s -w -X main.release=$release $server_flag" -o "$work/$name/opendesk-host" ./cmd/opendesk-host
     cp ../LICENSE ../docs/linux.md "$work/$name/"
   )
   tar -czf "$output/$name.tar.gz" -C "$work" "$name"

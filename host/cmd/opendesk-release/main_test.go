@@ -68,8 +68,8 @@ func TestKeygenKeepsAnExistingKey(t *testing.T) {
 func TestSignWritesAManifestTheKeyOpens(t *testing.T) {
 	path, public := newKey(t)
 	linux := "opendesk-host-0.1.0-linux-arm64.tar.gz"
-	names := append([]string{linux}, required...)
-	directory := releaseFolder(t, append([]string{"OpenDesk-0.1.0-arm64.dmg", "OpenDesk-0.0.9-arm64.zip"}, names...)...)
+	names := append([]string{linux, "OpenDesk-0.1.0-arm64.dmg", "OpenDesk-0.1.0-amd64-unsigned.dmg"}, required...)
+	directory := releaseFolder(t, append([]string{"OpenDesk-0.0.9-arm64.dmg", "OpenDesk-0.0.9-arm64.zip"}, names...)...)
 	code, output, log := command("sign", "-key", path, "-version", "0.1.0", "-dir", directory)
 	if code != 0 {
 		t.Fatalf("sign exited %d: %s", code, log)

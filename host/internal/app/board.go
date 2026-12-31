@@ -101,6 +101,9 @@ func (v *view) state() tray.State {
 		Server:       v.server, NeedsServer: v.started && v.server == "", CanChangeServer: v.canChangeServer(),
 		CanStartOver: v.canStartOver,
 	}
+	if state.NeedsServer {
+		state.Server = defaultServer
+	}
 	if issuer, waiting := unacknowledged(v.issuers); waiting {
 		state.Notice = notice(issuer)
 		state.NoticeID = issuer.Key

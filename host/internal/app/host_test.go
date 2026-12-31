@@ -64,6 +64,11 @@ type testRig struct {
 func newRig(t *testing.T) *testRig {
 	t.Helper()
 	t.Parallel()
+	return newSerialRig(t)
+}
+
+func newSerialRig(t *testing.T) *testRig {
+	t.Helper()
 	rig := &testRig{
 		server: newFakeServer(t), system: newFakeSystem(), output: &journal{}, log: &journal{}, issuer: trust.NewSigningKey(),
 		retryDelay: 20 * time.Millisecond, retireLimit: retireLimit,
@@ -669,6 +674,31 @@ func TestAnotherServerNeedsAReset(t *testing.T) {
 	rig.system.tray.await(t, "the problem", func(state tray.State) bool {
 		return strings.Contains(state.Problem, "another server")
 	})
+}
+
+func TestPackagedServerIsOnlyASuggestion(t *testing.T) {
+	original := defaultServer
+	defaultServer = "https://opendesk.example"
+	t.Cleanup(func() { defaultServer = original })
+	rig := newSerialRig(t)
+	address := rig.options.Server
+	rig.options.Server = ""
+	rig.options.MenuOnly = true
+	stop := rig.start(t)
+	menu := rig.system.tray
+	state := menu.await(t, "the prefilled server", func(state tray.State) bool { return state.NeedsServer })
+	if state.Server != defaultServer || !state.CanChangeServer || state.SignInURL != "" {
+		t.Fatalf("shows %+v", state)
+	}
+	if pending, err := rig.vault().PendingServer(); err != nil || pending != "" {
+		t.Fatalf("unexpected pending server %q, %v", pending, err)
+	}
+	must(t, menu.actions.SetServer(address))
+	state = menu.await(t, "a sign-in link", hasCode)
+	if state.Server != address || state.NeedsServer {
+		t.Fatalf("custom server not selected: %+v", state)
+	}
+	must(t, stop())
 }
 
 func TestMissingServerIsAskedFor(t *testing.T) {

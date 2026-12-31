@@ -15,7 +15,7 @@ import (
 
 const (
 	repository   = "/lucideproxy/opendesk"
-	manifestURL  = "https://github.com" + repository + "/releases/latest/download/" + manifest.FileName
+	manifestURL  = "https://opendesk.rip/" + manifest.FileName
 	downloads    = repository + "/releases/download/v"
 	maxRedirects = 5
 )
@@ -69,24 +69,24 @@ func fetch(ctx context.Context, address string, limit int64, destination io.Writ
 		if errors.As(err, &failure) {
 			err = failure.Err
 		}
-		return fmt.Errorf("reach GitHub: %w", err)
+		return fmt.Errorf("reach the update service: %w", err)
 	}
 	return errors.Join(receive(response, limit, destination), response.Body.Close())
 }
 
 func receive(response *http.Response, limit int64, destination io.Writer) error {
 	if response.StatusCode != http.StatusOK {
-		return fmt.Errorf("GitHub answered with status %d", response.StatusCode)
+		return fmt.Errorf("the update service answered with status %d", response.StatusCode)
 	}
 	if response.ContentLength > limit {
-		return errors.New("GitHub sent more than expected")
+		return errors.New("the update service sent more than expected")
 	}
 	written, err := io.Copy(destination, io.LimitReader(response.Body, limit+1))
 	if err != nil {
-		return fmt.Errorf("read GitHub's answer: %w", err)
+		return fmt.Errorf("read the update response: %w", err)
 	}
 	if written > limit {
-		return errors.New("GitHub sent more than expected")
+		return errors.New("the update service sent more than expected")
 	}
 	return nil
 }

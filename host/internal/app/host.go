@@ -246,7 +246,11 @@ func (h *Host) chooseServer(machine *pairing.Machine) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		return firstServer(h.options.Server, pending, defaultServer)
+		packaged := ""
+		if h.options.Headless {
+			packaged = defaultServer
+		}
+		return firstServer(h.options.Server, pending, packaged)
 	}
 	server := cmp.Or(h.options.Server, machine.Server)
 	if server != machine.Server && !machine.IsAbandoned() {
