@@ -31,7 +31,7 @@ func (e Effects) Perform(chosen Command, payload string, state tray.State) {
 	case CommandStartOver:
 		e.startOver()
 	case CommandUnpair:
-		e.unpair()
+		e.unpair(state.Access)
 	case CommandDisconnect:
 		start(e.Actions.Disconnect)
 	case CommandRemoveAccess:
@@ -79,10 +79,15 @@ func (e Effects) startOver() {
 	}
 }
 
-func (e Effects) unpair() {
+func (e Effects) unpair(list []tray.Access) {
+	consequence := "OpenDesk also tries to remove " + e.Words.ThisMachine +
+		" from your account. If the old entry stays in your dashboard, remove it there."
+	if slices.ContainsFunc(list, func(entry tray.Access) bool { return entry.IsService }) {
+		consequence = "The service that added " + e.Words.ThisMachine + " may still list it."
+	}
 	if e.Confirm(Confirmation{
 		Question: "Unpair " + e.Words.ThisMachine + "?",
-		Detail:   "Nobody can connect until you sign in again. Remove the old entry in your dashboard too.",
+		Detail:   "Nobody can connect until you sign in again. " + consequence,
 		Action:   "Unpair",
 	}) {
 		start(e.Actions.Unpair)

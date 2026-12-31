@@ -18,6 +18,7 @@ import { deviceRoutes } from "./http/routes/devices.ts";
 import { machineRoutes } from "./http/routes/machines.ts";
 import { pairingRoutes } from "./http/routes/pairings.ts";
 import { projectRoutes } from "./http/routes/projects.ts";
+import { RETIRE_PATH, retireRoutes } from "./http/routes/retire.ts";
 import { signalRoutes } from "./http/routes/signal.ts";
 import { securityHeaders } from "./http/security-headers.ts";
 import { addressBucket } from "./limits/address.ts";
@@ -57,6 +58,7 @@ export function createApp(
   app.route("/api/devices", deviceRoutes(dependencies, auth));
   app.route("/api/projects", projectRoutes(dependencies, auth));
   app.route("/api/signal", signalRoutes({ ...dependencies, hub: signalingHub }));
+  app.route(RETIRE_PATH, retireRoutes(dependencies));
   app.all("/api/*", () => {
     throw new ApiFailure("not-found", "no such endpoint");
   });

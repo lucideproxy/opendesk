@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/pion/webrtc/v4"
@@ -22,6 +23,7 @@ const (
 	commandQueueSize = 16
 	storeRetryDelay  = 10 * time.Second
 	stopPatience     = 3 * time.Second
+	retireLimit      = 5 * time.Second
 )
 
 type Host struct {
@@ -52,12 +54,15 @@ type Host struct {
 	blocked    bool
 	retry      <-chan time.Time
 	retryDelay time.Duration
+
+	retiring    sync.WaitGroup
+	retireLimit time.Duration
 }
 
 func NewHost(options Options, system platform.Platform) *Host {
 	h := &Host{
 		options: options, system: system, equipment: chooseEquipment(options, system), systemSound: openSystemSound,
-		name: options.Name, retryDelay: storeRetryDelay,
+		name: options.Name, retryDelay: storeRetryDelay, retireLimit: retireLimit,
 		commands: make(chan func(context.Context) error, commandQueueSize), accessChanged: make(chan struct{}, 1),
 		startingOver: make(chan struct{}, 1), soundChanged: make(chan struct{}, 1),
 		storeSound: (*pairing.Vault).SetSoundSharing,
@@ -163,6 +168,7 @@ func (h *Host) queue(run func(context.Context) error) bool {
 }
 
 func (h *Host) work(ctx context.Context) error {
+	defer h.retiring.Wait()
 	defer h.keepMonitor()()
 	defer h.saveBeforeStopping()
 	defer h.saveSoundBeforeStopping()
@@ -325,7 +331,25 @@ func (h *Host) unpair(ctx context.Context) error {
 		return nil
 	}
 	h.options.Log.Info("unpairing this computer")
-	return h.startOver(ctx, nil)
+	unpaired := h.machine
+	err := h.startOver(ctx, nil)
+	h.retire(ctx, unpaired)
+	return err
+}
+
+func (h *Host) retire(ctx context.Context, unpaired *pairing.Machine) {
+	if !unpaired.Access.BelongsToAccount() {
+		return
+	}
+	h.retiring.Go(func() {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), h.retireLimit)
+		defer cancel()
+		if err := pairing.Retire(ctx, unpaired); err != nil {
+			h.options.Log.Warn("the old entry may still be in the dashboard", "error", err)
+			return
+		}
+		h.options.Log.Info("removed the old entry from the account")
+	})
 }
 
 func (h *Host) disconnect() {

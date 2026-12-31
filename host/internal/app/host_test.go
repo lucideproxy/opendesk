@@ -56,8 +56,9 @@ type testRig struct {
 	issuer  trust.SigningKey
 	host    *Host
 
-	retryDelay time.Duration
-	storeSound func(*pairing.Vault, bool) error
+	retryDelay  time.Duration
+	retireLimit time.Duration
+	storeSound  func(*pairing.Vault, bool) error
 }
 
 func newRig(t *testing.T) *testRig {
@@ -65,7 +66,7 @@ func newRig(t *testing.T) *testRig {
 	t.Parallel()
 	rig := &testRig{
 		server: newFakeServer(t), system: newFakeSystem(), output: &journal{}, log: &journal{}, issuer: trust.NewSigningKey(),
-		retryDelay: 20 * time.Millisecond,
+		retryDelay: 20 * time.Millisecond, retireLimit: retireLimit,
 	}
 	rig.options = Options{
 		Folder: config.Folder(t.TempDir()), Server: rig.server.URL, Name: "Desk", Source: SourcePattern, Input: InputNone,
@@ -95,6 +96,7 @@ func (r *testRig) start(t *testing.T) (stop func() error) {
 	r.system.tray = &fakeTray{ready: make(chan struct{})}
 	host := NewHost(r.options, r.system)
 	host.retryDelay, r.host, host.systemSound = r.retryDelay, host, r.system.sound
+	host.retireLimit = r.retireLimit
 	if r.storeSound != nil {
 		host.storeSound = r.storeSound
 	}

@@ -85,6 +85,20 @@ func TestUnpairingNeedsConfirmation(t *testing.T) {
 	}
 }
 
+func TestUnpairingExplainsWhatHappensToTheOldEntry(t *testing.T) {
+	for want, access := range map[string][]tray.Access{
+		"tries to remove " + words.ThisMachine + " from your account": {{ID: "1"}},
+		"If the old entry stays in your dashboard, remove it there.":  nil,
+		"The service that added " + words.ThisMachine + " may still":  {{ID: "1", IsService: true}},
+	} {
+		r := paneltest.NewRecorder()
+		r.Effects(words).Perform(panel.CommandUnpair, "", tray.State{Access: access})
+		if asked := r.Asked[0]; !strings.Contains(asked.Detail, want) {
+			t.Errorf("asked %+v without %q", asked, want)
+		}
+	}
+}
+
 func TestSavingTheSoundSettingAgainCannotChangeIt(t *testing.T) {
 	r := paneltest.NewRecorder()
 	r.Effects(words).Perform(panel.CommandSaveSoundSharing, "true", tray.State{})

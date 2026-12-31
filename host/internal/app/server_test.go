@@ -25,6 +25,8 @@ type fakeServer struct {
 	claim    map[string]any
 	unknown  bool
 	admitted []string
+	retired  []string
+	onRetire http.HandlerFunc
 	conn     *websocket.Conn
 	inbox    chan protocol.Message
 }
@@ -36,6 +38,7 @@ func newFakeServer(t *testing.T) *fakeServer {
 	mux.HandleFunc("POST /api/pairings", server.create)
 	mux.HandleFunc("GET /api/pairings/{id}", server.poll)
 	mux.HandleFunc("GET /api/signal/{machine}", server.signal)
+	mux.HandleFunc("POST /api/host/retire", server.retire)
 	server.Server = httptest.NewServer(mux)
 	t.Cleanup(server.Close)
 	return server
@@ -68,6 +71,19 @@ func (s *fakeServer) poll(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 	answer(w, http.StatusOK, s.claim)
+}
+
+func (s *fakeServer) retire(w http.ResponseWriter, r *http.Request) {
+	_, token, _ := strings.Cut(r.Header.Get("Authorization"), "Bearer ")
+	s.lock.Lock()
+	s.retired = append(s.retired, token)
+	respond := s.onRetire
+	s.lock.Unlock()
+	if respond != nil {
+		respond(w, r)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *fakeServer) signal(w http.ResponseWriter, r *http.Request) {
@@ -129,6 +145,12 @@ func (s *fakeServer) pairings() []protocol.CreatePairingRequest {
 	s.lock.Lock()
 	defer s.lock.Unlock()
 	return append([]protocol.CreatePairingRequest(nil), s.created...)
+}
+
+func (s *fakeServer) retirements() []string {
+	s.lock.Lock()
+	defer s.lock.Unlock()
+	return append([]string(nil), s.retired...)
 }
 
 func (s *fakeServer) claimWith(t *testing.T, printedCode string, issuer trust.Issuer) {
