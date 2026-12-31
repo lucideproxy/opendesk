@@ -24,7 +24,6 @@ func startedBuffer(t *testing.T) Buffer {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(content.Release)
 	return content
 }
 
@@ -52,6 +51,7 @@ func TestTrackedSamplesComeBackAfterTheirLastUser(t *testing.T) {
 	content := startedBuffer(t)
 	var returns atomic.Int32
 	sample, err := NewTrackedSample(content, func() { returns.Add(1) })
+	content.Release()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,6 +74,7 @@ func TestTrackedSamplesComeBackAfterTheirLastUser(t *testing.T) {
 
 func TestSamplesThatCannotBeTrackedComeBackAtOnce(t *testing.T) {
 	content := startedBuffer(t)
+	defer content.Release()
 	available := createTrackedSample
 	createTrackedSample = library.NewProc("MFCreateNothing")
 	defer func() { createTrackedSample = available }()
