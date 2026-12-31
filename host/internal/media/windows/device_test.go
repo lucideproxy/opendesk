@@ -14,7 +14,7 @@ import (
 	"github.com/lucideproxy/opendesk/host/internal/win32"
 )
 
-func enterApartment(t *testing.T) {
+func enterApartment(t testing.TB) {
 	t.Helper()
 	leave, err := win32.EnterApartment()
 	if err != nil {
@@ -23,7 +23,7 @@ func enterApartment(t *testing.T) {
 	t.Cleanup(leave)
 }
 
-func openDevice(t *testing.T) *graphics.Device {
+func openDevice(t testing.TB) *graphics.Device {
 	t.Helper()
 	enterApartment(t)
 	shown, err := displaywindows.Primary()
@@ -42,7 +42,7 @@ func openDevice(t *testing.T) *graphics.Device {
 	return device
 }
 
-func openVideoDevice(t *testing.T) *graphics.Device {
+func openVideoDevice(t testing.TB) *graphics.Device {
 	t.Helper()
 	device := openDevice(t)
 	if !device.CanProcessVideo() {
@@ -69,7 +69,7 @@ func scene(size media.Size) bgra.Bitmap {
 	return made
 }
 
-func desktopShowing(t *testing.T, device *graphics.Device, content bgra.Bitmap) *graphics.Texture {
+func desktopShowing(t testing.TB, device *graphics.Device, content bgra.Bitmap) *graphics.Texture {
 	t.Helper()
 	made, err := device.NewDesktop(content.Size)
 	if err != nil {

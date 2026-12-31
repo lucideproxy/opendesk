@@ -3,7 +3,6 @@
 package windows
 
 import (
-	"slices"
 	"testing"
 	"time"
 
@@ -43,7 +42,5 @@ func reportTimes(t *testing.T, frames []media.Frame) {
 	for _, frame := range frames {
 		times = append(times, frame.EncodeTime)
 	}
-	slices.Sort(times)
-	t.Logf("%d frames of %v, encoded in %v at the median and %v at worst",
-		len(frames), frames[0].Size, times[len(times)/2], times[len(times)-1])
+	t.Logf("%d frames of %v, encoded in %v", len(frames), frames[0].Size, mediatest.SpreadOf(times))
 }
