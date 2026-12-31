@@ -13,9 +13,9 @@ Start with the link unless you know it isn't enough. If a coding agent is doing 
 ## Before you start
 
 - **An OpenDesk server** at a stable HTTPS origin. Replace `https://desk.example.com` with its address. For a launch link, you can use an existing server with its operator's permission. To run your own, use [Docker Compose](self-hosting.md) or [Cloudflare Workers](setup.md#hosted-on-cloudflare) and create the first account before opening registration.
-- **A computer to control**, running [the host](setup.md#the-host-app). The link and the account SDK use the installed app's **Sign In**. The project SDK uses the command-line host instead.
+- **A computer to control**, running [the host](setup.md#the-host-app). The link and the account SDK use the installed app's **Sign In**. The project SDK accepts a code from **Pair with another app** on Mac or Windows, or from the command-line host.
 - **[Bun](https://bun.sh) 1.4.4** and a clone of this repository, if you're using either SDK.
-- **Go 1.27** to build the command-line host for the project SDK. See [the host module](../host/go.mod) and [platform requirements](setup.md#the-host-app).
+- **Go 1.27** only if building the command-line host. See [the host module](../host/go.mod) and [platform requirements](setup.md#the-host-app).
 
 Each server manages its own accounts and computers. OpenDesk doesn't currently offer cross-server sign-in or an OAuth login for partner apps.
 
@@ -154,7 +154,9 @@ Save the `machineId`, `hostKey`, `name` and `platform` that `pairComputer` retur
 
 ### 3. Pair a computer
 
-On the computer to control, in a clone of this repository:
+On Mac or Windows, select your OpenDesk server in the desktop app. Choose **Pair with another app** → **Show Code** and review the access warning. Enter the single-use code in your product while signed in there. Show the verified computer and account before confirming the claim. The desktop user does not need an OpenDesk account.
+
+For Linux or an older desktop build without **Show Code**, run these commands in a clone on the computer to control.
 
 ```sh
 cd host

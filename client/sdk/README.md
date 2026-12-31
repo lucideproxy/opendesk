@@ -277,7 +277,7 @@ The [custom viewer example](../../examples/viewer) handles signed-out users too.
 
 ## Attach a computer to a project
 
-Project-based integrations use the explicit `opendesk-host pair` CLI command to request a short-lived project code. The installed apps sign into an account.
+For project-based integrations, choose **Pair with another app** → **Show Code** on Mac or Windows, or run `opendesk-host pair`. The user signs in to your product and enters the short-lived code there.
 
 On a backend with its own project key, `authorization` is sent as the `Authorization` header:
 
@@ -351,7 +351,7 @@ Call both from routes that read `userId` from your own session, and send the bro
 - **Token lifetime:** `claim` reuses the token from the preview. Tokens last two minutes unless you set `ttlSeconds`, and a claim after that fails with `unauthorized`.
 - **Several backend instances:** the prepared pairing holds the code and token in memory and can't be stored. Send both requests to the same instance, or keep the code in your server-side session, prepare again when the user confirms and check that `machineId` and `hostKey` haven't changed.
 - **Cancelling:** the signal you prepare with covers the preview only. Pass `claim` its own. The computer may still be paired when you cancel a claim that was already sent.
-- **Codes only:** `input` is the code from `opendesk-host pair`. The sign-in links that the installed apps open are for OpenDesk accounts and fail with `invalid-code`.
+- **Codes only:** `input` is the code from **Pair with another app** or `opendesk-host pair`. The sign-in links that the installed apps open are for OpenDesk accounts and fail with `invalid-code`.
 
 ### When pairing fails
 
