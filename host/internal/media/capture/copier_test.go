@@ -89,15 +89,15 @@ func (f *fakeCanvas) Close() { f.closed++ }
 func mustGrab(t *testing.T, from Grabber) (changed bool) {
 	t.Helper()
 	began := time.Now()
-	shownAt, changed, err := from.Next(copyWait)
+	shown, changed, err := from.Next(copyWait)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if took := time.Since(began); took > copyWait {
 		t.Fatalf("waited %v", took)
 	}
-	if changed && !shownAt.Equal(time.Now()) {
-		t.Fatalf("the copy claims to be from %v", shownAt)
+	if changed && !shown.At.Equal(time.Now()) {
+		t.Fatalf("the copy claims to be from %v", shown.At)
 	}
 	return changed
 }

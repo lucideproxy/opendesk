@@ -92,13 +92,13 @@ func (s *screen) use(grabber Grabber, copying bool) {
 	s.grabber, s.copying, s.ready = grabber, copying, false
 }
 
-func (s *screen) next(wait time.Duration) (shownAt time.Time, changed bool, err error) {
-	shownAt, changed, err = s.grabber.Next(wait)
+func (s *screen) next(wait time.Duration) (shown Update, changed bool, err error) {
+	shown, changed, err = s.grabber.Next(wait)
 	if err != nil {
-		return time.Time{}, false, s.lost(err)
+		return Update{}, false, s.lost(err)
 	}
 	s.ready = s.ready || changed
-	return shownAt, changed, nil
+	return shown, changed, nil
 }
 
 func (s *screen) picture(size media.Size) (*surface.Surface, error) {

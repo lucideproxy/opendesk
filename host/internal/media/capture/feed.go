@@ -104,23 +104,23 @@ func (f *feed) advance(ctx context.Context) error {
 	if ctx.Err() != nil {
 		return nil
 	}
-	shownAt, changed, err := f.screen.next(longestWait)
+	shown, changed, err := f.screen.next(longestWait)
 	if err != nil {
 		return err
 	}
-	now, size := time.Now(), f.targetSize()
+	size := f.targetSize()
 	if !changed {
 		if !f.screen.ready || size == f.delivered {
 			return nil
 		}
-		shownAt = now
+		shown = Update{At: time.Now()}
 	}
 	taken, err := f.screen.picture(size)
 	if err != nil {
 		return err
 	}
-	f.deliver(taken, shownAt)
-	f.limiter.taken(now, pipeline.AllowedFrameRate(size, f.wanted.FPS))
+	f.deliver(taken, shown.At)
+	f.limiter.taken(shown, pipeline.AllowedFrameRate(size, f.wanted.FPS))
 	f.recovery.Succeeded()
 	f.seen, f.steady = true, true
 	return nil

@@ -51,43 +51,43 @@ func newDuplicator(
 
 func (d *duplicator) Size() media.Size { return d.size }
 
-func (d *duplicator) Next(wait time.Duration) (shownAt time.Time, changed bool, err error) {
+func (d *duplicator) Next(wait time.Duration) (shown capture.Update, changed bool, err error) {
 	d.releaseFrame()
 	frame, err := d.duplication.Acquire(wait)
 	if errors.Is(err, graphics.ErrTimeout) {
-		shownAt, changed = d.announceStillScreen()
-		return shownAt, changed, nil
+		shown, changed = d.announceStillScreen()
+		return shown, changed, nil
 	}
 	if err != nil {
-		return time.Time{}, false, duplicationError(err)
+		return capture.Update{}, false, duplicationError(err)
 	}
 	d.holding = true
 	defer frame.Desktop.Release()
 	presented := frame.Info.PresentedAt != 0
 	if presented || d.desktop == nil {
 		if err := d.keep(frame); err != nil {
-			return time.Time{}, false, duplicationError(err)
+			return capture.Update{}, false, duplicationError(err)
 		}
 	}
 	pointed := d.pointer != nil && d.pointer.follow(frame.Info, d.duplication)
 	switch {
 	case presented:
 		d.announced = true
-		return d.clock.timeOf(frame.Info.PresentedAt), true, nil
+		return capture.Update{At: d.clock.timeOf(frame.Info.PresentedAt), Skipped: frame.Info.Accumulated > 1}, true, nil
 	case pointed && d.announced:
-		return d.clock.timeOf(frame.Info.PointerChangedAt), true, nil
+		return capture.Update{At: d.clock.timeOf(frame.Info.PointerChangedAt)}, true, nil
 	}
 	time.Sleep(pointerPause)
-	shownAt, changed = d.announceStillScreen()
-	return shownAt, changed, nil
+	shown, changed = d.announceStillScreen()
+	return shown, changed, nil
 }
 
-func (d *duplicator) announceStillScreen() (shownAt time.Time, changed bool) {
+func (d *duplicator) announceStillScreen() (shown capture.Update, changed bool) {
 	if d.announced || d.desktop == nil || time.Since(d.openedAt) < firstPictureDelay {
-		return time.Time{}, false
+		return capture.Update{}, false
 	}
 	d.announced = true
-	return time.Now(), true
+	return capture.Update{At: time.Now()}, true
 }
 
 func (d *duplicator) keep(frame graphics.Frame) error {

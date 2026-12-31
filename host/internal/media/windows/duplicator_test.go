@@ -75,14 +75,14 @@ func withPointer(t *testing.T, screen bgra.Bitmap, shape *pointerShape, x, y int
 
 func assertNext(t *testing.T, running *duplicator, want bool) {
 	t.Helper()
-	shownAt, changed, err := running.Next(soon)
+	shown, changed, err := running.Next(soon)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if changed != want {
 		t.Fatalf("changed is %v, want %v", changed, want)
 	}
-	if age := time.Since(shownAt); changed && (age < 0 || age > 200*time.Millisecond) {
+	if age := time.Since(shown.At); changed && (age < 0 || age > 200*time.Millisecond) {
 		t.Fatalf("the picture is %v old", age)
 	}
 }
@@ -229,6 +229,21 @@ func TestTheDuplicatorFollowsAnotherResolution(t *testing.T) {
 		t.Fatalf("the screen is %v, want %v", running.Size(), after.Size)
 	}
 	assertPicture(t, running, after)
+}
+
+func TestSkippedUpdatesAreNoticed(t *testing.T) {
+	device := openDevice(t)
+	screen := desktopShowing(t, device, scene(small))
+	fake := newFakeDuplication(
+		update{screen: screen, presented: true, accumulated: 1},
+		update{screen: screen, presented: true, accumulated: 3},
+	)
+	running := duplicate(t, device, fake, 0, true)
+	for _, want := range []bool{false, true} {
+		if shown, changed, err := running.Next(soon); err != nil || !changed || shown.Skipped != want {
+			t.Fatalf("got %+v, changed is %v and the error %v", shown, changed, err)
+		}
+	}
 }
 
 func TestLosingTheScreenIsReportedForWhatItIs(t *testing.T) {

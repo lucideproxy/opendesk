@@ -32,6 +32,7 @@ type fakeSystem struct {
 	breaks       error
 	period       time.Duration
 	jitter       []time.Duration
+	stalls       []time.Duration
 	silence      time.Duration
 	hang         chan struct{}
 
@@ -117,24 +118,24 @@ func (g *fakeGrabber) trouble() error {
 	return nil
 }
 
-func (g *fakeGrabber) Next(wait time.Duration) (time.Time, bool, error) {
+func (g *fakeGrabber) Next(wait time.Duration) (Update, bool, error) {
 	if g.system.hang != nil {
 		<-g.system.hang
 	}
 	if err := g.trouble(); err != nil {
-		return time.Time{}, false, err
+		return Update{}, false, err
 	}
 	if !g.started {
 		if quiet := g.system.silence - time.Since(g.origin); quiet > 0 {
 			time.Sleep(min(quiet, wait))
-			return time.Time{}, false, nil
+			return Update{}, false, nil
 		}
 		g.started = true
-		return time.Now(), true, nil
+		return Update{At: time.Now()}, true, nil
 	}
 	if g.system.period == 0 {
 		time.Sleep(wait)
-		return time.Time{}, false, g.trouble()
+		return Update{}, false, g.trouble()
 	}
 	seen := g.updates
 	for !g.updateAt(g.updates + 1).After(time.Now()) {
@@ -144,7 +145,7 @@ func (g *fakeGrabber) Next(wait time.Duration) (time.Time, bool, error) {
 		time.Sleep(time.Until(g.updateAt(seen + 1)))
 		g.updates++
 	}
-	return g.updateAt(g.updates), true, nil
+	return Update{At: g.updateAt(g.updates), Skipped: g.updates > seen+1}, true, nil
 }
 
 func (g *fakeGrabber) updateAt(index int) time.Time {
@@ -159,7 +160,14 @@ func (g *fakeGrabber) Picture(size media.Size) (*surface.Surface, error) {
 	if !g.started {
 		return nil, errors.New("asked for a picture before there was one")
 	}
-	g.system.change(func() { g.system.outstanding++ })
+	var stall time.Duration
+	g.system.change(func() {
+		g.system.outstanding++
+		if len(g.system.stalls) > 0 {
+			stall, g.system.stalls = g.system.stalls[0], g.system.stalls[1:]
+		}
+	})
+	time.Sleep(stall)
 	return surface.OnDevice(size, nil, func() { g.system.change(func() { g.system.outstanding-- }) }), nil
 }
 

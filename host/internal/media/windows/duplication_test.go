@@ -22,11 +22,12 @@ type pointerShape struct {
 }
 
 type update struct {
-	screen    *graphics.Texture
-	presented bool
-	pointer   *pointerPlace
-	shape     *pointerShape
-	failure   win32.Result
+	screen      *graphics.Texture
+	presented   bool
+	accumulated uint32
+	pointer     *pointerPlace
+	shape       *pointerShape
+	failure     win32.Result
 }
 
 type pointerPlace struct {
@@ -71,7 +72,7 @@ func (f *fakeDuplication) acquire(_ uint32, info *graphics.FrameInfo, resource *
 	if next.screen != nil {
 		f.shown = next.screen
 	}
-	*info = graphics.FrameInfo{}
+	*info = graphics.FrameInfo{Accumulated: next.accumulated}
 	if next.presented {
 		info.PresentedAt = f.clock.now()
 	}

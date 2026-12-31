@@ -27,6 +27,10 @@ func TestPicturesFollowTheWantedFrameRate(t *testing.T) {
 		"slightly faster monitor": {75, nil, 60, 590, 602, time.Second / 75},
 		"slower monitor":          {30, nil, 60, 298, 302, 0},
 		"half the monitor":        {60, nil, 30, 297, 302, time.Second / 60},
+		"monitor below 60 Hz":     {59, uneven, 60, 580, 592, 0},
+		"120 fps":                 {120, nil, 120, 1190, 1202, 0},
+		"uneven 120 fps":          {120, uneven, 120, 1180, 1202, 0},
+		"120 fps from 59 Hz":      {59, nil, 120, 585, 592, 0},
 	}
 	for name, test := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -49,6 +53,46 @@ func TestPicturesFollowTheWantedFrameRate(t *testing.T) {
 				}
 				if watching.delay > test.delay {
 					t.Fatalf("a picture was %v old, want at most %v", watching.delay, test.delay)
+				}
+				watching.leave(t)
+			})
+		})
+	}
+}
+
+func TestPicturesStayFreshAfterAStall(t *testing.T) {
+	cases := map[string]struct {
+		milliHertz, fps int
+		stall           time.Duration
+	}{
+		"60 Hz":              {60_000, 60, 25 * time.Millisecond},
+		"NTSC timing":        {59_940, 60, 25 * time.Millisecond},
+		"just above 60 Hz":   {60_050, 60, 0},
+		"120 Hz":             {120_000, 120, 13 * time.Millisecond},
+		"just above 120 Hz":  {120_100, 120, 0},
+		"twice what we want": {120_000, 60, 25 * time.Millisecond},
+	}
+	for name, test := range cases {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				system := usualSystem()
+				system.period = time.Second * 1000 / time.Duration(test.milliHertz)
+				watching := mustWatch(t, system)
+				watching.feed.Adjust(pipeline.Demand{FPS: test.fps, Area: pipeline.LargestArea})
+				time.Sleep(time.Second)
+				system.change(func() { system.stalls = []time.Duration{test.stall} })
+				time.Sleep(200 * time.Millisecond)
+				watching.forget()
+				time.Sleep(time.Minute)
+				pictures, allowed := watching.pictures(), time.Duration(0)
+				if test.milliHertz > 1100*test.fps {
+					allowed = system.period
+				}
+				if watching.delay > allowed {
+					t.Errorf("a picture was %v old, want at most %v", watching.delay, allowed)
+				}
+				if got, least := len(pictures), 60*min(test.fps, test.milliHertz/1000)-2; got < least {
+					t.Errorf("got %d pictures in a minute, want at least %d", got, least)
 				}
 				watching.leave(t)
 			})

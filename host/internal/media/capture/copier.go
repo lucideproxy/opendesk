@@ -57,26 +57,26 @@ func NewCopier(
 
 func (c *copier) Size() media.Size { return c.shown.Size }
 
-func (c *copier) Next(wait time.Duration) (shownAt time.Time, changed bool, err error) {
+func (c *copier) Next(wait time.Duration) (shown Update, changed bool, err error) {
 	delay := time.Until(c.copyAt)
 	time.Sleep(min(delay, wait))
 	if delay > wait {
-		return time.Time{}, false, nil
+		return Update{}, false, nil
 	}
 	now := time.Now()
 	c.copyAt = now.Add(copyInterval)
 	if err := c.checkDesktop(now); err != nil {
-		return time.Time{}, false, err
+		return Update{}, false, err
 	}
 	if err := c.next.CopyScreen(c.shown.X, c.shown.Y); err != nil {
-		return time.Time{}, false, errors.Join(c.followDesktop(), err)
+		return Update{}, false, errors.Join(c.followDesktop(), err)
 	}
 	c.drawPointer()
 	if c.copied && bytes.Equal(c.current.Content().Pixels, c.next.Content().Pixels) {
-		return time.Time{}, false, nil
+		return Update{}, false, nil
 	}
 	c.current, c.next, c.copied = c.next, c.current, true
-	return now, true, nil
+	return Update{At: now}, true, nil
 }
 
 func (c *copier) checkDesktop(now time.Time) error {

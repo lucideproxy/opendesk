@@ -19,9 +19,14 @@ type Display struct {
 	Size media.Size
 }
 
+type Update struct {
+	At      time.Time
+	Skipped bool
+}
+
 type Grabber interface {
 	Size() media.Size
-	Next(wait time.Duration) (shownAt time.Time, changed bool, err error)
+	Next(wait time.Duration) (shown Update, changed bool, err error)
 	Picture(size media.Size) (*surface.Surface, error)
 	Close()
 }
