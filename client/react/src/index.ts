@@ -6,6 +6,7 @@ export {
 } from "./remote-desktop.tsx";
 export {
   type CloseReason,
+  type DataUsage,
   DEFAULT_SETTINGS,
   type ErrorCode,
   type GamepadMode,

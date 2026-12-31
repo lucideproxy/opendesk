@@ -1,4 +1,4 @@
-export type { Machine, Route, ServerConfig } from "@opendesk/protocol";
+export type { Machine, RelayAllowance, Route, ServerConfig } from "@opendesk/protocol";
 export type { Session } from "../connect.ts";
 export type { Device } from "../device/device.ts";
 export { type ErrorCode, OpenDeskError } from "../errors.ts";

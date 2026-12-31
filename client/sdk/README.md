@@ -181,24 +181,27 @@ await account.signOut();
 
 `connect` returns the same session as the `connect` above and takes the same options, except for the address, the computer and the grant. With `viewOnly` it also signs a grant without `control`, so the host ignores input.
 
-| Method                              | What it does                                                                       |
-| ----------------------------------- | ---------------------------------------------------------------------------------- |
-| `desk.getServerConfig()`            | The server's name and routes, whether sign-up is open and whether it sends email   |
-| `desk.getAccount()`                 | The account that's already signed in, or `null`                                    |
-| `desk.signIn({ email, password })`  | Sign in                                                                            |
-| `account.listMachines()`            | Every computer of the account, and whether it's online                             |
-| `account.renameMachine(id, name)`   | Rename a computer                                                                  |
-| `account.endSessions(id)`           | Disconnect everyone from a computer and keep it paired                             |
-| `account.removeMachine(id)`         | Unpair a computer                                                                  |
-| `account.previewComputer(fragment)` | Verify the host and return its details and an explicit approval action             |
-| `account.registerBrowser()`         | Register this browser's key and return its `Device`. `connect` does it when needed |
-| `account.signOut()`                 | Sign out, which also ends the sessions this browser has open                       |
+| Method                              | What it does                                                                            |
+| ----------------------------------- | --------------------------------------------------------------------------------------- |
+| `desk.getServerConfig()`            | The server's name and routes, whether sign-up is open and whether it sends email        |
+| `desk.getAccount()`                 | The account that's already signed in, or `null`                                         |
+| `desk.signIn({ email, password })`  | Sign in                                                                                 |
+| `account.getRelayUsage()`           | UTC month, reserved seconds and monthly limit in seconds. A null limit means unmetered. |
+| `account.listMachines()`            | Every computer of the account, and whether it's online                                  |
+| `account.renameMachine(id, name)`   | Rename a computer                                                                       |
+| `account.endSessions(id)`           | Disconnect everyone from a computer and keep it paired                                  |
+| `account.removeMachine(id)`         | Unpair a computer                                                                       |
+| `account.previewComputer(fragment)` | Verify the host and return its details and an explicit approval action                  |
+| `account.registerBrowser()`         | Register this browser's key and return its `Device`. `connect` does it when needed      |
+| `account.signOut()`                 | Sign out, which also ends the sessions this browser has open                            |
 
 `label` is the name people see for this browser in the dashboard and on the computer. To add a computer to the account, use `account.previewComputer(fragment)` and wait for the user to approve it. Reserve [`claimPairing`](#pair-a-computer) for project integrations. If you still use that method with a device code, pass `userId: device.userId` to bind both requests to that account.
 
 **Cancelling:** every method that talks to the server, apart from `registerBrowser`, takes `{ signal }` last and rejects with the signal's reason. There's no timeout unless you pass one, such as `AbortSignal.timeout(10_000)`. To cancel a connection, close its session.
 
 **Errors** are `OpenDeskError`s. Signing in fails with `invalid-credentials`, or `email-unconfirmed` when the server is waiting for the person to open its email. The rest are `unauthorized` (nobody is signed in any more), `forbidden` (the page is on another origin), `not-found`, `conflict` (the account has too many browsers), `invalid-request`, `rate-limited`, `server-error` and `server-unreachable`. When `connect` can't get a grant, the session closes as `grant-failed` and the `cause` of its error is one of these.
+
+When `desk.getServerConfig()` returns `relayMetered: true`, show the account's `getRelayUsage()` result separately from the viewer's live byte counters. Account requests include `x-opendesk-expected-user`. Preserve this header in custom proxies so an account switch in another tab causes a refusal instead of applying a change to the wrong account.
 
 **Where the page has to be:** the sign-in is a cookie that only pages on the server's own origin can use. From anywhere else, pass a `fetch` that gets the requests there. It's called with a `URL` and a `RequestInit`, has to keep the cookies and send the server's address as `Origin`, and should respect `signal`. It isn't used for the viewer's WebSocket, which goes straight to `serverUrl` and works from any origin. [The embedding guide](https://github.com/lucideproxy/opendesk/blob/main/docs/embedding.md#your-own-interface-for-an-opendesk-server) shows both setups.
 

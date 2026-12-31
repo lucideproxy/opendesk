@@ -109,6 +109,7 @@ test("a custom viewer adds only the verified host and only on approval", async (
   host.pairingRequest.hostProof = await proveHost(code, host.identity);
   await openPairing(host);
   const account = await clientWith(cookieFetch()).signIn(credentials);
+  expect(await account.getRelayUsage()).toMatchObject({ reservedSeconds: 0, limitSeconds: null });
   const fragment = "#login=" + code.lookup + "." + code.secret;
   const request = await account.previewComputer(fragment);
   expect(request.machine).toEqual(host.identity);
@@ -173,6 +174,7 @@ test("switching accounts in another tab leaves the other account alone", async (
   const { machineId } = second.host;
   for (const attempt of [
     () => account.listMachines(),
+    () => account.getRelayUsage(),
     () => account.renameMachine(machineId, "Taken"),
     () => account.endSessions(machineId),
     () => account.removeMachine(machineId),

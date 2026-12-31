@@ -2,6 +2,7 @@ export {
   type CloseReason,
   type ConnectOptions,
   connect,
+  type DataUsage,
   DEFAULT_SETTINGS,
   type ErrorCode,
   type GamepadMode,

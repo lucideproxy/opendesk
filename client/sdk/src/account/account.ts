@@ -1,4 +1,4 @@
-import { Device as RegisteredDevice, Id, Machine } from "@opendesk/protocol";
+import { Device as RegisteredDevice, Id, Machine, RelayAllowance } from "@opendesk/protocol";
 import { array, type GenericSchema, type InferOutput, is, object, string, unknown } from "valibot";
 import { connect, type Session } from "../connect.ts";
 import type { Device, openDevice } from "../device/device.ts";
@@ -24,6 +24,7 @@ export type PendingComputer = {
 
 export interface Account {
   readonly user: AccountUser;
+  getRelayUsage(options?: RequestOptions): Promise<RelayAllowance>;
   listMachines(options?: RequestOptions): Promise<Machine[]>;
   renameMachine(machineId: string, name: string, options?: RequestOptions): Promise<Machine>;
   removeMachine(machineId: string, options?: RequestOptions): Promise<void>;
@@ -49,6 +50,11 @@ export class SignedInAccount implements Account {
     private readonly label: string,
     private readonly open: typeof openDevice,
   ) {}
+
+  async getRelayUsage(options: RequestOptions = {}): Promise<RelayAllowance> {
+    this.requireSignedIn();
+    return this.request({ method: "GET", path: "api/usage", schema: RelayAllowance, options });
+  }
 
   async listMachines(options: RequestOptions = {}): Promise<Machine[]> {
     this.requireSignedIn();
