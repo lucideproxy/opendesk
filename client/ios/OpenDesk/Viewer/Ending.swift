@@ -60,7 +60,8 @@ struct Ending: Equatable {
           ? "Allow screen recording for OpenDesk there, then try again."
           : "Check OpenDesk there, then try again.")
     case .unsupportedCodec:
-      self.init("No picture", "This \(DeviceName.kind) can't play the video from \(name).", retry: nil)
+      self.init(
+        "No picture", "This \(DeviceName.kind) can't play the video from \(name).", retry: nil)
     case .grantFailed:
       self.init("Couldn't sign the request", "Sign out, then sign in again.")
     case .serverUnreachable:

@@ -61,11 +61,19 @@ struct MachineDialogs: ViewModifier {
   }
 
   private var hasProblem: Binding<Bool> {
-    Binding { attempt.problem != nil } set: { if !$0 { attempt.problem = nil } }
+    Binding {
+      attempt.problem != nil
+    } set: {
+      if !$0 { attempt.problem = nil }
+    }
   }
 
   private func shows(_ wanted: MachineAction) -> Binding<Bool> {
-    Binding { action == wanted } set: { if !$0, action == wanted { action = nil } }
+    Binding {
+      action == wanted
+    } set: {
+      if !$0, action == wanted { action = nil }
+    }
   }
 
   private func rename() {
