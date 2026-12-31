@@ -2,6 +2,7 @@ import type { ServerConfig } from "@opendesk/protocol";
 import { Hono } from "hono";
 import { AUTH_PATH, createAuth } from "./auth/auth.ts";
 import { isSignupOpen } from "./auth/signup.ts";
+import { requireSameOrigin } from "./http/authentication.ts";
 import { limitBody } from "./http/body.ts";
 import type { AppDependencies } from "./http/dependencies.ts";
 import type { AppEnvironment } from "./http/environment.ts";
@@ -16,7 +17,10 @@ import { securityHeaders } from "./http/security-headers.ts";
 import { addressBucket } from "./limits/address.ts";
 import { describeError } from "./support/log.ts";
 
-export function createApp(dependencies: AppDependencies) {
+export function createApp(
+  dependencies: AppDependencies,
+  application?: (request: Request) => Response | Promise<Response>,
+) {
   const { configuration, database, clientAddress, dashboard, mailer, log } = dependencies;
   const auth = createAuth(dependencies);
   const app = new Hono<AppEnvironment>();
@@ -44,6 +48,11 @@ export function createApp(dependencies: AppDependencies) {
   app.all("/api/*", () => {
     throw new ApiFailure("not-found", "no such endpoint");
   });
+  if (application) {
+    app.all("/app/*", requireSameOrigin(configuration.publicOrigin), (context) =>
+      application(context.req.raw),
+    );
+  }
   app.on(["GET", "HEAD"], "/*", (context) => dashboard(context.req.raw));
 
   app.notFound(() => new ApiFailure("not-found", "not found").toResponse());

@@ -111,6 +111,13 @@
         "react-dom": "^19.0.0",
       },
     },
+    "examples/custom-server": {
+      "name": "@opendesk/example-custom-server",
+      "version": "0.1.0",
+      "dependencies": {
+        "@opendesk/selfhost": "workspace:*",
+      },
+    },
     "examples/embed": {
       "name": "@opendesk/example-embed",
       "version": "0.1.0",
@@ -393,6 +400,8 @@
     "@opendesk/dashboard": ["@opendesk/dashboard@workspace:client/dashboard"],
 
     "@opendesk/e2e": ["@opendesk/e2e@workspace:tests/e2e"],
+
+    "@opendesk/example-custom-server": ["@opendesk/example-custom-server@workspace:examples/custom-server"],
 
     "@opendesk/example-embed": ["@opendesk/example-embed@workspace:examples/embed"],
 
