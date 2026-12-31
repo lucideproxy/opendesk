@@ -1,6 +1,7 @@
 package audio
 
 import (
+	"context"
 	"fmt"
 	"math"
 	"slices"
@@ -46,15 +47,18 @@ func NewPacker() (*Packer, error) {
 	return &Packer{encoder: encoder, quiet: quietPacketsSent, paused: true}, nil
 }
 
-func (p *Packer) Add(block Block, send func(Packet) error) error {
+func (p *Packer) Add(ctx context.Context, block Block, send func(Packet) error) error {
 	p.skipGapBefore(block)
 	p.pending = append(p.pending, block.Samples...)
 	used := 0
 	defer func() { p.pending = append(p.pending[:0], p.pending[used:]...) }()
 	for len(p.pending)-used >= samplesPerPacket {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		next := p.pending[used : used+samplesPerPacket]
 		used += samplesPerPacket
-		if err := p.pack(next, send); err != nil {
+		if err := p.pack(ctx, next, send); err != nil {
 			return err
 		}
 	}
@@ -72,7 +76,7 @@ func (p *Packer) skipGapBefore(block Block) {
 	p.paused = true
 }
 
-func (p *Packer) pack(samples []float32, send func(Packet) error) error {
+func (p *Packer) pack(ctx context.Context, samples []float32, send func(Packet) error) error {
 	packet := Packet{Timestamp: p.timestamp, Resumed: p.paused}
 	p.timestamp += momentsPerPacket
 	if slices.ContainsFunc(samples, isAudible) {
@@ -88,6 +92,10 @@ func (p *Packer) pack(samples []float32, send func(Packet) error) error {
 	size, err := p.encoder.EncodeFloat32(samples, data)
 	if err != nil {
 		return fmt.Errorf("encode sound: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		p.paused = true
+		return err
 	}
 	packet.Data, p.paused = data[:size], false
 	return send(packet)

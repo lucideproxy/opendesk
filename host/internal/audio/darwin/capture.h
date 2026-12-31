@@ -30,7 +30,8 @@ typedef struct {
 bool od_sound_permitted(void);
 od_sound_settings od_sound_settings_used(void);
 
-od_sound_result od_sound_start(uintptr_t receiver, void **capture);
+void *od_sound_create(uintptr_t receiver);
+void od_sound_start(void *capture);
 void od_sound_stop(void *capture);
 
 void od_sound_deliver(CMSampleBufferRef sample, uintptr_t receiver);

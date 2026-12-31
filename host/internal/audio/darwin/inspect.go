@@ -27,6 +27,12 @@ func settingsUsed() settings {
 	}
 }
 
+func (r *receiver) abandonBeforeTheStart() {
+	handle := cgo.NewHandle(r)
+	defer handle.Delete()
+	C.od_sound_stop(C.od_sound_create(C.uintptr_t(handle)))
+}
+
 func (r *receiver) accept(sample uintptr) {
 	handle := cgo.NewHandle(r)
 	defer handle.Delete()

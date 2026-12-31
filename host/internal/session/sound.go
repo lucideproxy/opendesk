@@ -122,8 +122,8 @@ func (s *soundSender) play(ctx context.Context) (mayPlayAgain bool) {
 func (s *soundSender) capture(ctx context.Context) error {
 	reported := ""
 	for {
-		err := s.source.Capture(ctx, s.deliver)
-		if ctx.Err() != nil {
+		err := s.source.Capture(ctx, func(block audio.Block) { s.deliver(ctx, block) })
+		if ctx.Err() != nil && !errors.Is(err, audio.ErrStopped) {
 			return nil
 		}
 		if err != nil && err.Error() != reported {
@@ -141,8 +141,8 @@ func (s *soundSender) capture(ctx context.Context) error {
 	}
 }
 
-func (s *soundSender) deliver(block audio.Block) {
-	if err := s.packer.Add(block, s.send); err != nil {
+func (s *soundSender) deliver(ctx context.Context, block audio.Block) {
+	if err := s.packer.Add(ctx, block, s.send); err != nil && ctx.Err() == nil {
 		s.log.Debug("could not send sound", "error", err)
 	}
 }

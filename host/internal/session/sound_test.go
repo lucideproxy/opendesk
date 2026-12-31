@@ -337,6 +337,70 @@ func TestSoundStoppedOnTheComputerStaysOff(t *testing.T) {
 	})
 }
 
+type stubbornSound struct {
+	starts     atomic.Int32
+	delivering chan struct{}
+	release    chan struct{}
+}
+
+func (s *stubbornSound) Capture(ctx context.Context, deliver func(audio.Block)) error {
+	s.starts.Add(1)
+	for played := 0; ; played += soundTicksPerPacket {
+		deliver(audio.Block{Samples: tone.Samples(played, soundTicksPerPacket), EndedAt: time.Now()})
+		select {
+		case s.delivering <- struct{}{}:
+		case <-s.release:
+			<-ctx.Done()
+			return audio.ErrStopped
+		}
+	}
+}
+
+func TestNothingIsSentAfterTheSoundIsTurnedOff(t *testing.T) {
+	sound := &stubbornSound{delivering: make(chan struct{}), release: make(chan struct{})}
+	h := startHostSharing(t, protocol.IssuerDevice, sound)
+	defer close(sound.release)
+	v := h.newViewer(t, "user-1")
+	v.connect()
+	deliver := func(times int) {
+		for range times {
+			await(t, sound.delivering, "a delivery")
+			time.Sleep(time.Millisecond)
+		}
+	}
+	v.turnSound(true)
+	deliver(20)
+	v.awaitSound()
+	v.turnSound(false)
+	eventually(t, "the sound to stop while the computer still delivers it", func() bool {
+		for len(v.sound) > 0 {
+			<-v.sound
+		}
+		deliver(50)
+		return len(v.sound) == 0
+	})
+	deliver(50)
+	v.expectSilence()
+}
+
+func TestStoppingOnTheComputerOutranksTurningTheSoundOff(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		sound := &stubbornSound{delivering: make(chan struct{}), release: make(chan struct{})}
+		sender := runSound(t, sound)
+		sender.turn(true)
+		<-sound.delivering
+		sender.turn(false)
+		synctest.Wait()
+		close(sound.release)
+		synctest.Wait()
+		sender.turn(true)
+		synctest.Wait()
+		if sound.starts.Load() != 1 {
+			t.Fatal("the sound came back after being stopped on the computer")
+		}
+	})
+}
+
 func TestTheLastSoundSwitchWins(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		sound := &fakeSound{}

@@ -54,7 +54,8 @@ A source implements `audio.Source`, which has one method.
 
 - `Capture` blocks until its context is cancelled and then returns nil. It releases everything before it returns, and can be called again.
 - `deliver` gets interleaved stereo at 48 kHz with the time at which the block ended. It's never called after `Capture` returned.
-- It returns an error when it can't start or can't go on, and `audio.ErrStopped` when the person at the computer ended it.
+- It returns an error when it can't start or can't go on, and `audio.ErrStopped` when the person at the computer ended it, even if the context was cancelled at the same moment.
+- Cancelling has to work while it's still starting and while sound is piling up. Nothing delivered after that is encoded or sent.
 - Only opening playback devices is allowed. A source must never open a microphone.
 
 ## Limits

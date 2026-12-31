@@ -1,6 +1,8 @@
 package audio_test
 
 import (
+	"context"
+	"errors"
 	"math"
 	"slices"
 	"testing"
@@ -34,7 +36,7 @@ func (l *listener) hear(samples []float32) []audio.Packet {
 	l.t.Helper()
 	before := len(l.packets)
 	l.now = l.now.Add(audio.DurationOf(len(samples) / audio.Channels))
-	err := l.packer.Add(audio.Block{Samples: samples, EndedAt: l.now}, func(packet audio.Packet) error {
+	err := l.packer.Add(l.t.Context(), audio.Block{Samples: samples, EndedAt: l.now}, func(packet audio.Packet) error {
 		l.packets = append(l.packets, packet)
 		return nil
 	})
@@ -144,5 +146,28 @@ func TestBrokenSamplesDoNotSpoilTheSoundAfterThem(t *testing.T) {
 	settled := decoded[len(decoded)-audio.SampleRate/2*audio.Channels:]
 	if own := strength(settled, 0, tone.LeftHz); math.Abs(own-0.2) > 0.02 {
 		t.Fatalf("the tone came back at %.3f", own)
+	}
+}
+
+func TestNothingIsPackedAfterCancellation(t *testing.T) {
+	heard := newListener(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	backlog := audio.Block{Samples: tone.Samples(0, 10*packetMoments), EndedAt: heard.now}
+	packets := 0
+	send := func(audio.Packet) error {
+		if packets++; packets == 3 {
+			cancel()
+		}
+		return nil
+	}
+	for range 2 {
+		if err := heard.packer.Add(ctx, backlog, send); !errors.Is(err, context.Canceled) || packets != 3 {
+			t.Fatalf("%d packets, %v", packets, err)
+		}
+	}
+	heard.now = heard.now.Add(time.Second)
+	resumed := heard.hear(tone.Samples(0, packetMoments))
+	if len(resumed) != 1 || !resumed[0].Resumed || resumed[0].Timestamp < 10*packetMoments {
+		t.Fatalf("resumed with %+v", resumed)
 	}
 }

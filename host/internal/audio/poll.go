@@ -8,6 +8,7 @@ import (
 
 const (
 	readInterval = 5 * time.Millisecond
+	mostPerRead  = 8
 	idleLimit    = 40 * time.Millisecond
 	moveInterval = time.Second
 )
@@ -15,7 +16,7 @@ const (
 var ErrMoved = errors.New("the computer plays its sound on another device now")
 
 type Tap interface {
-	Read(deliver func(samples []float32)) error
+	Read() (samples []float32, err error)
 	HasMoved() (bool, error)
 }
 
@@ -29,12 +30,19 @@ func Poll(ctx context.Context, tap Tap, deliver func(Block)) error {
 			return nil
 		case <-ticker.C:
 		}
-		err := tap.Read(func(samples []float32) {
+		for range mostPerRead {
+			if ctx.Err() != nil {
+				return nil
+			}
+			samples, err := tap.Read()
+			if err != nil {
+				return err
+			}
+			if len(samples) == 0 {
+				break
+			}
 			lastHeard, isPlaying = time.Now(), true
 			deliver(Block{Samples: samples, EndedAt: lastHeard})
-		})
-		if err != nil {
-			return err
 		}
 		now := time.Now()
 		if isPlaying && now.Sub(lastHeard) >= idleLimit {

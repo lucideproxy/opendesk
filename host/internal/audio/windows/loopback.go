@@ -89,21 +89,15 @@ func (l *loopback) start() error {
 	return nil
 }
 
-func (l *loopback) Read(deliver func(samples []float32)) error {
-	for {
-		var waiting uint32
-		if err := l.capture.Call(methodNextPacket, uintptr(unsafe.Pointer(&waiting))); err != nil {
-			return fmt.Errorf("look for sound: %w", err)
-		}
-		if waiting == 0 {
-			return nil
-		}
-		samples, err := l.take()
-		if err != nil || len(samples) == 0 {
-			return err
-		}
-		deliver(samples)
+func (l *loopback) Read() ([]float32, error) {
+	var waiting uint32
+	if err := l.capture.Call(methodNextPacket, uintptr(unsafe.Pointer(&waiting))); err != nil {
+		return nil, fmt.Errorf("look for sound: %w", err)
 	}
+	if waiting == 0 {
+		return nil, nil
+	}
+	return l.take()
 }
 
 func (l *loopback) take() ([]float32, error) {

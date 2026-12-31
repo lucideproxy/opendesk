@@ -15,17 +15,19 @@ var errUnplugged = errors.New("the speakers were unplugged")
 
 type fakeTap struct {
 	waiting [][]float32
+	endless []float32
 	readErr error
 	moved   bool
 	moveErr error
 }
 
-func (f *fakeTap) Read(deliver func([]float32)) error {
-	for _, samples := range f.waiting {
-		deliver(samples)
+func (f *fakeTap) Read() ([]float32, error) {
+	if len(f.waiting) == 0 {
+		return f.endless, f.readErr
 	}
-	f.waiting = nil
-	return f.readErr
+	next := f.waiting[0]
+	f.waiting = f.waiting[1:]
+	return next, nil
 }
 
 func (f *fakeTap) HasMoved() (bool, error) { return f.moved, f.moveErr }
@@ -67,6 +69,21 @@ func TestAnIdleComputerDeliversNothing(t *testing.T) {
 	})
 }
 
+func TestABacklogNeverHoldsUpCancellation(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		delivered := 0
+		err := audio.Poll(ctx, &fakeTap{endless: tone.Samples(0, 480)}, func(audio.Block) {
+			if delivered++; delivered == 100 {
+				cancel()
+			}
+		})
+		if err != nil || delivered != 100 {
+			t.Fatalf("%d blocks, %v", delivered, err)
+		}
+	})
+}
+
 func TestPollingEndsWhenTheDeviceChanges(t *testing.T) {
 	for name, scenario := range map[string]struct {
 		tap  *fakeTap
@@ -75,6 +92,7 @@ func TestPollingEndsWhenTheDeviceChanges(t *testing.T) {
 		"another device":      {&fakeTap{moved: true}, audio.ErrMoved},
 		"no device":           {&fakeTap{moveErr: errUnplugged}, errUnplugged},
 		"unplugged mid-sound": {&fakeTap{readErr: errUnplugged}, errUnplugged},
+		"behind a backlog":    {&fakeTap{moved: true, endless: tone.Samples(0, 480)}, audio.ErrMoved},
 	} {
 		synctest.Test(t, func(t *testing.T) {
 			startedAt := time.Now()

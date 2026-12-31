@@ -2,12 +2,9 @@
 
 #import <CoreGraphics/CoreGraphics.h>
 #import <ScreenCaptureKit/ScreenCaptureKit.h>
-#import <stdatomic.h>
 
 #include "_cgo_export.h"
 
-static const int64_t lookup_timeout = 3 * NSEC_PER_SEC;
-static const int64_t start_timeout = 5 * NSEC_PER_SEC;
 static const int64_t stop_timeout = 2 * NSEC_PER_SEC;
 static const int smallest_picture = 2;
 
@@ -29,10 +26,6 @@ static od_sound_result failed_with(NSError *error) {
   return result;
 }
 
-static BOOL timed_out(dispatch_semaphore_t answered, int64_t limit) {
-  return dispatch_semaphore_wait(answered, dispatch_time(DISPATCH_TIME_NOW, limit)) != 0;
-}
-
 static SCStreamConfiguration *sound_only(void) {
   SCStreamConfiguration *configuration = [SCStreamConfiguration new];
   configuration.capturesAudio = YES;
@@ -48,27 +41,6 @@ static SCStreamConfiguration *sound_only(void) {
   return configuration;
 }
 
-static od_sound_result find_any_display(SCContentFilter **filter) {
-  dispatch_semaphore_t answered = dispatch_semaphore_create(0);
-  __block SCShareableContent *content = nil;
-  __block NSError *error = nil;
-  [SCShareableContent
-      getShareableContentWithCompletionHandler:^(SCShareableContent *received, NSError *failure) {
-        content = received;
-        error = failure;
-        dispatch_semaphore_signal(answered);
-      }];
-  if (timed_out(answered, lookup_timeout))
-    return failed(@"listing displays timed out");
-  if (error)
-    return failed_with(error);
-  SCDisplay *display = content.displays.firstObject;
-  if (!display)
-    return failed(@"no display is on");
-  *filter = [[SCContentFilter alloc] initWithDisplay:display excludingWindows:@[]];
-  return (od_sound_result){0};
-}
-
 @interface ODSoundCapture : NSObject <SCStreamOutput, SCStreamDelegate>
 @end
 
@@ -76,51 +48,84 @@ static od_sound_result find_any_display(SCContentFilter **filter) {
   SCStream *_stream;
   dispatch_queue_t _queue;
   uintptr_t _receiver;
-  atomic_bool _abandoned;
+  BOOL _running;
 }
 
-- (instancetype)initWithFilter:(SCContentFilter *)filter receiver:(uintptr_t)receiver {
+- (instancetype)initWithReceiver:(uintptr_t)receiver {
   self = [super init];
   _receiver = receiver;
   _queue = dispatch_queue_create(
       "opendesk.sound", dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL,
                                                                 QOS_CLASS_USER_INTERACTIVE, 0));
-  _stream = [[SCStream alloc] initWithFilter:filter configuration:sound_only() delegate:self];
   return self;
 }
 
-- (od_sound_result)start {
+- (void)start {
+  [SCShareableContent
+      getShareableContentWithCompletionHandler:^(SCShareableContent *content, NSError *failure) {
+        dispatch_async(self->_queue, ^{
+          [self listenTo:content.displays.firstObject failure:failure];
+        });
+      }];
+}
+
+- (void)listenTo:(SCDisplay *)display failure:(NSError *)failure {
+  if (!_receiver)
+    return;
+  if (failure || !display) {
+    [self endWith:failure ? failed_with(failure) : failed(@"no display is on")];
+    return;
+  }
+  SCContentFilter *filter = [[SCContentFilter alloc] initWithDisplay:display excludingWindows:@[]];
+  _stream = [[SCStream alloc] initWithFilter:filter configuration:sound_only() delegate:self];
   for (NSNumber *type in @[ @(SCStreamOutputTypeAudio), @(SCStreamOutputTypeScreen) ]) {
     NSError *rejected = nil;
     if (![_stream addStreamOutput:self
                              type:type.integerValue
                sampleHandlerQueue:_queue
-                            error:&rejected])
-      return failed_with(rejected);
+                            error:&rejected]) {
+      [self endWith:failed_with(rejected)];
+      return;
+    }
   }
-  dispatch_semaphore_t answered = dispatch_semaphore_create(0);
-  __block NSError *error = nil;
-  [_stream startCaptureWithCompletionHandler:^(NSError *failure) {
-    error = failure;
-    dispatch_semaphore_signal(answered);
-    if (!failure && atomic_load(&self->_abandoned))
-      [self->_stream stopCaptureWithCompletionHandler:nil];
+  [_stream startCaptureWithCompletionHandler:^(NSError *refusal) {
+    dispatch_async(self->_queue, ^{
+      [self startedWith:refusal];
+    });
   }];
-  if (timed_out(answered, start_timeout))
-    return failed(@"starting to listen timed out");
-  return error ? failed_with(error) : (od_sound_result){0};
+}
+
+- (void)startedWith:(NSError *)failure {
+  if (failure) {
+    [self endWith:failed_with(failure)];
+    return;
+  }
+  if (!_receiver) {
+    [_stream stopCaptureWithCompletionHandler:nil];
+    return;
+  }
+  _running = YES;
+  odSoundStarted(_receiver);
+}
+
+- (void)endWith:(od_sound_result)result {
+  if (_receiver)
+    odSoundStopped(_receiver, &result);
 }
 
 - (void)stop {
+  __block SCStream *running = nil;
   dispatch_sync(_queue, ^{
     self->_receiver = 0;
+    running = self->_running ? self->_stream : nil;
   });
-  atomic_store(&_abandoned, true);
+  if (!running)
+    return;
   dispatch_semaphore_t stopped = dispatch_semaphore_create(0);
-  [_stream stopCaptureWithCompletionHandler:^(NSError *failure) {
+  [running stopCaptureWithCompletionHandler:^(NSError *failure) {
     dispatch_semaphore_signal(stopped);
   }];
-  if (timed_out(stopped, stop_timeout))
+  if (dispatch_semaphore_wait(stopped, dispatch_time(DISPATCH_TIME_NOW, stop_timeout)) != 0)
     NSLog(@"OpenDesk: sound capture did not confirm that it stopped");
 }
 
@@ -133,10 +138,7 @@ static od_sound_result find_any_display(SCContentFilter **filter) {
 
 - (void)stream:(SCStream *)stream didStopWithError:(NSError *)error {
   dispatch_async(_queue, ^{
-    if (!self->_receiver)
-      return;
-    od_sound_result result = failed_with(error);
-    odSoundStopped(self->_receiver, &result);
+    [self endWith:failed_with(error)];
   });
 }
 
@@ -163,19 +165,15 @@ od_sound_settings od_sound_settings_used(void) {
   }
 }
 
-od_sound_result od_sound_start(uintptr_t receiver, void **started) {
+void *od_sound_create(uintptr_t receiver) {
   @autoreleasepool {
-    SCContentFilter *filter = nil;
-    od_sound_result result = find_any_display(&filter);
-    if (result.outcome != OD_SOUND_OK)
-      return result;
-    ODSoundCapture *capture = [[ODSoundCapture alloc] initWithFilter:filter receiver:receiver];
-    result = [capture start];
-    if (result.outcome == OD_SOUND_OK)
-      *started = (void *)CFBridgingRetain(capture);
-    else
-      [capture stop];
-    return result;
+    return (void *)CFBridgingRetain([[ODSoundCapture alloc] initWithReceiver:receiver]);
+  }
+}
+
+void od_sound_start(void *capture) {
+  @autoreleasepool {
+    [(__bridge ODSoundCapture *)capture start];
   }
 }
 
