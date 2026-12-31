@@ -11,7 +11,11 @@ export function SelfHost({ site }: { site: SiteConfig }) {
       label: "Docker guide",
       icon: Server,
     },
-    { href: `${site.githubUrl}#hosted-on-cloudflare`, label: "Cloudflare guide", icon: Cloud },
+    {
+      href: `${site.githubUrl}/blob/main/docs/setup.md#hosted-on-cloudflare`,
+      label: "Cloudflare guide",
+      icon: Cloud,
+    },
   ];
   return (
     <Card

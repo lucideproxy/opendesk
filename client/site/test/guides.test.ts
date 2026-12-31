@@ -23,15 +23,22 @@ test("every link into the repository points at a file or folder that exists", ()
     ...endings(`${site.githubUrl}/tree/main/`),
   ];
   expect(paths.length).toBeGreaterThan(3);
-  for (const path of paths) expect(existsSync(resolve(repository, path))).toBe(true);
+  for (const path of paths)
+    expect(existsSync(resolve(repository, path.split("#")[0] ?? ""))).toBe(true);
 });
 
-test("every link into the readme points at one of its headings", async () => {
-  const readme = await Bun.file(resolve(repository, "README.md")).text();
-  const headings = [...readme.matchAll(/^#+ (.+)$/gm)].map(([, title = ""]) =>
-    title.toLowerCase().replaceAll(" ", "-"),
-  );
-  const anchors = endings(`${site.githubUrl}#`);
-  expect(anchors.length).toBeGreaterThan(0);
-  for (const anchor of anchors) expect(headings).toContain(anchor);
+test("repository section links point at headings in the linked guides", async () => {
+  const sections = [
+    ...endings(`${site.githubUrl}#`).map((anchor) => `README.md#${anchor}`),
+    ...endings(`${site.githubUrl}/blob/main/`).filter((path) => path.includes("#")),
+  ];
+  expect(sections).toContain("docs/setup.md#hosted-on-cloudflare");
+  for (const section of sections) {
+    const [file = "", anchor] = section.split("#");
+    const guide = await Bun.file(resolve(repository, file)).text();
+    const headings = [...guide.matchAll(/^#+ (.+)$/gm)].map(([, title = ""]) =>
+      title.toLowerCase().replaceAll(" ", "-"),
+    );
+    expect(headings).toContain(anchor);
+  }
 });
