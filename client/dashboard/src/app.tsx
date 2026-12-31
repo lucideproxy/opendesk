@@ -144,12 +144,9 @@ function Screens({ config, name }: { config: Resource<ServerConfig>; name: strin
   const [firstCheck, setFirstCheck] = useState<"waiting" | "failed" | "done">("waiting");
   const page = matchPage(usePathname()).name;
   const [hostLogin, setHostLogin] = useState(() => (page === "pair" ? window.location.hash : ""));
+  if (hostLogin && page !== "pair" && page !== "verify-email") setHostLogin("");
   useLayoutEffect(() => {
-    if (page !== "pair") {
-      setHostLogin("");
-      return;
-    }
-    if (window.location.hash) {
+    if (page === "pair" && window.location.hash) {
       window.history.replaceState(null, "", window.location.pathname);
       takeHostLogin();
     }
@@ -234,7 +231,7 @@ function Screens({ config, name }: { config: Resource<ServerConfig>; name: strin
   return (
     <Standalone>
       <SignIn
-        onConfirmEmail={() => keepHostLogin(hostLogin)}
+        onConfirmEmail={hostLogin ? () => keepHostLogin(hostLogin) : undefined}
         name={name}
         signupAllowed={config.data.signup}
         sendsEmail={config.data.email}

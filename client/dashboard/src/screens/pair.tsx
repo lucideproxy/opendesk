@@ -27,9 +27,15 @@ export function Pair({ login, email, fragment, clearLogin, onPaired }: Props) {
   const task = useTask();
   const started = useRef(false);
 
-  const preview = useEffectEvent(() => {
-    if (fragment) void task.run(async () => setPending(await previewHost(fragment)));
-  });
+  const [canRetry, setCanRetry] = useState(false);
+  function loadComputer() {
+    if (!fragment) return;
+    void task.run(async () => {
+      setCanRetry(false);
+      setPending(await previewHost(fragment, () => setCanRetry(true)));
+    });
+  }
+  const preview = useEffectEvent(loadComputer);
 
   useEffect(() => {
     if (started.current) return;
@@ -113,7 +119,7 @@ export function Pair({ login, email, fragment, clearLogin, onPaired }: Props) {
         description={`Install the host app on the computer you want to control. Choose Sign In and use ${email}. If the app asks for a server, use this address.`}
       >
         {task.error ? <ErrorNotice message={task.error} /> : null}
-        <HostDownloads />
+        {canRetry ? <Button onClick={loadComputer}>Try again</Button> : <HostDownloads />}
         <CopyField label="Server address" value={window.location.origin} />
         <Button variant="outline" onClick={cancel}>
           Back to my computers

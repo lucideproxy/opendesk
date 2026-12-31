@@ -336,6 +336,16 @@ describe("opening a host sign-in link while signed out", () => {
     await expectConfirmStep(calls);
   });
 
+  test("resumes in the original tab after verification elsewhere", async () => {
+    const calls = await pairingServer(true);
+    await openApp(LINK);
+    await signUp();
+    await see("return to this tab");
+    await fetch("/api/auth/verify-email", { method: "POST" });
+    await settle(() => auth.$store.notify("$sessionSignal"));
+    await expectConfirmStep(calls);
+  });
+
   test("goes to the machines after confirming an email without a link", async () => {
     await pairingServer(true);
     await openApp("/machines");

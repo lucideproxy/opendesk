@@ -60,8 +60,20 @@ async function authorize<T>(work: () => Promise<T>): Promise<T> {
   }, PAIRING_MESSAGES);
 }
 
-export function previewHost(fragment: string): Promise<HostSignIn> {
-  return authorize(() => prepareHostSignIn({ serverUrl: window.location.origin, fragment }));
+export function previewHost(fragment: string, retryable: () => void): Promise<HostSignIn> {
+  return authorize(async () => {
+    try {
+      return await prepareHostSignIn({ serverUrl: window.location.origin, fragment });
+    } catch (error) {
+      if (
+        error instanceof OpenDeskError &&
+        ["rate-limited", "server-unreachable", "server-error"].includes(error.code)
+      ) {
+        retryable();
+      }
+      throw error;
+    }
+  });
 }
 
 export async function addComputer(login: Login, pending: HostSignIn): Promise<Pairing> {

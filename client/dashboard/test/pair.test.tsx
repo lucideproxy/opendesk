@@ -94,6 +94,16 @@ describe("host sign-in", () => {
     expect(JSON.stringify(calls)).not.toContain("FEDCB");
   });
 
+  test("retries a temporary lookup failure without opening the link again", async () => {
+    serve({ "POST /api/pairings/lookup": () => refusal(429, "rate-limited") });
+    await show();
+    await see("Too many attempts");
+    const calls = await pairingServer();
+    await click(button("Try again"));
+    await see("Add Studio Mac?");
+    expect(calls.map(({ path }) => path)).toEqual(["/api/pairings/lookup"]);
+  });
+
   test("explains when the host is no longer waiting", async () => {
     serve({ "POST /api/pairings/lookup": () => refusal(404, "not-found") });
     await show();

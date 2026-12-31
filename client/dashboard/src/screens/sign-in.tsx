@@ -24,7 +24,7 @@ type Step =
 
 type SignInProps = {
   name: string;
-  onConfirmEmail?: () => void;
+  onConfirmEmail?: (() => void) | undefined;
   signupAllowed: boolean;
   sendsEmail: boolean;
   onSignupChanged: () => Promise<void>;
@@ -52,7 +52,9 @@ export function SignIn({
     onConfirmEmail?.();
     setStep({
       name: "check-email",
-      description: `Open the link we sent to ${email}.`,
+      description:
+        `Open the link we sent to ${email}.` +
+        (onConfirmEmail ? " Then return to this tab to add your computer." : ""),
       resend: () => expectAuth(auth.sendVerificationEmail({ email })),
     });
   }
