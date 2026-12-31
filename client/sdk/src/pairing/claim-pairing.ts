@@ -15,6 +15,8 @@ import type { Fetch } from "../account/api.ts";
 import { OpenDeskError } from "../errors.ts";
 import { requestJson, type Server } from "./request-json.ts";
 
+const PROJECT_AUTHORIZATION = /^Bearer [\w-]+\.[\w-]+\.[\w-]+$/;
+
 export type Issuer = { key: string; kind: IssuerKind };
 
 export type ClaimPairingOptions = {
@@ -67,6 +69,37 @@ export async function prepareHostSignIn(options: {
   };
 }
 
+export type ProjectIssuer = Issuer & { kind: "project" };
+
+export type ProjectPairing = {
+  readonly machine: Readonly<PairedMachine>;
+  claim(issuer: ProjectIssuer, signal?: AbortSignal): Promise<PairedMachine>;
+};
+
+export async function prepareProjectPairing(
+  serverUrl: string | URL,
+  authorization: string,
+  input: string,
+  signal?: AbortSignal,
+): Promise<ProjectPairing> {
+  if (!PROJECT_AUTHORIZATION.test(authorization)) {
+    throw new OpenDeskError("invalid-options", "authorization must be a Bearer project token");
+  }
+  const code = parsePairingCode(input);
+  if (!code) throw new OpenDeskError("invalid-code", "Enter the complete pairing code");
+  const server = { serverUrl: String(serverUrl), authorization };
+  const pending = await preview({ ...server, signal }, code);
+  return {
+    machine: pending.machine,
+    claim: async (issuer: Issuer, claimSignal?: AbortSignal) => {
+      if (issuer.kind !== "project") {
+        throw new OpenDeskError("invalid-options", "Claim this computer with a project key");
+      }
+      return pending.claim(issuer, { ...server, signal: claimSignal });
+    },
+  };
+}
+
 async function preview(server: Server, code: PairingCode, expectedUserId?: string) {
   const { pairingId, hostProof, userId, ...machine } = await requestJson(server, {
     path: "api/pairings/lookup",
@@ -91,7 +124,8 @@ async function preview(server: Server, code: PairingCode, expectedUserId?: strin
   Object.freeze(machine);
   return {
     machine,
-    claim: (issuer: Issuer) => claim(server, code, pairingId, machine, issuer, expectedUserId),
+    claim: (issuer: Issuer, caller: Server = server) =>
+      claim(caller, code, pairingId, machine, issuer, expectedUserId),
   };
 }
 

@@ -10,3 +10,8 @@ export {
   toBase64Url,
 } from "@opendesk/grants";
 export * from "../pairing/index.ts";
+export {
+  prepareProjectPairing,
+  type ProjectIssuer,
+  type ProjectPairing,
+} from "../pairing/claim-pairing.ts";

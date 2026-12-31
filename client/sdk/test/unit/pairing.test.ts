@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { ApiErrorCode } from "@opendesk/protocol";
+import * as anywhere from "../../src/pairing/index.ts";
 import { claimPairing } from "../../src/pairing/index.ts";
+import { type ProjectIssuer, prepareProjectPairing } from "../../src/server/index.ts";
 import { pairing } from "./support/fixtures.ts";
 
 const PAIRING_ID = "pairing_0123456789AB";
@@ -178,4 +180,94 @@ test("reports a server that cannot be reached", async () => {
   await expect(
     claimPairing({ serverUrl: url, code: pairing.printed, issuer }),
   ).rejects.toMatchObject({ code: "server-unreachable" });
+});
+
+describe("a prepared project pairing", () => {
+  const authorization = "Bearer ada.project.token";
+  const project = { key: pairing.claim.issuerKey, kind: "project" as const };
+  const claimPath = `/desk/api/pairings/${PAIRING_ID}/claim`;
+
+  function prepare(input = pairing.printed, signal?: AbortSignal) {
+    return prepareProjectPairing(new URL("/desk", server.url), authorization, input, signal);
+  }
+
+  test("shows the proven computer and claims it only when told to", async () => {
+    const pending = await prepare();
+    expect(pending.machine).toMatchObject({ machineId, hostKey, name, platform });
+    expect(calls.map(({ path }) => path)).toEqual(["/desk/api/pairings/lookup"]);
+    expect(await pending.claim(project)).toMatchObject({ machineId, hostKey, name, platform });
+    expect(calls.map(({ path }) => path)).toEqual(["/desk/api/pairings/lookup", claimPath]);
+    expect(calls.map((call) => call.authorization)).toEqual([authorization, authorization]);
+    expect(calls[1]?.body).toMatchObject({ issuerKey: project.key, issuerKind: "project" });
+    expect(JSON.stringify(calls.map(({ body }) => body))).not.toContain(pairing.code.secret);
+  });
+
+  test("exposes neither the credential nor the code", async () => {
+    const pending = await prepare();
+    expect(Object.keys(pending)).toEqual(["machine", "claim"]);
+    expect(JSON.parse(JSON.stringify(pending))).toEqual({
+      machine: { machineId, hostKey, name, platform },
+    });
+    expect(Object.isFrozen(pending.machine)).toBe(true);
+  });
+
+  test("is only exported for backends", () => {
+    expect(anywhere).not.toHaveProperty("prepareProjectPairing");
+  });
+
+  test("needs a project token instead of falling back to cookies", async () => {
+    for (const refused of ["", "Bearer ", "a.b.c", "Basic YTpi", "Bearer a.b.c\r\nx: y"]) {
+      const failure = prepareProjectPairing(server.url, refused, pairing.printed);
+      await expect(failure).rejects.toMatchObject({ code: "invalid-options" });
+    }
+    expect(calls).toEqual([]);
+  });
+
+  test("refuses incomplete codes and account sign-in links without a request", async () => {
+    const fragment = `#login=${pairing.code.lookup}.${"A".repeat(43)}`;
+    for (const input of ["", "ABCDE-01234", fragment, `https://desk.example.com/add${fragment}`]) {
+      await expect(prepare(input)).rejects.toMatchObject({ code: "invalid-code" });
+    }
+    expect(calls).toEqual([]);
+  });
+
+  test("refuses a device key without a claim", async () => {
+    const pending = await prepare();
+    const device = issuer as unknown as ProjectIssuer;
+    await expect(pending.claim(device)).rejects.toMatchObject({ code: "invalid-options" });
+    expect(calls).toHaveLength(1);
+  });
+
+  test("returns nothing to approve when the server swaps the host key", async () => {
+    answers["/desk/api/pairings/lookup"] = () =>
+      Response.json({
+        pairingId: PAIRING_ID,
+        ...pairing.host,
+        hostKey: issuer.key,
+        hostProof: pairing.hostProof,
+      });
+    await expect(prepare()).rejects.toMatchObject({ code: "proof-failed" });
+    expect(calls).toHaveLength(1);
+  });
+
+  test("claims on the server it previewed even when the URL object changes", async () => {
+    const url = new URL("/desk", server.url);
+    const pending = await prepareProjectPairing(url, authorization, pairing.printed);
+    url.pathname = "/elsewhere";
+    await pending.claim(project);
+    expect(calls.at(-1)?.path).toBe(claimPath);
+  });
+
+  test("cancels the preview and the claim separately", async () => {
+    const cancelled = AbortSignal.abort(new Error("left the page"));
+    await expect(prepare(pairing.printed, cancelled)).rejects.toThrow("left the page");
+    expect(calls).toEqual([]);
+
+    const preview = new AbortController();
+    const pending = await prepare(pairing.printed, preview.signal);
+    preview.abort();
+    await expect(pending.claim(project, cancelled)).rejects.toThrow("left the page");
+    expect(calls).toHaveLength(1);
+    expect(await pending.claim(project)).toMatchObject({ machineId, hostKey });
+  });
 });

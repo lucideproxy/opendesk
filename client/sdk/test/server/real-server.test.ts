@@ -19,6 +19,7 @@ import {
   openPairing,
   pairHost,
   PASSWORD,
+  projectClient,
   randomEmail,
   signUp,
 } from "../../../../server/core/test/contract/support/people.ts";
@@ -32,6 +33,7 @@ import {
 } from "../../../../server/core/test/contract/support/socket.ts";
 import { startBunServer } from "../../../../server/core/test/support/bun-server.ts";
 import { claimPairing } from "../../src/pairing/index.ts";
+import { prepareProjectPairing } from "../../src/server/index.ts";
 import { ViewerSession } from "../../src/session/viewer-session.ts";
 import { DEFAULT_TIMING } from "../../src/timing.ts";
 import { FakePeerConnection } from "../unit/support/fake-peer.ts";
@@ -137,6 +139,42 @@ test("a backend claims a computer with its project token", async () => {
   await expect(claimPairing({ ...options, authorization })).rejects.toMatchObject({
     code: "pairing-not-found",
   });
+});
+
+test("a computer goes to the project user who previewed and confirmed it", async () => {
+  const projectKey = await addProject(await signUp(server));
+  const otherKey = await addProject(await signUp(server));
+  const issuer = { key: projectKey.publicKey, kind: "project" as const };
+  const host = await createHost(server);
+  await openPairing(host);
+  const prepare = async (sub: string) =>
+    prepareProjectPairing(
+      server.baseUrl,
+      `Bearer ${await signProjectToken(projectKey, { aud: PUBLIC_ORIGIN, sub })}`,
+      `${host.code.lookup}${host.code.secret}`,
+    );
+  const machinesOf = async (user: string) => {
+    const { client } = await projectClient(server, projectKey, user);
+    return (await client.get("/api/machines")).body;
+  };
+
+  const ada = await prepare("ada");
+  const grace = await prepare("grace");
+  expect(ada.machine).toEqual(host.identity);
+  expect(await machinesOf("ada")).toEqual([]);
+  expect(await machinesOf("grace")).toEqual([]);
+
+  await expect(ada.claim({ key: otherKey.publicKey, kind: "project" })).rejects.toMatchObject({
+    code: "unauthorized",
+  });
+  expect(await machinesOf("ada")).toEqual([]);
+
+  expect(await ada.claim(issuer)).toEqual(host.identity);
+  await expect(grace.claim(issuer)).rejects.toMatchObject({ code: "pairing-claimed" });
+  await expect(ada.claim(issuer)).rejects.toMatchObject({ code: "pairing-claimed" });
+  await expect(prepare("grace")).rejects.toMatchObject({ code: "pairing-not-found" });
+  expect(await machinesOf("ada")).toMatchObject([{ id: host.machineId }]);
+  expect(await machinesOf("grace")).toEqual([]);
 });
 
 test("a claim whose answer got lost still returns the computer", async () => {

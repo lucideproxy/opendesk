@@ -2,13 +2,13 @@
 
 The OpenDesk viewer for browsers. It has no framework and ships five entry points:
 
-| Import                     | Runs in                 | Use it to                                                         |
-| -------------------------- | ----------------------- | ----------------------------------------------------------------- |
-| `@opendesk/client`         | Browsers                | Show a computer in a `<video>` and control it                     |
-| `@opendesk/client/account` | Browsers                | Sign in to an OpenDesk server, manage its computers and open them |
-| `@opendesk/client/device`  | Browsers                | Keep a key for this browser and sign grants                       |
-| `@opendesk/client/pairing` | Browsers, Bun, Workers… | Claim a computer with the code its host displays                  |
-| `@opendesk/client/server`  | Bun, Node, Workers…     | Sign grants, project tokens and key proofs, and claim a computer  |
+| Import                     | Runs in                 | Use it to                                                                |
+| -------------------------- | ----------------------- | ------------------------------------------------------------------------ |
+| `@opendesk/client`         | Browsers                | Show a computer in a `<video>` and control it                            |
+| `@opendesk/client/account` | Browsers                | Sign in to an OpenDesk server, manage its computers and open them        |
+| `@opendesk/client/device`  | Browsers                | Keep a key for this browser and sign grants                              |
+| `@opendesk/client/pairing` | Browsers, Bun, Workers… | Claim a computer with the code its host displays                         |
+| `@opendesk/client/server`  | Bun, Node, Workers…     | Sign grants, project tokens and key proofs, preview and claim a computer |
 
 It needs Ed25519 in WebCrypto and H.264 over WebRTC, which current Chrome, Edge, Safari and Firefox have.
 
@@ -315,6 +315,45 @@ const grant = await signGrant(projectKey, {
   perm: ["view", "control"],
 });
 ```
+
+### Preview the computer first
+
+`claimPairing` pairs at once. To show people which computer they're about to add, keep your own sign-in and use `prepareProjectPairing(serverUrl, authorization, input, signal?)`. It checks the host and returns `{ machine, claim(issuer, signal?) }`, and nothing is paired until your backend calls `claim`:
+
+```ts
+import { prepareProjectPairing, type ProjectPairing } from "@opendesk/client/server";
+
+const waiting = new Map<string, ProjectPairing>();
+
+export async function previewComputer(userId: string, code: string) {
+  const token = await signProjectToken(
+    projectKey,
+    { aud: "https://desk.example.com", sub: userId },
+    { ttlSeconds: 300 },
+  );
+  const pairing = await prepareProjectPairing("https://desk.example.com", `Bearer ${token}`, code);
+  waiting.set(userId, pairing);
+  return pairing.machine;
+}
+
+export async function confirmComputer(userId: string, machineId: string) {
+  const pairing = waiting.get(userId);
+  if (pairing?.machine.machineId !== machineId) throw new Error("Preview the computer again");
+  waiting.delete(userId);
+  const machine = await pairing.claim({ key: projectKey.publicKey, kind: "project" });
+  await saveMachine(userId, machine);
+  return machine;
+}
+```
+
+Call both from routes that read `userId` from your own session, and send the browser only `machine`. The user is fixed by the token's `sub` when you prepare, and `claim` can't change it, so never look up a waiting pairing by an ID from the request alone. Remove entries that nobody confirmed after five minutes, when the code expires.
+
+- **Token lifetime:** `claim` reuses the token from the preview. Tokens last two minutes unless you set `ttlSeconds`, and a claim after that fails with `unauthorized`.
+- **Several backend instances:** the prepared pairing holds the code and token in memory and can't be stored. Send both requests to the same instance, or keep the code in your server-side session, prepare again when the user confirms and check that `machineId` and `hostKey` haven't changed.
+- **Cancelling:** the signal you prepare with covers the preview only. Pass `claim` its own. The computer may still be paired when you cancel a claim that was already sent.
+- **Codes only:** `input` is the code from `opendesk-host pair`. The sign-in links that the installed apps open are for OpenDesk accounts and fail with `invalid-code`.
+
+### When pairing fails
 
 A wrong code and a server that changed the host's key both fail with `proof-failed`, and nothing is claimed. `pairing-claimed` means that someone else used the code first, so ask people to remove that access on the computer and pair again with a new code.
 

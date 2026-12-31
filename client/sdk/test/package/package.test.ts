@@ -85,7 +85,7 @@ for (const [module, moduleResolution] of [
 
 test("runs in Node without a bundler", async () => {
   const output = await $`node out/consumer.js`.cwd(app).text();
-  expect(output.trim()).toBe("Ada unauthorized function function function function");
+  expect(output.trim()).toBe("Ada unauthorized function function function function function");
 });
 
 test("bundles for a browser", async () => {
