@@ -12,7 +12,12 @@ export { MachineRoom } from "./machine-room.ts";
 export default {
   async fetch(request, environment) {
     const url = new URL(request.url);
-    const services = createServices(environment);
+    const previous = environment.PREVIOUS_ORIGIN;
+    const usePrevious = previous && previous === `https://${url.host}`;
+    const services = createServices(
+      environment,
+      usePrevious ? previous : environment.PUBLIC_ORIGIN,
+    );
     const redirect = redirectToPublicOrigin(url, services.configuration.publicOrigin);
     if (redirect) return redirect;
     if (environment.SITE && belongsToSite(url.pathname)) return environment.SITE.fetch(request);

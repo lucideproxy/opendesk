@@ -93,6 +93,12 @@ To have people confirm their address and reset their own password, turn on [Emai
 
 To let more people in later, set `SIGNUP` in `wrangler.jsonc` to `open` and deploy again. It takes `first`, which is the default, `open` or `closed`.
 
+### Move a Worker to another domain
+
+Keep both domains on the same Worker and use the existing database and Durable Objects. Set `PUBLIC_ORIGIN` to the new HTTPS origin and `PREVIOUS_ORIGIN` to the old HTTPS origin without a trailing slash. Only use an address you still control. Hosts sign requests for their configured server, so they need the old address to keep working. Each domain checks its own request origin and users sign in again on the new domain.
+
+Use the new address for installers and the site. Remove the previous binding and route after hosts and clients have moved, before giving up control of that domain.
+
 ### Serve the site and docs on your domain
 
 The [public site](../client/site) can share the dashboard's domain. From the repository root, build it with the public hostname. Replace `desk.example.com` so the Markdown links and prompts point to your own site.

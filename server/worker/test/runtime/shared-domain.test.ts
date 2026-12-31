@@ -1,7 +1,9 @@
 import { env } from "cloudflare:workers";
+import { signHostToken } from "@opendesk/grants";
+import { signalingProtocols } from "@opendesk/protocol";
 import { expect, test } from "vitest";
 import worker from "../../src/index.ts";
-import { incoming } from "./registry.ts";
+import { incoming, migrateDatabase, registerMachine } from "./registry.ts";
 
 const ORIGIN = "https://opendesk.example";
 const SITE = {
@@ -95,5 +97,29 @@ test("plain http moves to https before anything is served", async () => {
     const { response } = await open(`http://opendesk.example${path}`, { SITE });
     expect(response.status, path).toBe(308);
     expect(response.headers.get("location")).toBe(`${ORIGIN}${path}`);
+  }
+});
+
+test("the previous domain accepts its own installed hosts and keeps the same machine room", async () => {
+  await migrateDatabase();
+  const { machineId, hostKey } = await registerMachine();
+  const previous = "https://old.example";
+  const bindings = { ...env, PREVIOUS_ORIGIN: previous };
+  const token = await signHostToken(hostKey, { aud: previous, mid: machineId });
+  const headers = {
+    upgrade: "websocket",
+    "sec-websocket-protocol": signalingProtocols(token).join(", "),
+  };
+  const connect = (origin: string) =>
+    worker.fetch(incoming(`${origin}/api/signal/${machineId}?role=host`, { headers }), bindings);
+  expect((await connect(ORIGIN)).status).toBe(401);
+  expect((await connect("https://old.example.other.example")).status).toBe(401);
+  const response = await connect(previous);
+  expect(response.status).toBe(101);
+  response.webSocket?.accept();
+  try {
+    expect(await env.MACHINE_ROOMS.getByName(machineId).hostOnline()).toBe(true);
+  } finally {
+    response.webSocket?.close(1000);
   }
 });

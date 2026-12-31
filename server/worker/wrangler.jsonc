@@ -67,6 +67,7 @@
     "MAC_DOWNLOAD_URL": "",
     "WINDOWS_DOWNLOAD_URL": "",
     "PUBLIC_ORIGIN": "",
+    "PREVIOUS_ORIGIN": "",
     "EMAIL_FROM": "",
     "SIGNUP": "first",
     "ROUTES": "direct,cloudflare,coturn",
