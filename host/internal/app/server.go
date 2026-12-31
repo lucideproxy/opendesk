@@ -37,7 +37,7 @@ func (h *Host) changeServer(ctx context.Context, server string) error {
 		h.options.Log.Warn("kept the server because this computer was paired in the meantime")
 		return nil
 	}
-	h.server = server
+	h.server, h.withApp = server, false
 	h.showServer()
 	return h.startPairing(ctx)
 }

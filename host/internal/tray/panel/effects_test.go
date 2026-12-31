@@ -60,6 +60,27 @@ func TestRemovingAccessNeedsConfirmation(t *testing.T) {
 	}
 }
 
+func TestShowingACodeNeedsConfirmationOnce(t *testing.T) {
+	r := paneltest.NewRecorder()
+	r.Answer = false
+	r.Effects(words).Perform(panel.CommandPairWithApp, "", tray.State{})
+	r.Expect(t)
+
+	r.Answer = true
+	r.Effects(words).Perform(panel.CommandPairWithApp, "", tray.State{})
+	r.Expect(t, "pair with app")
+	if asked := r.Asked[len(r.Asked)-1]; !strings.Contains(asked.Detail, "see and control this Mac") {
+		t.Errorf("asked %+v", asked)
+	}
+
+	r.Asked = nil
+	r.Effects(words).Perform(panel.CommandPairWithApp, "", tray.State{PairingWithApp: true})
+	r.Expect(t, "pair with app")
+	if len(r.Asked) != 0 {
+		t.Errorf("asked again for a new code: %+v", r.Asked)
+	}
+}
+
 func TestStartingOverNeedsConfirmation(t *testing.T) {
 	r := paneltest.NewRecorder()
 	r.Answer = false
@@ -127,7 +148,7 @@ func TestCommandsWithoutAnActionDoNothing(t *testing.T) {
 	quiet.Actions = tray.Actions{}
 	state := tray.State{Access: []tray.Access{{ID: "1"}}}
 	for _, chosen := range []panel.Command{
-		panel.CommandPair, panel.CommandStartOver, panel.CommandUnpair, panel.CommandDisconnect,
+		panel.CommandPair, panel.CommandPairWithApp, panel.CommandStartOver, panel.CommandUnpair, panel.CommandDisconnect,
 		panel.CommandRemoveAccess, panel.CommandDismissNotice, panel.CommandSetStartAtLogin, panel.CommandSetVirtualMonitor,
 		panel.CommandSetSoundSharing, panel.CommandSaveSoundSharing, panel.CommandSetAutomaticUpdates,
 		panel.CommandCheckForUpdates, panel.CommandInstallUpdate, panel.CommandQuit, panel.CommandNone,

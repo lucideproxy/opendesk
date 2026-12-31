@@ -11,6 +11,7 @@ import (
 const (
 	Server    = "https://desk.example.com"
 	SignInURL = Server + "/add#login=FIRST.secret"
+	AppCode   = "ABCDE-FGHJK-MNPQR-STVWX"
 )
 
 type Sample struct {
@@ -52,6 +53,12 @@ func homes() []Sample {
 		form("waiting-code", unpaired, panel.ServerForm{}),
 		home("pairing", unpaired, func(s *tray.State) { s.SignInURL = SignInURL }),
 		home("pairing-failed", unpaired, func(s *tray.State) { s.Problem = "The server didn't answer." }),
+		home("app-waiting", unpaired, func(s *tray.State) { s.PairingWithApp = true }),
+		home("app-code", unpaired, func(s *tray.State) {
+			s.PairingWithApp, s.PairingCode = true, AppCode
+			s.CodeExpiresAt = time.Date(2026, time.December, 22, 12, 34, 0, 0, time.Local)
+		}),
+		home("app-expired", unpaired, func(s *tray.State) { s.PairingWithApp, s.Problem = true, "Pairing code expired." }),
 		home("ready", ready, func(*tray.State) {}),
 		home("offline", ready, func(s *tray.State) { s.Status = tray.StatusOffline }),
 		home("connected", ready, func(s *tray.State) { s.Status, s.ViewerName = tray.StatusConnected, name }),

@@ -57,6 +57,10 @@ type State struct {
 	CanChangeServer bool
 	CanStartOver    bool
 
+	PairingWithApp bool
+	PairingCode    string
+	CodeExpiresAt  time.Time
+
 	Access []Access
 
 	CanStartAtLogin bool
@@ -77,6 +81,7 @@ type Actions struct {
 	SetServer         func(address string) error
 	StartOver         func()
 	Pair              func()
+	PairWithApp       func()
 	Unpair            func()
 	Disconnect        func()
 	RemoveAccess      func(id string)

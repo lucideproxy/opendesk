@@ -102,6 +102,35 @@ func TestSignInOpensTheCurrentRequest(t *testing.T) {
 	r.Expect(t, "open "+server+"/add#login=NEW")
 }
 
+func TestACodeForAnotherAppIsCopiedAndTheButtonSaysSo(t *testing.T) {
+	target, r := newRecordedTray()
+	state := tray.State{Server: server, CanChangeServer: true, SignInURL: server + "/add#login=ONE"}
+	var offered, first, copied, renewed string
+	onWindows(t, target, func(built appWindows) {
+		show := func() string {
+			target.Update(state)
+			built.home.fill(homeWith(state, panel.ServerForm{}))
+			return built.home.describe()
+		}
+		offered = show()
+		built.home.click("Show Code…")
+		state.SignInURL, state.PairingWithApp, state.PairingCode = "", true, paneltest.AppCode
+		first = show()
+		built.home.click("Copy Code")
+		copied = show()
+		state.PairingCode = "22222-22222-22222-22222"
+		renewed = show()
+	})
+	describes(t, offered, "button Sign In [return]", "label Pair with another app", "button Show Code…")
+	describes(t, first, "label "+paneltest.AppCode, "button Sign In Instead", "button Copy Code [return]")
+	describes(t, copied, "button Copied [return]")
+	describes(t, renewed, "label 22222-22222-22222-22222", "button Copy Code [return]")
+	r.ExpectAnyOrder(t, "copy "+paneltest.AppCode, "pair with app")
+	if len(r.Asked) != 1 {
+		t.Errorf("asked %+v", r.Asked)
+	}
+}
+
 func TestSettingsSwitchesAndButtonsWork(t *testing.T) {
 	target, r := newRecordedTray()
 	state := tray.State{

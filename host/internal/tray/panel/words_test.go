@@ -34,7 +34,7 @@ func TestEverySentenceNamesTheMachineTheSystemsWay(t *testing.T) {
 	} {
 		said = append(said, paneltest.Texts(panel.HomePage(other, state, nil, panel.ServerForm{}))...)
 		said = append(said, paneltest.Texts(panel.SettingsPage(other, state))...)
-		for _, chosen := range []panel.Command{panel.CommandStartOver, panel.CommandUnpair, panel.CommandRemoveAccess} {
+		for _, chosen := range []panel.Command{panel.CommandPairWithApp, panel.CommandStartOver, panel.CommandUnpair, panel.CommandRemoveAccess} {
 			r.Effects(other).Perform(chosen, "1", state)
 		}
 	}
@@ -43,6 +43,7 @@ func TestEverySentenceNamesTheMachineTheSystemsWay(t *testing.T) {
 	}
 	for _, want := range []string{
 		"Sign in on this toaster again", "Sign in on this toaster", "Unpair this toaster", "Start over on this toaster?",
+		"The app you enter the code in can see and control this toaster until you remove it. Only use an app you trust, and don't share the code with anyone.",
 		"Unpair this toaster?", "Start at toast", "Fit the bread", "Slices it.", "Keeps this toaster reachable after a restart.",
 		"Lets viewers hear what this toaster plays, never its microphone.",
 		"You can't turn it on while someone is connected, because they may be the one using this toaster. Disconnect them first.",

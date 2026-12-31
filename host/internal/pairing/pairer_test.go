@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -114,5 +115,78 @@ func TestRetryAfterIsHonoured(t *testing.T) {
 	}
 	if created := len(server.requests()); created != 1 {
 		t.Fatalf("asked %d times", created)
+	}
+}
+
+func TestACodeForAnAppIsNotRenewed(t *testing.T) {
+	server := newFakeServer(t)
+	codes, problems := make(chan string, 8), make(chan error, 8)
+	pairer := testPairer(t, server, codes, problems)
+	pairer.ForApp = true
+	server.onPoll(respond(http.StatusGone, failure("expired")))
+	if _, err := pairer.Run(t.Context()); !errors.Is(err, ErrExpired) {
+		t.Fatalf("stopped with %v", err)
+	}
+	if len(server.requests()) != 1 || len(codes) != 1 || len(problems) != 0 {
+		t.Fatalf("made %d pairings, %d codes and %d problems", len(server.requests()), len(codes), len(problems))
+	}
+}
+
+func TestOnlyTheExpectedKindOfKeyIsTrusted(t *testing.T) {
+	for _, test := range []struct {
+		name     string
+		forApp   bool
+		signIn   bool
+		kind     protocol.IssuerKind
+		accepted bool
+	}{
+		{"an app with a code", true, false, protocol.IssuerProject, true},
+		{"an account with an app's code", true, false, protocol.IssuerDevice, false},
+		{"an account with a sign-in link", false, true, protocol.IssuerDevice, true},
+		{"an app with a sign-in link", false, true, protocol.IssuerProject, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			server, issuer := newFakeServer(t), newIssuer()
+			issuer.Kind = test.kind
+			codes, problems := make(chan string, 8), make(chan error, 8)
+			pairer := testPairer(t, server, codes, problems)
+			pairer.ForApp, pairer.restart = test.forApp, signaling.Backoff{Base: time.Minute, Limit: time.Minute}
+			if test.signIn {
+				pairer.OnSignIn = func(address string) { codes <- address }
+			}
+			server.onPoll(func(w http.ResponseWriter, r *http.Request) {
+				requests := server.requests()
+				host := identityOf(requests[len(requests)-1])
+				offered := <-codes
+				codes <- offered
+				code, err := protocol.ParsePairingCode(offered)
+				if test.signIn {
+					_, login, _ := strings.Cut(offered, "#login=")
+					code.Lookup, code.Secret, _ = strings.Cut(login, ".")
+				} else if err != nil {
+					t.Error(err)
+				}
+				claimed(host.MachineID, issuer, proverFor(t, code).ProveClaim(host, issuer))(w, r)
+			})
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			pairer.OnProblem = func(err error) {
+				problems <- err
+				cancel()
+			}
+			machine, err := pairer.Run(ctx)
+			if test.accepted {
+				if err != nil || machine.Access.BelongsToAccount() != (test.kind == protocol.IssuerDevice) {
+					t.Fatalf("refused: %v", err)
+				}
+				return
+			}
+			if !errors.Is(err, context.Canceled) || !errors.Is(<-problems, ErrBadProof) {
+				t.Fatalf("stopped with %v", err)
+			}
+			if _, err := pairer.Vault.Load(); !errors.Is(err, ErrUnpaired) {
+				t.Fatalf("saved the pairing: %v", err)
+			}
+		})
 	}
 }

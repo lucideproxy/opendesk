@@ -58,6 +58,7 @@ type Host struct {
 	started    bool
 	outdated   bool
 	blocked    bool
+	withApp    bool
 	retry      <-chan time.Time
 	retryDelay time.Duration
 
@@ -152,7 +153,8 @@ func (h *Host) actions(quit func()) tray.Actions {
 	actions := tray.Actions{
 		SetServer:         h.setServer,
 		StartOver:         h.askToStartOver,
-		Pair:              func() { command(h.pairAgain) },
+		Pair:              func() { command(h.pairBySigningIn) },
+		PairWithApp:       func() { command(h.pairWithApp) },
 		Unpair:            func() { command(h.unpair) },
 		Disconnect:        h.disconnect,
 		RemoveAccess:      h.removeAccess,
@@ -326,7 +328,7 @@ func (h *Host) signalingStopped(ctx context.Context, reason error) error {
 func (h *Host) startOver(ctx context.Context, reason error) error {
 	h.stopPairing()
 	h.disconnectForGood()
-	h.machine, h.outdated = nil, true
+	h.machine, h.outdated, h.withApp = nil, true, false
 	h.showMachine()
 	h.board.change(func(v *view) {
 		v.problems[topicSignaling], v.problems[topicAccess] = nil, nil
@@ -338,11 +340,16 @@ func (h *Host) startOver(ctx context.Context, reason error) error {
 	return err
 }
 
-func (h *Host) pairAgain(ctx context.Context) error {
+func (h *Host) pairBySigningIn(ctx context.Context) error { return h.pairAgain(ctx, false) }
+
+func (h *Host) pairWithApp(ctx context.Context) error { return h.pairAgain(ctx, true) }
+
+func (h *Host) pairAgain(ctx context.Context, withApp bool) error {
 	h.stopPairing()
 	if h.machine != nil {
 		return nil
 	}
+	h.withApp = withApp
 	return h.startPairing(ctx)
 }
 

@@ -28,6 +28,8 @@ func (e Effects) Perform(chosen Command, payload string, state tray.State) {
 	case CommandNone:
 	case CommandPair:
 		start(e.Actions.Pair)
+	case CommandPairWithApp:
+		e.pairWithApp(state)
 	case CommandStartOver:
 		e.startOver()
 	case CommandUnpair:
@@ -85,15 +87,26 @@ func (e Effects) startOver() {
 	}
 }
 
+func (e Effects) pairWithApp(state tray.State) {
+	if state.PairingWithApp || e.Confirm(Confirmation{
+		Question: "Pair with another app?",
+		Detail: "The app you enter the code in can see and control " + e.Words.ThisMachine +
+			" until you remove it. Only use an app you trust, and don't share the code with anyone.",
+		Action: "Show Code",
+	}) {
+		start(e.Actions.PairWithApp)
+	}
+}
+
 func (e Effects) unpair(list []tray.Access) {
 	consequence := "OpenDesk also tries to remove " + e.Words.ThisMachine +
 		" from your account. If the old entry stays in your dashboard, remove it there."
-	if slices.ContainsFunc(list, func(entry tray.Access) bool { return entry.IsService }) {
+	if addedByService(list) {
 		consequence = "The service that added " + e.Words.ThisMachine + " may still list it."
 	}
 	if e.Confirm(Confirmation{
 		Question: "Unpair " + e.Words.ThisMachine + "?",
-		Detail:   "Nobody can connect until you sign in again. " + consequence,
+		Detail:   untilPairedAgain(list) + " " + consequence,
 		Action:   "Unpair",
 	}) {
 		start(e.Actions.Unpair)
@@ -116,6 +129,17 @@ func (e Effects) removeAccess(id string, list []tray.Access) {
 	}) {
 		startWith(e.Actions.RemoveAccess, id)
 	}
+}
+
+func addedByService(list []tray.Access) bool {
+	return slices.ContainsFunc(list, func(entry tray.Access) bool { return entry.IsService })
+}
+
+func untilPairedAgain(list []tray.Access) string {
+	if addedByService(list) {
+		return "Nobody can connect until you pair it again."
+	}
+	return "Nobody can connect until you sign in again."
 }
 
 func start(action func()) {

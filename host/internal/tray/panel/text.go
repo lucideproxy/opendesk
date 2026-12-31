@@ -8,6 +8,7 @@ import (
 const (
 	nameLength = 40
 	dateLayout = "2 January 2006"
+	timeLayout = "3:04 PM"
 )
 
 func Printable(text string) string {

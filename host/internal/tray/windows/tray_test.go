@@ -82,6 +82,23 @@ func TestSignInOpensTheCurrentRequest(t *testing.T) {
 	a.Expect(t, "open "+renewed.SignInURL)
 }
 
+func TestACodeForAnotherAppIsShownOnlyAfterAQuestion(t *testing.T) {
+	const question = "Pair with another app?"
+	a := open(t, false, codeState)
+	for answer, want := range map[string][]string{"button Cancel": nil, "button Show code": {"pair with app"}} {
+		a.click(a.home(), "button Show code…, Pair with another app")
+		a.click(a.window(question), answer)
+		eventually(t, "the question closes", func() bool { return windowTitled(question) == 0 })
+		a.Expect(t, want...)
+	}
+	coded := codeState
+	coded.SignInURL, coded.PairingWithApp, coded.PairingCode = "", true, paneltest.AppCode
+	a.tray.Update(coded)
+	expectContent(t, a.home(), "code "+paneltest.AppCode, "button Copy code", "button Sign in instead")
+	a.click(a.home(), "button Sign in instead")
+	a.Expect(t, "pair")
+}
+
 func TestSettingsSwitchesShowOnlyWhatIsTrue(t *testing.T) {
 	a := open(t, true, accessState)
 	a.visit(a.tray.views.ShowSettings)

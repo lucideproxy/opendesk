@@ -32,6 +32,7 @@ func (r *Recorder) Effects(words panel.Words) panel.Effects {
 		Actions: tray.Actions{
 			StartOver:           record("start over"),
 			Pair:                record("pair"),
+			PairWithApp:         record("pair with app"),
 			Unpair:              record("unpair"),
 			Disconnect:          record("disconnect"),
 			RemoveAccess:        func(id string) { r.Record("remove " + id) },

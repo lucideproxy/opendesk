@@ -42,6 +42,10 @@ type view struct {
 	paired       bool
 	issuers      []trust.Issuer
 
+	withApp       bool
+	pairingCode   string
+	codeExpiresAt time.Time
+
 	canStartAtLogin bool
 	startAtLogin    bool
 
@@ -104,6 +108,7 @@ func (v *view) state() tray.State {
 		SoundUnsaved: sentence(v.problems[topicSoundSetting]),
 		Server:       v.server, NeedsServer: v.started && v.server == "", CanChangeServer: v.canChangeServer(),
 		CanStartOver: v.canStartOver, Version: v.version, Update: v.update,
+		PairingWithApp: v.withApp && !v.paired,
 	}
 	if state.NeedsServer {
 		state.Server = defaultServer
@@ -114,9 +119,13 @@ func (v *view) state() tray.State {
 		state.NoticeID = issuer.Key
 	}
 	if !v.connected {
-		state.SignInURL = v.signInURL
+		state.SignInURL, state.PairingCode, state.CodeExpiresAt = v.signInURL, v.pairingCode, v.codeExpiresAt
 	}
 	return state
+}
+
+func (v *view) withdrawOffer() {
+	v.signInURL, v.pairingCode, v.codeExpiresAt = "", "", time.Time{}
 }
 
 func (v *view) canChangeServer() bool { return v.started && !v.paired }

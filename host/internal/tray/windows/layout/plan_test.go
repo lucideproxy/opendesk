@@ -120,7 +120,7 @@ func titles(parts []Part) string {
 
 func TestThePrimaryButtonComesFirstAndSharesTheRow(t *testing.T) {
 	buttons := ofKind(Page(sample("pairing"), pretendGrid(1, 0.5)), KindButton)
-	if got := titles(buttons); got != "Sign In, Change Server…" {
+	if got := titles(buttons); got != "Sign In, Change Server…, Show Code…" {
 		t.Fatalf("buttons %s", got)
 	}
 	first, second := buttons[0].Area, buttons[1].Area

@@ -39,7 +39,19 @@ In your own code, a proof is one call, `signKeyProof(projectKey, serverOrigin, {
 
 ## Pair a computer
 
-For a project with its own accounts, build the command-line host. The installed desktop app uses OpenDesk account sign-in. The `pair` command replaces the association in the selected settings directory, so choose a new directory for this project and reuse it when running the host.
+People pair the installed Mac or Windows app with a code, using only their login on your site. They don't need an OpenDesk account. Give signed-in users a page with a field for the code, and show them these steps:
+
+1. **Open OpenDesk on the computer to control.** If it asks for a server or shows a different one, enter `https://desk.example.com`, with your own server's address in its place. It has to be the server your backend uses, because a code only works there.
+2. **Choose Show Code… under Pair with another app**, then confirm. Older versions of the app don't have this option and need an update.
+3. **Enter the code on your page.** The app says when it's paired and shows your key's fingerprint.
+
+The code works once and expires after five minutes. The app doesn't replace an expired code until the person asks for a new one. Only a project key can use it, so it can't add the computer to an OpenDesk account. Your page can't open this screen or read the code, because pairing has to start with someone at the computer.
+
+The app belongs to one account or one project at a time, and account sign-in stays its default. Someone who already signed in has to choose **Unpair…** in the app's settings first, which also takes the computer out of that account.
+
+### Pair from the command line
+
+For a computer without the app, or to keep a second association beside it, build the command-line host. The `pair` command replaces the association in the selected settings directory, so choose a new directory for this project and reuse it when running the host.
 
 ```sh
 cd host
@@ -48,7 +60,11 @@ go build -o opendesk-host ./cmd/opendesk-host
 ./opendesk-host run --config-dir "$HOME/.example-desk"
 ```
 
-While the first host command waits, enter its private `OPENDESK_PAIRING_CODE` on your project's page. It expires after five minutes. Once the command succeeds, run the last command. Your backend claims the computer with a token signed by the project key.
+While the first host command waits, enter its private `OPENDESK_PAIRING_CODE` on your project's page. It expires after five minutes, and the command then prints a new one. Once the command succeeds, run the last command.
+
+### Claim the code
+
+Both kinds of code work the same way. Your backend claims the computer with a token signed by the project key.
 
 ```ts
 async function authorize({ projectKey, openDeskOrigin }: Config, userId: string): Promise<string> {

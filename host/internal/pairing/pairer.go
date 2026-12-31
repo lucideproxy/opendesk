@@ -23,6 +23,7 @@ type Pairer struct {
 	Server    string
 	Name      string
 	Platform  protocol.Platform
+	ForApp    bool
 	Log       *slog.Logger
 	OnCode    func(code string, expiresAt time.Time)
 	OnSignIn  func(address string)
@@ -48,6 +49,9 @@ func (p *Pairer) Run(ctx context.Context) (*Machine, error) {
 			return p.Vault.Adopt(candidate, p.Server, issuer)
 		case ctx.Err() != nil:
 			return nil, ctx.Err()
+		case errors.Is(err, ErrExpired) && p.ForApp:
+			p.Log.Info("the pairing code expired")
+			return nil, err
 		case errors.Is(err, ErrExpired) && time.Since(startedAt) > shortestLifetime:
 			p.Log.Info("the authorization request expired, making a new one")
 			p.restart.Reset()
@@ -78,12 +82,23 @@ func (p *Pairer) offer(ctx context.Context, candidate Candidate) (trust.Issuer, 
 	}
 	if p.OnSignIn == nil {
 		p.OnCode(pending.Code.Printed(), pending.ExpiresAt)
-		return pending.Wait(ctx)
+	} else {
+		p.OnSignIn(p.Server + "/add#login=" + pending.Code.Lookup + "." + pending.Code.Secret)
 	}
-	p.OnSignIn(p.Server + "/add#login=" + pending.Code.Lookup + "." + pending.Code.Secret)
 	issuer, err := pending.Wait(ctx)
-	if err == nil && issuer.Kind != protocol.IssuerDevice {
+	if err == nil && !p.expects(issuer.Kind) {
 		return trust.Issuer{}, ErrBadProof
 	}
 	return issuer, err
+}
+
+func (p *Pairer) expects(kind protocol.IssuerKind) bool {
+	switch {
+	case p.OnSignIn != nil:
+		return kind == protocol.IssuerDevice
+	case p.ForApp:
+		return kind == protocol.IssuerProject
+	default:
+		return true
+	}
 }

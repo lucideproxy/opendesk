@@ -63,6 +63,7 @@ func TestThePictureAndStatusFollowTheConnection(t *testing.T) {
 		{tray.State{Problem: "x"}, permissions, "deskAsleep", "Couldn't start", panel.ToneWarn},
 		{tray.State{NeedsServer: true}, permissions, "deskAsleep", "Not signed in", panel.ToneIdle},
 		{tray.State{Server: server}, permissions, "deskAsleep", "Not signed in", panel.ToneIdle},
+		{tray.State{Server: server, PairingWithApp: true}, nil, "deskAsleep", "Not paired", panel.ToneIdle},
 		{tray.State{Status: tray.StatusOffline, Server: server}, nil, "deskAsleep", "Offline, trying to reconnect", panel.ToneIdle},
 		{tray.State{Status: tray.StatusReady}, permissions, "desk", "Needs your permission", panel.ToneWarn},
 		{tray.State{Status: tray.StatusReady, Problem: "x"}, nil, "desk", "Ready to connect", panel.ToneWarn},
@@ -84,7 +85,8 @@ func TestSettingUpTakesOneStepAtATime(t *testing.T) {
 		{"starting", tray.State{}, nil},
 		{"another build", tray.State{CanStartOver: true, Problem: "x"}, []string{"Sign in on this Mac again"}},
 		{"no server", tray.State{NeedsServer: true, CanChangeServer: true}, []string{"Connect to your server"}},
-		{"unpaired", tray.State{Server: server, SignInURL: "CODE"}, []string{"Sign in on this Mac"}},
+		{"unpaired", tray.State{Server: server, SignInURL: "CODE"}, []string{"Sign in on this Mac", "Pair with another app"}},
+		{"another app", tray.State{Server: server, PairingWithApp: true, PairingCode: "CODE"}, []string{"Pair with another app"}},
 		{"just paired", tray.State{Status: tray.StatusReady, Server: server, Notice: "x"}, []string{"Someone new has access"}},
 	} {
 		if got := headings(home(test.state)); !slices.Equal(got, test.want) {
@@ -107,6 +109,63 @@ func TestSignInOnlyOpensTheBrowser(t *testing.T) {
 		if press := buttonTitled(t, got, "Sign In"); press.Command != panel.CommandOpenPage || press.Payload != address {
 			t.Fatal("sign-in does not open the current authorization")
 		}
+	}
+}
+
+func TestAnotherAppIsOfferedBesideSigningIn(t *testing.T) {
+	got := home(tray.State{Server: server, SignInURL: server + "/add#login=FIRST.secret"})
+	if press := buttonTitled(t, got, "Show Code…"); press.Command != panel.CommandPairWithApp || press.Style != panel.StylePlain || press.Payload != "" {
+		t.Errorf("offer %+v", press)
+	}
+	if buttonTitled(t, got, "Sign In").Style != panel.StylePrimary {
+		t.Error("signing in is no longer the main choice")
+	}
+}
+
+func TestACodeForAnotherAppSaysWhereAndUntilWhenItWorks(t *testing.T) {
+	const code = "ABCDE-FGHJK-MNPQR-STVWX"
+	state := tray.State{
+		Server: server, CanChangeServer: true, PairingWithApp: true, PairingCode: code,
+		CodeExpiresAt: time.Date(2026, time.December, 31, 14, 5, 0, 0, time.Local),
+	}
+	got := home(state)
+	for _, want := range []string{code, "Enter this code in the app you're signed in to. The app has to use desk.example.com, and the code works once, until 2:05 PM."} {
+		if !slices.Contains(paneltest.Texts(got), want) {
+			t.Errorf("page lacks %q: %q", want, paneltest.Texts(got))
+		}
+	}
+	if press := buttonTitled(t, got, "Copy Code"); press.Command != panel.CommandCopy || press.Payload != code || press.Feedback == "" {
+		t.Errorf("copy %+v", press)
+	}
+	if buttonTitled(t, got, "Sign In Instead").Command != panel.CommandPair {
+		t.Error("there is no way back to signing in")
+	}
+	for _, press := range paneltest.Buttons(got) {
+		if press.Command == panel.CommandOpenPage {
+			t.Errorf("the code page opens %q", press.Payload)
+		}
+	}
+}
+
+func TestAnExpiredCodeIsReplacedOnlyByChoice(t *testing.T) {
+	waiting := home(tray.State{Server: server, PairingWithApp: true})
+	if len(paneltest.Buttons(waiting)) != 0 || !slices.Contains(paneltest.Texts(waiting), "Getting a code…") {
+		t.Errorf("waiting %+v", waiting)
+	}
+	expired := home(tray.State{Server: server, PairingWithApp: true, Problem: "Pairing code expired."})
+	if buttonTitled(t, expired, "New Code").Command != panel.CommandPairWithApp ||
+		buttonTitled(t, expired, "Sign In Instead").Command != panel.CommandPair {
+		t.Errorf("expired %+v", expired)
+	}
+}
+
+func TestAComputerAddedByAnAppMentionsNoAccount(t *testing.T) {
+	state := tray.State{Status: tray.StatusReady, Server: server, Access: []tray.Access{{ID: "1", Name: "Paired service", IsService: true}}}
+	if actions := home(state).Actions; len(actions) != 0 {
+		t.Errorf("offers %+v", actions)
+	}
+	if texts := paneltest.Texts(panel.SettingsPage(words, state)); !slices.Contains(texts, "Nobody can connect until you pair it again.") {
+		t.Errorf("settings %q", texts)
 	}
 }
 
@@ -151,7 +210,9 @@ func TestTheServerFormShowsItsProgress(t *testing.T) {
 
 func TestNoCodeAppearsWhileSomeoneIsConnected(t *testing.T) {
 	const pairing = "PAIRING-CODE"
-	for _, state := range []tray.State{{SignInURL: pairing}, {SignInURL: pairing, NeedsServer: true, Notice: "x"}} {
+	for _, state := range []tray.State{
+		{SignInURL: pairing}, {SignInURL: pairing, NeedsServer: true, Notice: "x"}, {PairingCode: pairing, PairingWithApp: true},
+	} {
 		state.Status = tray.StatusConnected
 		for _, content := range []panel.Page{home(state), panel.HomePage(words, state, permissions, panel.ServerForm{Editing: true}), panel.SettingsPage(words, state)} {
 			for _, press := range paneltest.Buttons(content) {

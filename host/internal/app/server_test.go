@@ -23,6 +23,7 @@ type fakeServer struct {
 	lock     sync.Mutex
 	created  []protocol.CreatePairingRequest
 	claim    map[string]any
+	expired  bool
 	unknown  bool
 	admitted []string
 	retired  []string
@@ -66,6 +67,10 @@ func (s *fakeServer) create(w http.ResponseWriter, r *http.Request) {
 func (s *fakeServer) poll(w http.ResponseWriter, _ *http.Request) {
 	s.lock.Lock()
 	defer s.lock.Unlock()
+	if s.expired {
+		answer(w, http.StatusGone, map[string]any{"error": map[string]any{"code": "expired", "message": "x"}})
+		return
+	}
 	if s.claim == nil {
 		answer(w, http.StatusOK, map[string]any{"status": "pending", "expiresAt": time.Now().UnixMilli()})
 		return

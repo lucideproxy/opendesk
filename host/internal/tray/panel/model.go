@@ -7,6 +7,7 @@ type Command int
 const (
 	CommandNone Command = iota
 	CommandPair
+	CommandPairWithApp
 	CommandStartOver
 	CommandUnpair
 	CommandDisconnect

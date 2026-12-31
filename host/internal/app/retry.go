@@ -73,7 +73,7 @@ func (h *Host) tryAgain(ctx context.Context) error {
 	}
 	h.reportAccess(nil)
 	if h.blocked {
-		return h.pairAgain(ctx)
+		return h.pairAgain(ctx, h.withApp)
 	}
 	return nil
 }

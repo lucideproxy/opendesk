@@ -18,6 +18,7 @@ Ask the user only for what you can't find in their code: the desk server's origi
 - **Every deployment is separate.** A launch link can point to an existing server with the operator's permission. Cross-server sign-in and OAuth for partner apps aren't available. If a task depends on either, explain that limit.
 - **`https://desk.example.com` is a placeholder.** Replace it with the origin the user gives you, and don't guess a live one.
 - **`@opendesk/client` isn't on npm.** [Build and pack it from this repository](integration-quickstart.md#get-the-sdk). `@opendesk/react` is source you copy from [`client/react/src`](../client/react/src).
+- **On the project path, people don't need an OpenDesk account.** In the Mac or Windows app they choose **Show Code…** under **Pair with another app** and enter the code on your signed-in page. [Copy these steps](embedding.md#pair-a-computer) next to the field, with the desk server's address, because a code only works on the server the app uses. Your page can't open that screen or fetch the code.
 - **A host key identifies a computer.** The browser checks the connection against it, so it has to come from pairing or the user's account.
 - **A grant is a short-lived signed permission** for one user, one computer and one browser session. It lasts at most five minutes.
 
@@ -75,10 +76,11 @@ examples/viewer and leave adding computers to the dashboard.
 
 ```text
 Read docs/agents.md in the OpenDesk repository and follow the project SDK path. Our desk server is
-<https://desk.example.com>. Sessions are checked in <file> and plans in <file>. Add a route to pair
-a computer, a table for paired computers, a grant endpoint and a viewer page. Use <users.id> as sub
-everywhere. End running sessions when a plan lapses. Read OPENDESK_PROJECT_KEY from the environment
-and don't generate or print it. Test every refusal.
+<https://desk.example.com>. Sessions are checked in <file> and plans in <file>. Add a page and a
+rate-limited route to pair a computer with the code from the OpenDesk app, a table for paired
+computers, a grant endpoint and a viewer page. Use <users.id> as sub everywhere. End running
+sessions when a plan lapses. Read OPENDESK_PROJECT_KEY from the environment and don't generate or
+print it. Test every refusal.
 ```
 
 **Review an integration**

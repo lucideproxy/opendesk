@@ -70,6 +70,23 @@ func TestAnAcceptedAddressHidesTheOldCodeUntilTheNewOne(t *testing.T) {
 	}
 }
 
+func TestAnAcceptedAddressHidesACodeForTheOldServer(t *testing.T) {
+	g, shown := newRecordedGuide()
+	state := tray.State{Server: server, CanChangeServer: true, PairingWithApp: true, PairingCode: "OLD"}
+	g.EditServer()
+	g.Submit(state)
+	g.Answered(nil)
+	g.Review(state, nil)
+	if texts := paneltest.Texts(shown.Home); slices.Contains(texts, "OLD") {
+		t.Errorf("page %q", texts)
+	}
+	state.PairingCode = "NEW"
+	g.Review(state, nil)
+	if texts := paneltest.Texts(shown.Home); !slices.Contains(texts, "NEW") {
+		t.Errorf("page %q", texts)
+	}
+}
+
 func TestARefusedAddressCanBeCorrected(t *testing.T) {
 	g, shown := newRecordedGuide()
 	state := unpaired("ONE")
