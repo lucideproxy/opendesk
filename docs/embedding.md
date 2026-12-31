@@ -20,7 +20,7 @@ Set `OPENDESK_URL` in `.env` to your server's address, then run `bun run key`. I
 
 - **The project's private key.** Whoever has it can see and control every computer paired with your project, so it belongs in a secret store and never in the browser bundle.
 - **The plan check.** OpenDesk has no idea what your users pay for, it just trusts what you sign.
-- **Which user owns which computer.** The server and the host check that a grant is signed by your key and names that computer, and nothing more. If your endpoint signs for whatever `machineId` the browser sends, any of your users can reach anyone's computer.
+- **Which user owns which computer.** Use the same stable `sub` to register the computer and to issue viewer grants. The server checks this at socket admission and again before every session. Always derive it from the signed-in user on your backend. A project key can sign for any of its users.
 - **Each computer's host key.** The browser uses it to check that it reached the real computer, and you get it from pairing.
 
 ## Register the project key
@@ -96,7 +96,7 @@ export function signViewerGrant(
 }
 ```
 
-The browser makes a new key pair for each session and gives you the public half as `viewerKey`, so a copied grant is useless without the private key that never left that tab. `sub` is your user id. The computer shows it while that user is connected, and it decides what happens when a second viewer arrives: the same `sub` takes over the session, and a different one is told the computer is busy. Two minutes is plenty, since the SDK asks again when it needs to, and anything over five is refused.
+The browser makes a new key pair for each session and gives you the public half as `viewerKey`, so a copied grant is useless without the private key that never left that tab. `sub` is your user id. It must match the user who registered the machine. The computer shows it during the session. A second viewer with the same `sub` can take over. Two minutes is plenty, since the SDK asks again when it needs to, and anything over five is refused.
 
 On the page, `getGrant` calls your endpoint:
 

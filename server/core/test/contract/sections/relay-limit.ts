@@ -19,10 +19,14 @@ async function ask(viewer: SignalingSocket, grant: string, route: "coturn" | "di
   return reply.code ?? reply.type;
 }
 
-async function askOnce(server: ContractServer, issuer: Issuer, subject: string) {
+async function askOnce(server: ContractServer, issuer: Issuer) {
   const machine = await pairHost(server, issuer);
   await openHost(server, machine);
-  const grant = await grantFor(issuer.key, machine.machineId, { subject });
+  const grant = await grantFor(
+    issuer.key,
+    machine.machineId,
+    issuer.subject ? { subject: issuer.subject } : {},
+  );
   const { socket } = await openSocket(server, machine.machineId, "viewer", grant);
   return ask(socket, grant, "coturn");
 }
@@ -30,7 +34,7 @@ async function askOnce(server: ContractServer, issuer: Issuer, subject: string) 
 export const totalRelayLimitSection: Section = ({ test }, server) => {
   test("competing accounts cannot overbook the server's relay allowance", async () => {
     const issuers = await Promise.all([createDeviceUser(server()), createDeviceUser(server())]);
-    const answers = await Promise.all(issuers.map((issuer) => askOnce(server(), issuer, "viewer")));
+    const answers = await Promise.all(issuers.map((issuer) => askOnce(server(), issuer)));
     assert.deepEqual(answers.toSorted(), ["relay-limit", "session.ice"]);
     const third = await createDeviceUser(server());
     const machine = await pairHost(server(), third);
@@ -68,11 +72,11 @@ export const relayLimitSection: Section = ({ describe, test }, server) => {
         projectClient(server(), second, "customer-3"),
       ]);
       const answers: string[] = [];
-      for (const [index, client] of clients.entries()) {
-        answers.push(await askOnce(server(), client, `invented-${index}`));
+      for (const client of clients) {
+        answers.push(await askOnce(server(), client));
       }
       assert.deepEqual(answers, ["session.ice", "relay-limit", "relay-limit"]);
-      assert.equal(await askOnce(server(), await createDeviceUser(server()), "x"), "session.ice");
+      assert.equal(await askOnce(server(), await createDeviceUser(server())), "session.ice");
     });
   });
 };

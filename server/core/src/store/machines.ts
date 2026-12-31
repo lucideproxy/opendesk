@@ -102,6 +102,25 @@ export async function deleteMachine(
   return deleted.length > 0;
 }
 
+export async function retireMachine(
+  database: Database,
+  { id, hostKey, pairingId }: MachineRecord,
+  ownerId: string,
+): Promise<boolean> {
+  const deleted = await database
+    .delete(machines)
+    .where(
+      and(
+        eq(machines.id, id),
+        eq(machines.hostKey, hostKey),
+        eq(machines.pairingId, pairingId),
+        eq(machines.ownerId, ownerId),
+      ),
+    )
+    .returning({ id: machines.id });
+  return deleted.length > 0;
+}
+
 function unchangedPair(
   database: Database,
   { previous, current }: { previous: MachineRecord; current: MachineRecord },

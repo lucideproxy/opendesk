@@ -8,6 +8,8 @@ export function hardware({ formFactor, platform }: Machine): Hardware {
   const mac = platform === "macos";
   const system = PLATFORM_NAMES[platform];
   switch (formFactor) {
+    case undefined:
+      break;
     case "laptop":
       return { scene: formFactor, label: mac ? "MacBook" : `${system} laptop` };
     case "desktop":

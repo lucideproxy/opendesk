@@ -65,7 +65,7 @@ A pairing lasts 5 minutes and can be claimed once. If someone else claims a code
 
 The iPhone app counts as a browser everywhere in this section. A dashboard browser makes its key once and registers it after every sign-in. The registration belongs to that sign-in: the server admits the key while the sign-in lasts, and `GET /api/devices` lists only browsers that are signed in.
 
-The server checks the grant of every `session.request` again. It has to be signed by the key that opened the socket, and that key still has to be signed in, or still be the project's. Otherwise the server answers `session.reject` with `unauthorized` and the host hears nothing.
+The server checks the grant of every `session.request` again. It has to be signed by the key that opened the socket, and that key still has to be signed in, or still be the project's. For a project, the grant’s `sub` must also match the machine’s registered project user at both socket admission and session request. Otherwise the server answers `session.reject` with `unauthorized` and the host hears nothing.
 
 For a signed-in browser, the server adds `browser` to the `session.request` it passes on, with the browser's `key`, its `label` and `signedInAt`, the time of the sign-in in Unix milliseconds. A viewer can't add it itself, because the server drops fields that a viewer isn't allowed to send.
 
@@ -86,6 +86,10 @@ The host remembers when someone last removed access in its own settings, and ref
 `DELETE /api/machines/:id/sessions` ends whatever is running on a machine without removing anyone's access. The server sends the host `server.disconnect` and closes the viewers' sockets with 4001. The host ends its session with `access-removed` and keeps its issuers. A site uses this when someone's subscription ends, together with refusing to sign new grants. It has to go through the host, because a direct connection keeps working without a viewer's signaling socket.
 
 Close code 4001 on the host's socket means the machine itself was removed. The host ends every session, forgets all issuers and waits to be paired again. A 404 for its own `machineId` removes nothing, because a broken server can answer the same way. The host says that the server doesn't know it and tries again every few minutes.
+
+### Removing a computer from the host app
+
+When a user unpairs an account computer, the host forgets access locally and tries once to send `POST /api/host/retire`. This request needs a host bearer token with the audience set to the public server origin followed by `/api/host/retire`. A regular host token cannot authorize removal. The server checks the machine ID, key and account registration, disconnects the room and deletes the matching registration. It returns 204 on success. Project hosts cannot retire this way. If the server was unreachable, remove the stale entry in Machines.
 
 ### Replacing an offline computer
 

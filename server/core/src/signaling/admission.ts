@@ -96,11 +96,12 @@ export async function confirmGrant(
 
 async function findTrustedUser(
   database: Database,
-  { ownerId, projectKey }: MachineRecord,
+  { ownerId, projectKey, projectUser }: MachineRecord,
   { issuer, subject, now }: { issuer: string; subject: string; now: Date },
 ): Promise<TrustedUser | null> {
   if (projectKey !== null) {
-    const accountId = projectKey === issuer ? await findProjectOwner(database, issuer) : null;
+    if (projectKey !== issuer || projectUser !== subject) return null;
+    const accountId = await findProjectOwner(database, issuer);
     if (accountId === null) return null;
     return { user: `project\n${issuer}\n${subject}`, accountId, browser: null };
   }

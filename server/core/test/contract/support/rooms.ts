@@ -11,7 +11,11 @@ export async function openHost(
 }
 
 export async function openViewer(server: ContractServer, host: Host, issuer: Issuer) {
-  const grant = await grantFor(issuer.key, host.machineId);
+  const grant = await grantFor(
+    issuer.key,
+    host.machineId,
+    issuer.subject ? { subject: issuer.subject } : {},
+  );
   return { grant, ...(await openSocket(server, host.machineId, "viewer", grant)) };
 }
 

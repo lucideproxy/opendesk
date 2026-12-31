@@ -49,7 +49,7 @@ export function projectRoutes(dependencies: AppDependencies, auth: Auth) {
     if (!(await isProjectOf(database, userId, key))) {
       throw new ApiFailure("not-found", "no such project");
     }
-    await disconnectMachines(await listProjectMachines(database, key));
+    await disconnectMachines(await listProjectMachines(database, userId, key));
     await disconnectMachines(await deleteProject(database, userId, key));
     return context.body(null, 204);
   });

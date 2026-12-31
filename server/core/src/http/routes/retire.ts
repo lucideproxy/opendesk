@@ -3,7 +3,7 @@ import { Token } from "@opendesk/protocol";
 import { type Context, Hono } from "hono";
 import * as v from "valibot";
 import type { Database } from "../../database/database.ts";
-import { deleteMachine, findMachine } from "../../store/machines.ts";
+import { findMachine, retireMachine } from "../../store/machines.ts";
 import { readBearer } from "../authentication.ts";
 import type { AppDependencies } from "../dependencies.ts";
 import type { AppEnvironment } from "../environment.ts";
@@ -11,8 +11,6 @@ import { ApiFailure } from "../failure.ts";
 import { limitByAddress } from "../rate-limit.ts";
 
 export const RETIRE_PATH = "/api/host/retire";
-
-const MAX_ATTEMPTS = 5;
 
 async function requireRetireClaim(
   context: Context,
@@ -32,17 +30,6 @@ async function findClaimed(database: Database, { mid, iss }: HostClaims) {
   return machine?.hostKey === iss ? machine : null;
 }
 
-async function deleteClaimed(database: Database, claims: HostClaims): Promise<boolean> {
-  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
-    const machine = await findClaimed(database, claims);
-    if (!machine?.ownerId) return false;
-    const owner = { kind: "user", userId: machine.ownerId } as const;
-    const unchanged = { previous: machine, current: machine };
-    if (await deleteMachine(database, owner, machine.id, unchanged)) return true;
-  }
-  throw new ApiFailure("conflict", "the computer keeps changing, remove it in the dashboard");
-}
-
 export function retireRoutes(dependencies: AppDependencies) {
   const { database, hub, limiter } = dependencies;
   const routes = new Hono<AppEnvironment>();
@@ -52,7 +39,8 @@ export function retireRoutes(dependencies: AppDependencies) {
     if (!machine) throw new ApiFailure("not-found", "no such machine");
     if (!machine.ownerId) throw new ApiFailure("forbidden", "a project manages this machine");
     await hub.disconnectMachine(machine.id);
-    if (await deleteClaimed(database, claims)) await hub.disconnectMachine(machine.id);
+    if (await retireMachine(database, machine, machine.ownerId))
+      await hub.disconnectMachine(machine.id);
     return context.body(null, 204);
   });
   return routes;

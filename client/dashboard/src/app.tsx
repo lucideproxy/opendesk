@@ -205,6 +205,7 @@ function Screens({ config, name }: { config: Resource<ServerConfig>; name: strin
   if (session.data) {
     return (
       <SignedIn
+        key={session.data.session.id}
         hostLogin={hostLogin}
         clearLogin={() => setHostLogin("")}
         config={config.data}

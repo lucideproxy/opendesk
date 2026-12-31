@@ -67,7 +67,9 @@ export const admissionSection: Section = ({ describe, test }, server) => {
       const owner = await signUp(server());
       const key = await addProject(owner);
       const { machineId } = await pairHost(server(), await projectClient(server(), key, "c-1"));
-      const own = await grantFor(key, machineId);
+      const other = await grantFor(key, machineId, { subject: "c-2" });
+      assert.equal((await upgradeStatus(server(), machineId, "viewer", other)).status, 403);
+      const own = await grantFor(key, machineId, { subject: "c-1" });
       assert.equal((await upgradeStatus(server(), machineId, "viewer", own)).status, 101);
       const device = await addDevice(owner);
       for (const issuer of [device.key, await addProject(owner)]) {

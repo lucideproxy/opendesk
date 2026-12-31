@@ -236,9 +236,9 @@ describe("the server", () => {
     const account = { name: "Ada", email: randomEmail(), password: PASSWORD };
     const ownerId = userIdOf((await owner.post(SIGN_UP, account)).body);
     const project = await addProject(owner);
-    const issuer = await projectClient(running.server, project, "customer-1");
-    const { machineId } = await pairHost(running.server, issuer);
     for (const subject of ["customer-1", "customer-2"]) {
+      const issuer = await projectClient(running.server, project, subject);
+      const { machineId } = await pairHost(running.server, issuer);
       const grant = await grantFor(project, machineId, { subject });
       await openSocket(running.server, machineId, "viewer", grant);
     }

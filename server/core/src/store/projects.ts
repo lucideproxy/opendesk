@@ -1,7 +1,7 @@
 import type { Project } from "@opendesk/protocol";
 import { and, asc, eq, inArray, notExists, sql } from "drizzle-orm";
 import type { Database } from "../database/database.ts";
-import { machines, pairings, projects } from "../database/schema.ts";
+import { machines, projects } from "../database/schema.ts";
 
 export const MAX_PROJECTS_PER_USER = 100;
 
@@ -66,11 +66,23 @@ export async function saveProject(
   return saved ?? null;
 }
 
-export async function listProjectMachines(database: Database, key: string): Promise<string[]> {
+function ownedMachines(database: Database, userId: string, key: string) {
+  const owned = database
+    .select({ key: projects.key })
+    .from(projects)
+    .where(and(eq(projects.key, key), eq(projects.userId, userId)));
+  return inArray(machines.projectKey, owned);
+}
+
+export async function listProjectMachines(
+  database: Database,
+  userId: string,
+  key: string,
+): Promise<string[]> {
   const found = await database
     .select({ id: machines.id })
     .from(machines)
-    .where(eq(machines.projectKey, key));
+    .where(ownedMachines(database, userId, key));
   return found.map(({ id }) => id);
 }
 
@@ -81,24 +93,30 @@ export async function deleteProject(
 ): Promise<string[]> {
   const machineIds: string[] = [];
   while (await isProjectOf(database, userId, key)) {
-    machineIds.push(...(await deleteProjectMachines(database, key)));
-    await deleteEmptyProject(database, key);
+    machineIds.push(...(await deleteProjectMachines(database, userId, key)));
+    await deleteEmptyProject(database, userId, key);
   }
   return machineIds;
 }
 
-async function deleteProjectMachines(database: Database, key: string): Promise<string[]> {
-  const ofProject = eq(machines.projectKey, key);
-  const claimed = database.select({ id: machines.pairingId }).from(machines).where(ofProject);
-  await database.delete(pairings).where(inArray(pairings.id, claimed));
-  const deleted = await database.delete(machines).where(ofProject).returning({ id: machines.id });
+async function deleteProjectMachines(
+  database: Database,
+  userId: string,
+  key: string,
+): Promise<string[]> {
+  const deleted = await database
+    .delete(machines)
+    .where(ownedMachines(database, userId, key))
+    .returning({ id: machines.id });
   return deleted.map(({ id }) => id);
 }
 
-async function deleteEmptyProject(database: Database, key: string): Promise<void> {
+async function deleteEmptyProject(database: Database, userId: string, key: string): Promise<void> {
   const remaining = database
     .select({ id: machines.id })
     .from(machines)
     .where(eq(machines.projectKey, key));
-  await database.delete(projects).where(and(eq(projects.key, key), notExists(remaining)));
+  await database
+    .delete(projects)
+    .where(and(eq(projects.key, key), eq(projects.userId, userId), notExists(remaining)));
 }

@@ -25,7 +25,7 @@ import { type ContractServer, PUBLIC_ORIGIN } from "./server.ts";
 
 export const PASSWORD = "correct horse battery staple";
 
-export type Issuer = { client: ApiClient; key: SigningKey; kind: IssuerKind };
+export type Issuer = { client: ApiClient; key: SigningKey; kind: IssuerKind; subject?: string };
 export type Host = Awaited<ReturnType<typeof createHost>>;
 
 export function randomEmail(): string {
@@ -87,7 +87,7 @@ export async function projectClient(
 ): Promise<Issuer> {
   const token = await signProjectToken(key, { aud: audience, sub: user });
   const headers = { authorization: `Bearer ${token}`, origin: "https://elsewhere.example" };
-  return { client: new ApiClient(server, headers), key, kind: "project" };
+  return { client: new ApiClient(server, headers), key, kind: "project", subject: user };
 }
 
 export async function createHost(server: ContractServer, machineId = randomId()) {
