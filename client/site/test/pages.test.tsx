@@ -91,6 +91,7 @@ test("the preview links to versioned installers and explains where to sign in", 
   );
   const base = site.githubUrl + "/releases/download/v0.1.0/";
   for (const file of [
+    "opendesk-server-0.1.0.zip",
     "OpenDesk-0.1.0-windows-setup.exe",
     "OpenDesk-0.1.0-arm64-unsigned.dmg",
     "OpenDesk-0.1.0-amd64-unsigned.dmg",

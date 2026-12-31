@@ -39,6 +39,14 @@ bash packaging/windows/build-installer.sh "$work"
 mv "$work/OpenDesk-$version-setup.exe" "$destination/OpenDesk-$version-windows-setup.exe"
 bash packaging/linux/build-archive.sh "$destination"
 
+server=$(cd .. && bun scripts/build-selfhost.ts | tail -1)
+test -f "$server/opendesk.mjs" && test -f "$server/configure.mjs" || exit 1
+if [[ -e "$server/.env" || -e "$server/data" ]]; then
+  echo "Expected a fresh server build" >&2
+  exit 1
+fi
+ditto -c -k --norsrc "$server" "$destination/opendesk-server-$version.zip"
+
 public=$(go run ./cmd/opendesk-release sign -key "$key" -version "$version" -dir "$destination")
 if [[ $public != "$OPENDESK_UPDATE_PUBLIC_KEY" ]]; then
   echo "Wrong key for this release. Do not publish these files." >&2

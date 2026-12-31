@@ -52,19 +52,21 @@ func sign(keyPath, version, directory string, output io.Writer, notes *log.Logge
 		files[name] = file
 		notes.Println("included", name)
 	}
+	optional := []string{"opendesk-server-" + version + ".zip"}
 	for _, arch := range []string{"arm64", "amd64"} {
-		for _, suffix := range []string{".dmg", "-unsigned.dmg"} {
-			name := "OpenDesk-" + version + "-" + arch + suffix
-			disk, err := measure(root, name)
-			if errors.Is(err, fs.ErrNotExist) {
-				continue
-			}
-			if err != nil {
-				return fmt.Errorf("measure %s: %w", name, err)
-			}
-			files[name] = disk
-			notes.Println("included", name)
+		base := "OpenDesk-" + version + "-" + arch
+		optional = append(optional, base+".dmg", base+"-unsigned.dmg")
+	}
+	for _, name := range optional {
+		file, err := measure(root, name)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
 		}
+		if err != nil {
+			return fmt.Errorf("measure %s: %w", name, err)
+		}
+		files[name] = file
+		notes.Println("included", name)
 	}
 	signed, err := manifest.Sign(version, files, key)
 	if err != nil {

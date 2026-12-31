@@ -4,7 +4,7 @@ For public access, you can run one server with Docker Compose. It serves the das
 
 ## Try a portable server with Bun
 
-Run `bun install` and `bun scripts/build-selfhost.ts` from the repository root. The script prints a fresh folder in `build/` containing the server, dashboard, database migrations, setup utility and guides. You can copy that folder to another computer running Bun 1.4.4. It needs no workspace dependencies.
+Download the [portable server ZIP](https://opendesk.rip/download#server) and extract it into a new private folder. You can also build it yourself. Run `bun install` and `bun scripts/build-selfhost.ts` from the repository root. The script prints a fresh folder in `build/` containing the server, dashboard, database migrations, setup utility and guides. You can copy that folder to another computer running Bun 1.4.4. It needs no workspace dependencies.
 
 From that folder, run `bun configure.mjs` once to generate a private secret and local settings, then `bun opendesk.mjs`. Open [the local dashboard](http://127.0.0.1:8080) and create the first account. Running setup again leaves your existing settings intact. Keep `.env` and `data/` private and back them up. Only distribute a fresh build folder.
 

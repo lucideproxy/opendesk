@@ -11,7 +11,7 @@ The server image's `latest` tag moves only when the release has the highest vers
 
 ## Desktop previews and updates
 
-For an official preview built locally on macOS, install Go, the Xcode command line tools and NSIS. Use a clean checkout, a new output directory and the existing private signing key. The preview script produces ad hoc signed Mac apps and an unsigned Windows installer. Mark the release as a preview and describe both OS warnings.
+For an official preview built locally on macOS, install Go, Bun, the Xcode command line tools and NSIS. Run `bun install --frozen-lockfile` in the repository root to prepare the portable server build. Use a clean checkout, a new output directory and the existing private signing key. The preview script produces ad hoc signed Mac apps and an unsigned Windows installer. Mark the release as a preview and describe both OS warnings.
 
 ```sh
 bash host/packaging/build-preview.sh 0.1.0 build/preview "$KEY_FILE"

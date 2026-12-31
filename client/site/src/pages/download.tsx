@@ -87,12 +87,17 @@ export function DownloadPage({ site }: { site: SiteConfig }) {
           ))}
         </div>
         <section className="start-host">
-          <h2>Choose your server</h2>
+          <h2 id="server">Choose your server</h2>
           <p>
             OpenDesk suggests <strong>opendesk.rip</strong> for existing accounts. To use{" "}
             <a href="/docs/self-hosting">your own server</a>, enter its HTTPS address before
             connecting. Sign in there and approve the computer. Then open the same server in your
             browser and <a href="/docs/setup#the-host-app">connect</a>.
+          </p>
+          <p>
+            <a href={base + `opendesk-server-${version}.zip`}>Download the portable server (ZIP)</a>{" "}
+            to run your own dashboard with Bun 1.4.4. Extract it into a private folder and follow
+            the included README.
           </p>
           <h2>Stay up to date</h2>
           <p>
