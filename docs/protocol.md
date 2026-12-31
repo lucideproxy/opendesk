@@ -143,7 +143,7 @@ The viewer forwards keyboard auto-repeat as another `key` message with `down: tr
 
 `settings` can be sent at any time. `size` has `maxWidth`, `maxHeight` and `keep`, and replaces the limits from the connection request. The host makes the picture smaller by itself when the bitrate or its encoder can't keep up, unless `keep` is `true`: then the size stays and frames are dropped instead. The frame rate is lowered where H.264 doesn't allow it, which at 3840 × 2160 is above 64 fps.
 
-`viewport` is the size of the area where the viewer shows the picture, in CSS pixels, as integers from 1 to 16384. The viewer sends it as soon as the control channel opens and again whenever it changes. A host that shares a virtual monitor shapes it to fit, limits how often it changes, and ignores the message when the grant lacks `control`. Every other host ignores it.
+`viewport` is the size of the area where the viewer shows the picture, in CSS pixels, as integers from 1 to 16384. The viewer sends it as soon as the control channel opens and again whenever it changes. A Mac can fit a virtual monitor to the viewport. A Windows host can choose a supported mode of its primary display. Both require the host setting to be enabled and the grant to include `control`. Other hosts ignore the message.
 
 Control messages from the host: `display` (`width`, `height`), `pong` (`id`, `time`), `stats` (`fps`, `kbps`, `encodeMs`), `notice` (`code`), `cursor-shape` and `cursor`.
 

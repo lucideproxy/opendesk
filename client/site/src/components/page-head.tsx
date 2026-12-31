@@ -1,9 +1,9 @@
 import type { SiteConfig } from "../../site.config.ts";
 import type { PageName } from "../render.tsx";
 
-const TITLE = "OpenDesk: your Mac, in a browser tab";
+const TITLE = "OpenDesk: your desktop, in a browser tab";
 const DESCRIPTION =
-  "Free, open-source remote desktop in the browser. Control your own Mac from a computer or a phone, host the server yourself, or embed it in your product.";
+  "Free, open-source remote desktop in the browser. Control your own Windows, Mac or Linux computer from a browser, host the server yourself, or embed it in your product.";
 
 type Props = { page: PageName; site: SiteConfig };
 

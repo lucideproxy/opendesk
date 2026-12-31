@@ -8,7 +8,7 @@ Video and input go over WebRTC, through a relay or straight between the two mach
 
 OpenDesk is under active development and isn't ready for real use yet.
 
-- The host app runs on macOS and Windows. The Windows version is new and has only been tried on one Windows 11 laptop so far. A Linux host is planned.
+- The desktop app runs on macOS and Windows. The [Linux host](docs/linux.md) runs from the command line on X11. Hardware coverage is limited.
 - The iPhone and iPad app is new too, and has only run in Apple's simulator so far.
 - It hasn't had an independent security audit.
 - There are no releases and nothing is published to npm, so you build from source.
@@ -25,7 +25,9 @@ bun install
 
 ### The host app
 
-This is the app for the computer you want to control. Open it, and it asks for the address of your server, which is one of the two below. It then shows a pairing code to type into the server's dashboard, or into your own app if you embed OpenDesk. Closing its window leaves it running in the menu bar, or next to the clock on Windows.
+Install the host on the computer you want to control. On a Mac or PC, enter your dashboard address if prompted, then choose **Sign In**. Your browser opens the pairing page with the code filled in. Check the computer name and choose **Pair**. You can still copy the code to pair from another device. Closing the app window leaves it running in the menu bar or next to the Windows clock.
+
+To build apps for a particular server, set `OPENDESK_DEFAULT_SERVER` to its HTTPS origin before running either desktop build below. The release workflow also accepts this as a repository variable. Existing pairings and explicit server choices take precedence. To offer downloads in the dashboard, set `VITE_OPENDESK_MAC_DOWNLOAD` and `VITE_OPENDESK_WINDOWS_DOWNLOAD` to the URLs of the installers you host before building the dashboard. Omit them to hide the buttons. These are public build settings. Keep credentials out of them.
 
 #### Mac
 
@@ -52,6 +54,18 @@ bash host/packaging/windows/build-installer.sh build
 That writes `build/OpenDesk-0.1.0-setup.exe` for 64-bit Windows 10 and 11, on Intel, AMD and ARM. It isn't signed, so Windows says it protected your PC. Choose **More info**, then **Run anyway**. If Windows also asks about network access, either answer works.
 
 OpenDesk installs for your account only and runs without administrator rights. It can't show or control the lock screen, elevation prompts, or programs that run as administrator.
+
+**Match resolution** in Settings lets a controlling viewer temporarily change the primary display to a supported mode close to its window size. OpenDesk restores the previous mode 15 seconds after the last controlling viewer leaves, or immediately on quit. Leave this off to preserve the local resolution. It uses existing display modes and does not install a virtual display driver. For a single command-line run use `--match-display`.
+
+#### Linux
+
+See [the X11 setup guide](docs/linux.md) for the required FFmpeg and input tools, testing and limitations. Run `bash host/packaging/linux/build-archive.sh build` to make amd64 and arm64 archives.
+
+### Using the browser viewer
+
+- **Quality → Auto** adjusts the bitrate, frame rate and resolution limits during a session. Manual choices remain available. **Fit** keeps the full desktop visible. **Fill** crops the edges without stretching the picture.
+- **Stats** shows the network path, round trip, encode and decode time, current loss and frame delivery. See [performance checks](docs/streaming.md) for the limits and benchmarks.
+- **Controller** maps a gamepad to keyboard and mouse input. Windows can also present a virtual controller if a compatible driver is already installed. [Controller setup](docs/gamepad.md) explains the restrictions. **Consoles** offers a local controller test and shortcuts for official Remote Play clients. OpenDesk only pairs computers.
 
 ### Hosted on Cloudflare
 

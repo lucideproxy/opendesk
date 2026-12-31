@@ -12,9 +12,9 @@ export function Hero({ site }: { site: SiteConfig }) {
     <section className="hero" aria-labelledby="hero-title">
       <div className="hero-words shell">
         <h1 id="hero-title">
-          Your Mac, <span>in a browser tab</span>
+          Your desktop, <span>in a browser tab</span>
         </h1>
-        <p>Free, open-source remote desktop for your own computers</p>
+        <p>Free, open-source remote desktop for Windows, macOS and Linux</p>
         <div className="hero-actions">
           <a href="#self-host" className={buttonClass({ variant: "primary", size: "lg" })}>
             Host it yourself

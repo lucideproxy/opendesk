@@ -38,9 +38,14 @@ Each operating system implements the interfaces in `host/internal/media`, `host/
 - `Close` unplugs the controller. The driver also unplugs it when the host's process ends, so a crash leaves nothing behind.
 - The session opens a controller only for a viewer that may control the computer and asked for one, and it puts the controller back to neutral after 500 ms without a packet.
 
-## Virtual monitor
+## Matching the viewer
 
-- `VirtualMonitor` returns `errors.ErrUnsupported` when the platform can't create one. The settings window then leaves the option out.
+`DisplayFitter` lets a controlling viewer request a display size. Platforms that return `errors.ErrUnsupported` omit the setting. Size changes settle for 200 ms and are applied at most every two seconds.
+
+On Windows, **Match resolution** uses the primary display. The host converts the viewer size to physical pixels, prefers a similar aspect ratio and checks that Windows accepts the mode. It keeps orientation, color depth and refresh rate within the available modes. A view-only session cannot trigger a change. After a manual change OpenDesk leaves the selection alone. The recovery file `display.json` records the original, confirmed and pending modes in the host configuration directory. If the app exits unexpectedly, restart OpenDesk to retry restoration.
+
+### Mac virtual monitor
+
 - Capture, the cursor and input have to agree on which display is shared, so on a Mac all three ask the same `Shared` value.
 - The monitor exists while someone watches and for 15 seconds after, so a reconnect finds its windows where they were. Turning the setting off or quitting removes it at once.
 - It refreshes 120 times a second, or 60 on a Mac that refuses that, so a viewer can choose 120 fps.

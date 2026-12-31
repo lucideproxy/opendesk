@@ -1,0 +1,48 @@
+# Streaming quality and measurements
+
+## Set the picture
+
+New dashboard sessions start on **Auto**. The initial limits are 60 fps and 20 Mbps. Auto can lower them to 720p at 30 fps and 2 Mbps during sustained loss, buffering or overload. It waits for recovery before raising the limits. A still desktop can recover its detail without producing 60 different frames each second. The host's WebRTC congestion controller continues to choose the actual sending rate.
+
+A fast browser display with spare capacity can try 120 fps at up to 50 Mbps. Auto avoids this step when the current picture is larger than 1920 × 1080 in area, because the host would lower its resolution. The monitor, host and browser all need to keep up. A 60 Hz monitor cannot produce 120 different desktop refreshes a second.
+
+Editing any stream limit switches to **Manual**. Existing manual settings survive an upgrade. **Automatic** resolution lets the host reduce the picture under load, including when only the bitrate has been changed. **Native** requests the host's current size, subject to a maximum area of 3840 × 2160 and a maximum side of 4096 pixels. A fixed resolution can reduce the highest achievable frame rate.
+
+**Fit** shows the whole picture. **Fill** crops the edges. Neither mode changes the host display. On a Mac, the optional virtual monitor provides a separate desktop. On Windows, **Match resolution** changes the primary display temporarily to an existing mode. Leave it off when someone else is using the same screen.
+
+## Read the stats
+
+- **Round trip** measures the time for a ping and reply over the control channel. It excludes display scanout and most of the video pipeline.
+- **Host output**, **Frame rate** and **Rendered** describe the frames sent by the host, decoded by the viewer and rendered by the browser. Some browsers omit the rendered count. A large sustained difference during motion is worth investigating.
+- **Lost packets** is cumulative for the current stream. **Recent loss** and **Frame drops** use changes since the previous sample. Older browsers can omit these counters.
+- **Buffer**, **Encode** and **Decode** show average time spent at different stages. Avoid adding them to the round trip to estimate input latency. Measure input to screen separately.
+- **Bitrate** is actual video traffic. A steady screen can need very little bandwidth. Compare the same moving scene at the same resolution, refresh rate, route and bitrate cap.
+- **Path** shows the selected WebRTC candidate pair. A network that cannot establish a direct path may need a relay. A connection needs both a working transport and an open control channel.
+
+## Reproduce measurements
+
+Run these from `host` on the machine being measured. The synthetic tests use a generated image. They measure the local video path, excluding the network and viewer. Run on an otherwise idle machine, repeat and compare median, p95 and dropped frames.
+
+### Mac
+
+```sh
+go test -run '^$' -bench 'EncodeLatency|HighRefreshLatency' -benchtime=240x -count=2 ./internal/media/darwin
+```
+
+### Windows
+
+Run in PowerShell from the local Windows session. The first two commands use synthetic frames. GPU submission can return before work finishes, so compare total times as well as encoding times.
+
+```powershell
+go test -run '^$' -bench 'HardwareEncoders|Conversion' -benchtime=240x -count=2 ./internal/media/windows
+go test -run '^$' -bench 'PauseBetweenPolls' ./internal/media/encoding
+```
+
+The next two commands **capture the active desktop**. Use a test session with no private material on screen. The first compares encoding with no capture, blocking capture and capture that yields to the encoder. The second needs steady motion on every display refresh. It compares delivery against the updates the monitor could provide. A slow display can cause the high-refresh test to skip.
+
+```powershell
+go test -tags screencapture -run '^$' -bench EncodingBesideTheCapture -benchtime=240x ./internal/media/windows
+go test -tags screencapture -run '^TestLiveFramePacing$' -count=1 -v ./internal/media/windows
+```
+
+For browser measurements run `bun run e2e --server selfhost --project latency` from the repository root. The local test uses a moving pattern. Record the path and whether a real display or generated frames were used before comparing results.
