@@ -103,7 +103,9 @@ struct ViewerControls: View {
     HStack(spacing: 10) {
       HStack(spacing: 0) {
         if !viewer.session.isViewOnly {
-          Button { isTyping = true } label: {
+          Button {
+            isTyping = true
+          } label: {
             Image(systemName: "keyboard").controlFace()
           }
           .accessibilityLabel("Keyboard")

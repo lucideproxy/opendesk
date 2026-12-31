@@ -20,7 +20,8 @@ final class ViewerPreferences {
 
   init(defaults: UserDefaults = .standard) {
     self.defaults = defaults
-    let saved = defaults.data(forKey: Self.key)
+    let saved =
+      defaults.data(forKey: Self.key)
       .flatMap { try? JSONDecoder().decode(Saved.self, from: $0) } ?? Saved()
     pointerMode = PointerMode(rawValue: saved.pointerMode) ?? .touch
     quality = saved.quality

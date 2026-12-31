@@ -5,7 +5,10 @@ struct KeyRow: View {
   static let height: CGFloat = 48
   static let room: CGFloat = height + 16
 
-  private enum Face { case symbol(String), word(String) }
+  private enum Face {
+    case symbol(String)
+    case word(String)
+  }
 
   let viewer: Viewer
   @Binding var isTyping: Bool
@@ -45,7 +48,9 @@ struct KeyRow: View {
       .frame(maxWidth: 560)
       .glassEffect(.regular.interactive(), in: .capsule)
       .glassEffectID("controls", in: glass)
-      Button { isTyping = false } label: {
+      Button {
+        isTyping = false
+      } label: {
         Image(systemName: "keyboard.chevron.compact.down").controlFace()
       }
       .accessibilityLabel("Hide keyboard")

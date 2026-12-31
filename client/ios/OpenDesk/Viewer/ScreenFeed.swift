@@ -1,7 +1,7 @@
 import AVFoundation
+import Observation
 import OpenDeskKit
 import OpenDeskRTC
-import Observation
 import Synchronization
 
 @Observable

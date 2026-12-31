@@ -18,7 +18,11 @@ final class FakeSocket: SignalingSocket {
   }
 
   func send(_ text: String) {
-    if text == "ping" { pings += 1 } else if let json = try? JSONValue(text: text) { sent.append(json) }
+    if text == "ping" {
+      pings += 1
+    } else if let json = try? JSONValue(text: text) {
+      sent.append(json)
+    }
   }
 
   func close() {

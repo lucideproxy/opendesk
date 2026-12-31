@@ -118,7 +118,8 @@ enum MessageCoding {
   static func encode(_ type: String, _ payload: some Encodable) throws -> String {
     let encoder = JSONEncoder()
     encoder.outputFormatting = .withoutEscapingSlashes
-    return String(decoding: try encoder.encode(Outgoing(type: type, payload: payload)), as: UTF8.self)
+    return String(
+      decoding: try encoder.encode(Outgoing(type: type, payload: payload)), as: UTF8.self)
   }
 }
 

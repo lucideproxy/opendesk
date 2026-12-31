@@ -71,7 +71,8 @@ public final class ScreenKeyboard {
   }
 
   private func type(_ text: String) {
-    if !modifiers.isEmpty, text.count == 1, let chord = text.first.flatMap(KeyStroke.init(typing:)) {
+    if !modifiers.isEmpty, text.count == 1, let chord = text.first.flatMap(KeyStroke.init(typing:))
+    {
       stroke(chord)
       startOver()
       return

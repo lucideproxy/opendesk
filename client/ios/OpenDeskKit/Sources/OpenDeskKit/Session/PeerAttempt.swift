@@ -261,7 +261,8 @@ final class PeerAttempt {
     case .candidate(let candidate): shareLocal(candidate)
     case .controlOpened: onControlOpened()
     case .controlClosed: expectDrop(within: timing.endReasonGrace)
-    case .control(let text): if let message = try? ControlFromHost(text: text) { onControl(message) }
+    case .control(let text):
+      if let message = try? ControlFromHost(text: text) { onControl(message) }
     case .pointer(let data): if let packet = PointerPacket(data) { onPointer(packet) }
     }
   }

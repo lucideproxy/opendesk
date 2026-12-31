@@ -17,7 +17,8 @@ struct DevicePage: View {
   var body: some View {
     FlatList {
       Section {
-        LabeledContent("Added", value: device.createdAt.formatted(date: .abbreviated, time: .omitted))
+        LabeledContent(
+          "Added", value: device.createdAt.formatted(date: .abbreviated, time: .omitted))
         VStack(alignment: .leading, spacing: 6) {
           Text("Fingerprint")
           Text(device.key.fingerprint)

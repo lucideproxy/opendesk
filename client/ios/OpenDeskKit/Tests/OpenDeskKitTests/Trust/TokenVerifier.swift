@@ -14,9 +14,10 @@ struct TokenVerifier {
     let parts = token.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
     guard parts.count == 3, let signature = Signature(parts[2]),
       let header = Self.fields(parts[0]), let claims = Self.fields(parts[1]),
-      header == .object([
-        "alg": .string("EdDSA"), "typ": .string("opendesk-\(kind)+jwt"),
-      ]),
+      header
+        == .object([
+          "alg": .string("EdDSA"), "typ": .string("opendesk-\(kind)+jwt"),
+        ]),
       issuer.verifies(signature, of: "\(parts[0]).\(parts[1])")
     else { return false }
     return claims.string("iss") == issuer.text && claims.string("aud") == audience
