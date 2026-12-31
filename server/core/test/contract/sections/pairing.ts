@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { signHostToken, verifyClaimProof, verifyHostProof } from "@opendesk/grants";
+import { proveClaim, signHostToken, verifyClaimProof, verifyHostProof } from "@opendesk/grants";
 import {
   ClaimPairingResponse,
   LookupPairingResponse,
@@ -36,6 +36,36 @@ function claimsOf(host: Host) {
 
 export const pairingSection: Section = ({ describe, test }, server) => {
   describe("pairing", () => {
+    test("a different account cannot register or approve on behalf of the displayed user", async () => {
+      const { client, key, kind } = await createDeviceUser(server());
+      const host = await createHost(server());
+      const { pairingId, pollToken } = await openPairing(host);
+      const expectedUserId = "another-account";
+      const device = { proof: await proofOf(key), label: "Reassigned" };
+      const before = (await client.get("/api/devices")).body;
+      expectError(
+        await client.post("/api/devices", { expectedUserId, device }),
+        401,
+        "unauthorized",
+      );
+      assert.deepEqual((await client.get("/api/devices")).body, before);
+      expectError(
+        await client.post("/api/pairings/lookup", { expectedUserId, lookup: host.code.lookup }),
+        401,
+        "unauthorized",
+      );
+      const issuer = { issuerKey: key.publicKey, issuerKind: kind };
+      const claimProof = await proveClaim(host.code, { ...host.identity, ...issuer });
+      const claim = { ...issuer, claimProof };
+      expectError(
+        await client.post(`/api/pairings/${pairingId}/claim`, { expectedUserId, claim }),
+        401,
+        "unauthorized",
+      );
+      const pending = expectBody(await poll(host, pairingId, pollToken), 200, PairingStatus);
+      assert.equal(pending.status, "pending");
+    });
+
     test("carries both proofs between the host and the claimer", async () => {
       const issuer = await createDeviceUser(server());
       const host = await createHost(server());
