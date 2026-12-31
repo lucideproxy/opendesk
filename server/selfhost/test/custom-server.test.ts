@@ -18,6 +18,7 @@ async function withServer(
   const root = await temporaryFolder();
   const settings = readSettings({
     PUBLIC_ORIGIN,
+    SERVER_NAME: "Desk test",
     AUTH_SECRET: "custom-server-test-secret-0123456789abcdef",
     HOST: "127.0.0.1",
     PORT: "0",
@@ -84,7 +85,7 @@ describe("custom Bun server", () => {
       },
     };
     await withServer({ mailer }, async (url) => {
-      expect(await (await fetch(`${url}/app`)).text()).toContain("OpenDesk contract dashboard");
+      expect(await (await fetch(`${url}/app`)).text()).toContain("<title>Desk test</title>");
       expect(await (await fetch(`${url}/api/config`)).json()).toMatchObject({ email: true });
       const post = (path: string, body: unknown) =>
         fetch(`${url}/api/auth/${path}`, {
