@@ -29,6 +29,7 @@ type Keeper struct {
 	monitor    Monitor
 	shown      Size
 	rearranged time.Time
+	retries    int
 }
 
 func NewKeeper(config Config) *Keeper {

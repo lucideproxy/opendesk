@@ -86,7 +86,9 @@ func TestAFailedResizeKeepsTheResolutionWithoutFlicker(t *testing.T) {
 	onPC(t, func(t *testing.T, pc *rig) {
 		opened := pc.open(t, laptop)
 		pc.change(func() { pc.failure = errRefused })
-		must(t, opened.Resize(tablet))
+		if err := opened.Resize(tablet); !errors.Is(err, errRefused) {
+			t.Fatalf("resize: %v", err)
+		}
 		pc.expect(t, forLaptop, "show 1440x900")
 		pc.change(func() { pc.failure = nil })
 		must(t, opened.Close())
@@ -150,7 +152,9 @@ func TestADisplaySomebodyElseUsesIsPutBackOnceItReturns(t *testing.T) {
 	onPC(t, func(t *testing.T, pc *rig) {
 		opened := pc.open(t, laptop)
 		pc.change(func() { pc.away = ErrAway })
-		must(t, opened.Resize(tablet))
+		if err := opened.Resize(tablet); !errors.Is(err, ErrAway) {
+			t.Fatalf("resize: %v", err)
+		}
 		began := time.Now()
 		if err := opened.Close(); !errors.Is(err, ErrAway) {
 			t.Fatalf("closed with %v", err)
@@ -263,6 +267,49 @@ func TestADamagedRecordDoesNotStopMatching(t *testing.T) {
 		pc.Recover()
 		opened := pc.open(t, laptop)
 		must(t, opened.Close())
+		pc.expect(t, native, "show 1440x900", "put back 1920x1080")
+		pc.expectRecord(t, false)
+	})
+}
+
+func TestRecoveryDuringASecondSwitch(t *testing.T) {
+	for _, after := range []bool{false, true} {
+		onPC(t, func(t *testing.T, pc *rig) {
+			pc.open(t, laptop)
+			pc.changes[desk].Pending = forTablet
+			must(t, pc.persist())
+			if after {
+				pc.shown[desk] = forTablet
+			}
+			pc.restart()
+			pc.Recover()
+			pc.expect(t, native, "show 1440x900", "put back 1920x1080")
+			pc.expectRecord(t, false)
+		})
+	}
+}
+
+func TestUnconfirmedRestoreKeepsTheRecord(t *testing.T) {
+	onPC(t, func(t *testing.T, pc *rig) {
+		opened := pc.open(t, laptop)
+		pc.applying = func() { pc.away = ErrAway }
+		if err := opened.Close(); !errors.Is(err, ErrAway) {
+			t.Fatalf("close: %v", err)
+		}
+		pc.expectRecord(t, true)
+		pc.change(func() { pc.away = nil })
+		time.Sleep(2 * retryPause)
+		pc.expect(t, native, "show 1440x900", "put back 1920x1080")
+		pc.expectRecord(t, false)
+	})
+}
+
+func TestARefreshRateChangeIsNotConfirmed(t *testing.T) {
+	onPC(t, func(t *testing.T, pc *rig) {
+		pc.becomes[forLaptop] = at(1440, 900, 30)
+		if _, err := pc.Open(laptop); err == nil {
+			t.Fatal("accepted a move to half the refresh rate")
+		}
 		pc.expect(t, native, "show 1440x900", "put back 1920x1080")
 		pc.expectRecord(t, false)
 	})

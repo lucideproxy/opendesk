@@ -1,12 +1,13 @@
 package matching
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/lucideproxy/opendesk/host/internal/display"
 )
 
-func (c *change) isMade() bool { return !c.Shown.LooksLike(c.Original) }
+func (c *change) isMade() bool { return c.Pending != (Mode{}) || !c.Shown.Matches(c.Original) }
 
 func (m *Matcher) fit(target *activeChange, size display.Size) error {
 	offered, err := m.system.Modes(target.Screen)
@@ -29,27 +30,25 @@ func (m *Matcher) show(target *activeChange, mode Mode) error {
 	if mode == target.Original {
 		apply = m.system.PutBack
 	}
-	target.Shown = mode
-	if target.isMade() {
+	target.Pending = mode
+	if mode != target.Original {
 		if err := m.persist(); err != nil {
-			target.Shown = before
+			target.Pending = Mode{}
 			return fmt.Errorf("save the original display mode: %w", err)
 		}
 	}
 	defer m.save()
 	failure := apply(target.Screen, mode)
 	now, err := m.system.Current(target.Screen)
-	switch {
-	case err == nil:
-		target.Shown = now
-	case failure != nil:
-		target.Shown = before
+	if err != nil {
+		return fmt.Errorf("verify display mode after the change: %w", errors.Join(failure, err))
 	}
+	target.Shown, target.Pending = now, Mode{}
 	m.noteSaved(target)
 	if failure != nil {
 		return fmt.Errorf("change the resolution to %v: %w", mode, failure)
 	}
-	if !target.Shown.LooksLike(mode) {
+	if !target.Shown.Matches(mode) {
 		return fmt.Errorf("the display shows %v instead of %v", target.Shown, mode)
 	}
 	m.log.Info("changed the resolution", "from", before, "to", target.Shown)
@@ -64,8 +63,10 @@ func (m *Matcher) undo(target *activeChange) error {
 		}
 		if touched {
 			m.log.Info("not putting the resolution back because somebody changed it")
-		} else if err := m.show(target, target.Original); err != nil {
-			return err
+		} else if target.isMade() {
+			if err := m.show(target, target.Original); err != nil {
+				return err
+			}
 		}
 	}
 	delete(m.changes, target.Screen)
@@ -77,6 +78,13 @@ func (m *Matcher) isTouched(target *activeChange) (bool, error) {
 	now, err := m.system.Current(target.Screen)
 	if err != nil {
 		return false, fmt.Errorf("read the resolution: %w", err)
+	}
+	if target.Pending != (Mode{}) {
+		if now.LooksLike(target.Pending) {
+			target.Shown = now
+		}
+		target.Pending = Mode{}
+		m.save()
 	}
 	if !now.LooksLike(target.Shown) {
 		return true, nil

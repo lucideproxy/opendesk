@@ -39,4 +39,8 @@ func (m Mode) LooksLike(other Mode) bool {
 	return m == other
 }
 
+func (m Mode) Matches(other Mode) bool {
+	return m.LooksLike(other) && distance(m.Hertz, other.Hertz) <= hertzTolerance
+}
+
 func (m Mode) String() string { return fmt.Sprintf("%dx%d at %d Hz", m.Width, m.Height, m.Hertz) }

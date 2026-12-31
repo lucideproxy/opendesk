@@ -78,9 +78,9 @@ func (Screens) Show(screen matching.Screen, mode matching.Mode) error {
 }
 
 func (s Screens) PutBack(screen matching.Screen, mode matching.Mode) error {
-	if saved, err := s.Saved(screen); err == nil && saved.LooksLike(mode) {
+	if saved, err := s.Saved(screen); err == nil && saved.Matches(mode) {
 		if err := applySaved(screen.Device); err == nil {
-			if now, err := s.Current(screen); err == nil && now.LooksLike(mode) {
+			if now, err := s.Current(screen); err == nil && now.Matches(mode) {
 				return nil
 			}
 		}

@@ -27,14 +27,19 @@ func (v *Visitor) Fit(viewport Size) {
 	k := v.keeper
 	k.lock.Lock()
 	defer k.lock.Unlock()
-	size := Fit(viewport)
+	size := viewport
+	if !k.config.NeedsSize {
+		size = Fit(viewport)
+	} else if size.Width < 1 || size.Height < 1 {
+		return
+	}
 	if !v.mayResize || v.left || v.sized && size == k.wanted {
 		return
 	}
 	if v.sized {
 		k.quietAt = time.Now().Add(settlePeriod)
 	}
-	v.sized, k.wanted = true, size
+	v.sized, k.wanted, k.retries = true, size, 0
 	k.disturb()
 }
 

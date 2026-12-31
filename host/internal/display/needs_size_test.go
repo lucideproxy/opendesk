@@ -28,7 +28,7 @@ func TestARealDisplayIsOnlyFittedToASizeSomebodySent(t *testing.T) {
 
 		silent.Fit(portrait)
 		silent.Ready(t.Context())
-		mac.expect(t, "create 800x1732")
+		mac.expect(t, "create 390x844")
 	})
 }
 
@@ -38,7 +38,7 @@ func TestARealDisplayGoesBackWhileSomebodyOnlyWatches(t *testing.T) {
 		keeper.NewVisitor(false).Enter()
 		controlling.Leave()
 		time.Sleep(lingerPeriod - time.Millisecond)
-		mac.expect(t, "create 800x1732")
+		mac.expect(t, "create 390x844")
 		time.Sleep(time.Millisecond)
 		mac.expect(t, "remove")
 	})
@@ -51,7 +51,7 @@ func TestALeavingWatcherDoesNotDelayARealDisplay(t *testing.T) {
 		watching.Enter()
 		controlling.Leave()
 		time.Sleep(lingerPeriod / 2)
-		mac.expect(t, "create 800x1732")
+		mac.expect(t, "create 390x844")
 		watching.Leave()
 		time.Sleep(lingerPeriod/2 - time.Millisecond)
 		mac.expect(t)
@@ -78,4 +78,22 @@ func TestTheReasonForAnUnfittedScreenIsTheFittersOwn(t *testing.T) {
 			enterWith(t, keeper, portrait)
 			mac.expectProblems(t, errRefused)
 		})
+}
+
+func TestRealModesKeepExactViewportsAndRetryTemporaryFailures(t *testing.T) {
+	withRealDisplay(t, func(t *testing.T, keeper *Keeper, mac *fakeMac) {
+		visitor := enterWith(t, keeper, Size{Width: 3840, Height: 2160})
+		mac.expect(t, "create 3840x2160")
+		mac.change(func() { mac.resizeErr = errRefused })
+		visitor.Fit(Size{Width: 1280, Height: 720})
+		time.Sleep(resizeInterval + rearrangeTime + time.Millisecond)
+		mac.expect(t, "stuck")
+		mac.change(func() { mac.resizeErr = nil })
+		time.Sleep(time.Minute)
+		mac.expect(t, "resize 1280x720")
+		mac.change(func() { mac.resizeErr = errRefused })
+		visitor.Fit(Size{Width: 3440, Height: 1440})
+		time.Sleep(time.Minute)
+		mac.expect(t, "stuck", "stuck", "stuck", "stuck")
+	})
 }

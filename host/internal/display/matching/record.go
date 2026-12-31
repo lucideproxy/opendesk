@@ -13,6 +13,7 @@ type change struct {
 	Scale    float64 `json:"scale"`
 	Original Mode    `json:"original"`
 	Shown    Mode    `json:"shown"`
+	Pending  Mode    `json:"pending,omitzero"`
 	Saved    Mode    `json:"saved"`
 }
 

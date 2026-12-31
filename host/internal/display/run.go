@@ -8,6 +8,7 @@ import (
 const (
 	lingerPeriod   = 15 * time.Second
 	resizeInterval = 2 * time.Second
+	resizeRetries  = 3
 )
 
 func (k *Keeper) Run(ctx context.Context) {
@@ -91,13 +92,27 @@ func (k *Keeper) create() {
 		return
 	}
 	k.config.Log.Info("following the viewer's size", "width", size.Width, "height", size.Height)
-	k.monitor, k.shown, k.rearranged = monitor, size, time.Now()
+	k.monitor, k.shown, k.rearranged, k.retries = monitor, size, time.Now(), 0
 	k.explain(nil)
 }
 
 func (k *Keeper) resize() {
 	size := k.wantedSize()
 	if err := k.monitor.Resize(size); err != nil {
+		if k.config.NeedsSize {
+			k.lock.Lock()
+			defer k.lock.Unlock()
+			k.config.Log.Warn("could not fit the display", "error", err)
+			k.rearranged = time.Now()
+			if k.wanted == size {
+				k.retries++
+				if k.retries > resizeRetries {
+					k.shown = size
+					k.explain(k.config.Unavailable)
+				}
+			}
+			return
+		}
 		k.config.Log.Warn("starting over because the screen could not be resized", "error", err)
 		k.remove()
 		return
@@ -105,7 +120,8 @@ func (k *Keeper) resize() {
 	k.config.Log.Info("following the viewer's size", "width", size.Width, "height", size.Height)
 	k.lock.Lock()
 	defer k.lock.Unlock()
-	k.shown, k.rearranged = size, time.Now()
+	k.shown, k.rearranged, k.retries = size, time.Now(), 0
+	k.explain(nil)
 }
 
 func (k *Keeper) remove() {

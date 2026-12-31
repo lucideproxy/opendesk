@@ -29,13 +29,13 @@ func (f *match) Resize(size display.Size) error {
 	touched, err := f.isTouched()
 	switch {
 	case err != nil:
-		m.log.Warn("kept the resolution because the display can't be read", "error", err)
+		return err
 	case touched:
 		f.leftAlone = true
 		m.log.Info("leaving the display alone because somebody changed it")
 	default:
 		if err := m.fit(f.change, size); err != nil {
-			m.log.Warn("kept the resolution because it can't be changed", "error", err)
+			return err
 		}
 	}
 	return nil

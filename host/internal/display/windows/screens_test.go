@@ -5,6 +5,7 @@ package windows
 import (
 	"errors"
 	"log/slog"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -100,12 +101,13 @@ func TestImpossibleModesAreRefusedWithoutShowingThem(t *testing.T) {
 }
 
 func TestLiveMatching(t *testing.T) {
-	if os.Getenv(liveVariable) == "" {
+	if os.Getenv(liveVariable) != "1" {
 		t.Skipf("set %s=1 to change the resolution of the main display for a few seconds", liveVariable)
 	}
 	screen, before := sharedScreen(t)
 	matcher := matching.New(Screens{}, filepath.Join(t.TempDir(), "display.json"), slog.Default())
-	opened, err := matcher.Open(display.Size{Width: 1024, Height: 768})
+	size := alternateSize(t, screen, before)
+	opened, err := matcher.Open(size)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,8 +118,40 @@ func TestLiveMatching(t *testing.T) {
 	if readErr != nil {
 		t.Fatal(readErr)
 	}
-	t.Logf("showed %v", during)
-	if after, err := (Screens{}).Current(screen); err != nil || !after.LooksLike(before) {
+	expected := before
+	expected.Width, expected.Height = during.Width, during.Height
+	if during.LooksLike(before) || !during.Matches(expected) {
+		t.Errorf("switched from %v to %v, expected a different resolution at the original refresh rate", before, during)
+	}
+	if after, err := (Screens{}).Current(screen); err != nil || !after.Matches(before) {
 		t.Fatalf("shows %v, %v afterwards, want %v", after, err, before)
 	}
+}
+
+func alternateSize(t *testing.T, screen matching.Screen, before matching.Mode) display.Size {
+	t.Helper()
+	system := Screens{}
+	_, scale, err := system.Shared()
+	if err != nil {
+		t.Fatal(err)
+	}
+	modes, err := system.Modes(screen)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range modes {
+		expected := before
+		expected.Width, expected.Height = m.Width, m.Height
+		if m.Width < 1024 || m.Height < 720 || !m.Matches(expected) || m.LooksLike(before) {
+			continue
+		}
+		if math.Abs(math.Log(float64(before.Width)/float64(m.Width))) < 0.2 && math.Abs(math.Log(float64(before.Height)/float64(m.Height))) < 0.2 {
+			continue
+		}
+		if system.Check(screen, m) == nil {
+			return display.Size{Width: int(math.Round(float64(m.Width) / scale)), Height: int(math.Round(float64(m.Height) / scale))}
+		}
+	}
+	t.Skip("no suitable alternative resolution at the original refresh rate")
+	return display.Size{}
 }
