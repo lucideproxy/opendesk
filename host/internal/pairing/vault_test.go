@@ -194,20 +194,31 @@ func TestStartAtLoginIsAskedOnce(t *testing.T) {
 	}
 }
 
-func TestTheVirtualMonitorSettingIsRemembered(t *testing.T) {
-	vault, _ := newVault(t)
-	if enabled, err := vault.VirtualMonitor(); err != nil || enabled {
-		t.Fatalf("starts as %v, %v", enabled, err)
-	}
-	if err := vault.SetVirtualMonitor(true); err != nil {
-		t.Fatal(err)
-	}
-	pairVault(t, vault, newIssuer())
-	if first, err := vault.AskOnceAboutStartAtLogin(); err != nil || !first {
-		t.Fatalf("start at login is %v, %v", first, err)
-	}
-	if enabled, err := vault.VirtualMonitor(); err != nil || !enabled {
-		t.Fatalf("became %v, %v", enabled, err)
+func TestSettingsAreOffUntilChosenAndThenRemembered(t *testing.T) {
+	for name, setting := range map[string]struct {
+		read func(*Vault) (bool, error)
+		save func(*Vault, bool) error
+	}{
+		"virtual monitor": {(*Vault).VirtualMonitor, (*Vault).SetVirtualMonitor},
+		"sound sharing":   {(*Vault).SoundSharing, (*Vault).SetSoundSharing},
+	} {
+		vault, _ := newVault(t)
+		if enabled, err := setting.read(vault); err != nil || enabled {
+			t.Fatalf("%s starts as %v, %v", name, enabled, err)
+		}
+		if err := setting.save(vault, true); err != nil {
+			t.Fatal(err)
+		}
+		pairVault(t, vault, newIssuer())
+		if first, err := vault.AskOnceAboutStartAtLogin(); err != nil || !first {
+			t.Fatalf("start at login is %v, %v", first, err)
+		}
+		if enabled, err := setting.read(vault); err != nil || !enabled {
+			t.Fatalf("%s became %v, %v", name, enabled, err)
+		}
+		if settings, err := vault.folder.Load(); err != nil || settings.VirtualMonitor && settings.SoundSharing {
+			t.Fatalf("%s also changed another setting: %+v, %v", name, settings, err)
+		}
 	}
 }
 
@@ -221,12 +232,17 @@ func TestSettingsChangedAtOnceAreAllKept(t *testing.T) {
 			}
 		})
 		group.Go(func() {
+			if err := vault.SetSoundSharing(true); err != nil {
+				t.Error(err)
+			}
+		})
+		group.Go(func() {
 			if _, err := vault.AskOnceAboutStartAtLogin(); err != nil {
 				t.Error(err)
 			}
 		})
 		group.Wait()
-		if settings, err := vault.folder.Load(); err != nil || !settings.VirtualMonitor || !settings.StartAtLoginAsked {
+		if settings, err := vault.folder.Load(); err != nil || !settings.VirtualMonitor || !settings.SoundSharing || !settings.StartAtLoginAsked {
 			t.Fatalf("kept %+v, %v", settings, err)
 		}
 		if err := vault.Reset(); err != nil {

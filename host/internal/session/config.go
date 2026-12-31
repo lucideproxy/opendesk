@@ -19,6 +19,7 @@ type Problem int
 const (
 	ProblemScreen Problem = iota
 	ProblemInput
+	ProblemSound
 )
 
 type Config struct {

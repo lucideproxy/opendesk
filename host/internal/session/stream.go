@@ -64,6 +64,8 @@ func (a *attempt) reportInput(err error) {
 	}
 }
 
+func (a *attempt) reportSound(err error) { a.config.OnProblem(ProblemSound, err) }
+
 func (a *attempt) captureScreen() error {
 	a.monitor.Enter()
 	defer a.monitor.Leave()

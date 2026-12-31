@@ -85,7 +85,7 @@ func settings() []Sample {
 		},
 	}
 	crowded := paired
-	crowded.CanUseVirtualMonitor, crowded.Access = true, nil
+	crowded.CanUseVirtualMonitor, crowded.CanShareSound, crowded.Access = true, true, nil
 	for index := range 12 {
 		crowded.Access = append(crowded.Access, tray.Access{
 			ID: fmt.Sprint(index), Name: fmt.Sprintf("Browser %d", index+1), Fingerprint: "AB12 CD34 EF56 7890", AddedAt: added,

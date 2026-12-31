@@ -39,6 +39,7 @@ func (r *Recorder) Effects(words panel.Words) panel.Effects {
 			SetStartAtLogin:   func(on bool) { r.Record("start at login " + strconv.FormatBool(on)) },
 			CheckStartAtLogin: record("check start at login"),
 			SetVirtualMonitor: func(on bool) { r.Record("virtual monitor " + strconv.FormatBool(on)) },
+			SetSoundSharing:   func(on bool) { r.Record("sound sharing " + strconv.FormatBool(on)) },
 			Quit:              record("quit"),
 		},
 		Copy:    func(text string) { r.Record("copy " + text) },

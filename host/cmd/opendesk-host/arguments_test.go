@@ -104,10 +104,12 @@ func TestSoundIsSharedOnlyWhenAskedFor(t *testing.T) {
 			t.Errorf("%q parsed to %+v, %v", arguments, parsed, err)
 		}
 	}
-	if parsed, err := parse([]string{"--sound", "microphone"}, io.Discard); err == nil {
-		t.Errorf("parsed %+v", parsed)
+	for _, unknown := range []string{"microphone", ""} {
+		if parsed, err := parse([]string{"--sound", unknown}, io.Discard); err == nil {
+			t.Errorf("%q parsed to %+v", unknown, parsed)
+		}
 	}
-	if parsed, err := parseForApp(nil, io.Discard); err != nil || parsed.options.Sound != app.SoundOff {
+	if parsed, err := parseForApp(nil, io.Discard); err != nil || parsed.options.Sound != app.SoundAsSaved {
 		t.Errorf("the app parsed %+v, %v", parsed, err)
 	}
 	if _, err := parseForApp([]string{"--sound", "system"}, io.Discard); !errors.Is(err, errAppTakesNoArg) {

@@ -18,7 +18,7 @@ var (
 	}
 	accessState = tray.State{
 		Status: tray.StatusReady, MachineName: "Studio PC", Server: paneltest.Server,
-		CanStartAtLogin: true, StartAtLogin: true, CanUseVirtualMonitor: true,
+		CanStartAtLogin: true, StartAtLogin: true, CanUseVirtualMonitor: true, CanShareSound: true,
 		Access: []tray.Access{{ID: "one", Name: "Tom & Ann's phone", Fingerprint: "AB12"}, {ID: "two", Name: "Laptop"}},
 	}
 )
@@ -94,7 +94,8 @@ func TestSettingsSwitchesShowOnlyWhatIsTrue(t *testing.T) {
 	a.tray.Update(changed)
 	a.click(a.settings(), "switch Start with Windows off")
 	a.click(a.settings(), "switch Match resolution off")
-	a.Expect(t, "start at login true", "virtual monitor true")
+	a.click(a.settings(), "switch Share sound off")
+	a.Expect(t, "start at login true", "virtual monitor true", "sound sharing true")
 }
 
 func TestClosingTheWindowLeavesTheAppRunning(t *testing.T) {

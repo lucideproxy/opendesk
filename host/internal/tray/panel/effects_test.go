@@ -91,7 +91,8 @@ func TestCommandsWithoutAnActionDoNothing(t *testing.T) {
 	state := tray.State{Access: []tray.Access{{ID: "1"}}}
 	for _, chosen := range []panel.Command{
 		panel.CommandPair, panel.CommandStartOver, panel.CommandUnpair, panel.CommandDisconnect,
-		panel.CommandRemoveAccess, panel.CommandDismissNotice, panel.CommandSetStartAtLogin, panel.CommandSetVirtualMonitor, panel.CommandQuit, panel.CommandNone,
+		panel.CommandRemoveAccess, panel.CommandDismissNotice, panel.CommandSetStartAtLogin, panel.CommandSetVirtualMonitor,
+		panel.CommandSetSoundSharing, panel.CommandQuit, panel.CommandNone,
 	} {
 		quiet.Perform(chosen, "1", state)
 	}

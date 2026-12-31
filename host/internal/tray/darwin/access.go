@@ -2,7 +2,10 @@
 
 package darwin
 
-import "github.com/lucideproxy/opendesk/host/internal/tray/panel"
+import (
+	"github.com/lucideproxy/opendesk/host/internal/tray"
+	"github.com/lucideproxy/opendesk/host/internal/tray/panel"
+)
 
 const (
 	commandAllowScreenRecording = panel.FirstSystemCommand + iota
@@ -17,12 +20,16 @@ const (
 
 type access struct{ screenRecording, accessibility bool }
 
-func (a access) missing() panel.Card {
+func (a access) missing(state tray.State) panel.Card {
 	var rows panel.Card
 	if !a.screenRecording {
+		purpose := "show this screen"
+		if state.SoundSharing {
+			purpose += " and share its sound"
+		}
 		rows = append(rows, panel.Block{
 			Kind: panel.KindRow, Text: "Screen Recording is off",
-			Detail:  "Needed to show this screen. Reopen OpenDesk after turning it on.",
+			Detail:  "Needed to " + purpose + ". Reopen OpenDesk after turning it on.",
 			Buttons: []panel.Button{{Title: "Turn On…", Command: commandAllowScreenRecording, Style: panel.StylePlain}},
 		})
 	}

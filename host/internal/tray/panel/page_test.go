@@ -261,6 +261,7 @@ func TestSettingsOfferOnlyWhatIsPossible(t *testing.T) {
 		}{
 			"Start at login":  {tray.State{CanStartAtLogin: true, StartAtLogin: enabled}, panel.CommandSetStartAtLogin},
 			"Virtual monitor": {tray.State{CanUseVirtualMonitor: true, VirtualMonitor: enabled}, panel.CommandSetVirtualMonitor},
+			"Share sound":     {tray.State{CanShareSound: true, SoundSharing: enabled}, panel.CommandSetSoundSharing},
 		} {
 			first := panel.SettingsPage(words, item.state).Cards[0][0]
 			if first.Kind != panel.KindSwitch || first.Text != title || first.On != enabled ||

@@ -10,6 +10,7 @@ type State struct {
 	Name              string `json:"name,omitempty"`
 	StartAtLoginAsked bool   `json:"startAtLoginAsked,omitempty"`
 	VirtualMonitor    bool   `json:"virtualMonitor,omitempty"`
+	SoundSharing      bool   `json:"soundSharing,omitempty"`
 }
 
 type Folder string

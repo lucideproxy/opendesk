@@ -93,7 +93,7 @@ func (r *testRig) start(t *testing.T) (stop func() error) {
 	t.Helper()
 	r.system.tray = &fakeTray{ready: make(chan struct{})}
 	host := NewHost(r.options, r.system)
-	host.retryDelay, r.host = r.retryDelay, host
+	host.retryDelay, r.host, host.systemSound = r.retryDelay, host, r.system.sound
 	host.tuneNetwork = func(settings *webrtc.SettingEngine) {
 		settings.SetIncludeLoopbackCandidate(true)
 		settings.SetIPFilter(func(ip net.IP) bool { return ip.IsLoopback() })

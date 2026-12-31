@@ -142,7 +142,7 @@ func TestLongTitlesStackTheButtons(t *testing.T) {
 
 func TestOnlySettingsAreDivided(t *testing.T) {
 	grid := pretendGrid(1, 0.5)
-	for name, want := range map[string]int{"settings": 2, "settings-crowded": 13, "ready": 0, "pairing": 0} {
+	for name, want := range map[string]int{"settings": 2, "settings-crowded": 14, "ready": 0, "pairing": 0} {
 		if got := len(ofKind(Page(sample(name), grid), KindDivider)); got != want {
 			t.Errorf("%s has %d dividers, want %d", name, got, want)
 		}

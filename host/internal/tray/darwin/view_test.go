@@ -22,7 +22,7 @@ func TestChoosingMenuItemsRunsTheirEffects(t *testing.T) {
 	target.effects = r.Effects(words)
 	state := tray.State{Status: tray.StatusConnected, ViewerName: "Zoë’s “Mac” \xff"}
 	target.Update(state)
-	items := panel.Menu(state, access{}.missing())
+	items := panel.Menu(state, access{}.missing(state))
 
 	var shown []string
 	onMain(func() {

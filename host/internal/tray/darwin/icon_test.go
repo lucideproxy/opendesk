@@ -10,7 +10,7 @@ import (
 )
 
 func iconOf(state tray.State, granted access) icon {
-	return iconFor(panel.SignalFor(state, granted.missing()))
+	return iconFor(panel.SignalFor(state, granted.missing(state)))
 }
 
 func TestNoticeMarksTheMenuBarInEveryStatus(t *testing.T) {

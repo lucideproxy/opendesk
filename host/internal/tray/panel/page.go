@@ -264,6 +264,14 @@ func generalCard(words Words, state tray.State) Card {
 			Buttons: []Button{{Command: CommandSetVirtualMonitor, Payload: strconv.FormatBool(!state.VirtualMonitor)}},
 		})
 	}
+	if state.CanShareSound {
+		content = append(content, Block{
+			Kind: KindSwitch, Text: "Share sound",
+			Detail:  "Lets viewers hear what " + words.ThisMachine + " plays, never its microphone.",
+			On:      state.SoundSharing,
+			Buttons: []Button{{Command: CommandSetSoundSharing, Payload: strconv.FormatBool(!state.SoundSharing)}},
+		})
+	}
 	server := Block{Kind: KindRow, Text: "Server", Detail: hostName(state.Server)}
 	if state.Server == "" {
 		server.Detail = "Not set"

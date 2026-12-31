@@ -65,7 +65,8 @@ folder instead of using the mouse and keyboard.
 
 --sound system lets a viewer listen to what this computer plays, never to its microphone. It is
 captured only while they have the sound turned on. A Mac needs the Screen Recording permission
-for it. --sound tone plays a made up tone instead.
+for it. --sound tone plays a made up tone instead. Without the flag there is no sound, whatever
+the settings of the installed app say.
 
 flags:
 `
@@ -96,7 +97,7 @@ func parseForApp(arguments []string, output io.Writer) (request, error) {
 		return request{options: app.Options{MenuOnly: true}}, errAppTakesNoArg
 	}
 	parsed, err := parse(nil, output)
-	parsed.options.MenuOnly = true
+	parsed.options.MenuOnly, parsed.options.Sound = true, app.SoundAsSaved
 	return parsed, err
 }
 

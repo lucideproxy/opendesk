@@ -25,6 +25,8 @@ const (
 	topicStartAtLogin
 	topicVirtualMonitor
 	topicSettings
+	topicSound
+	topicSoundSetting
 	topicCount
 )
 
@@ -45,6 +47,9 @@ type view struct {
 
 	canUseVirtualMonitor bool
 	virtualMonitor       bool
+
+	canShareSound bool
+	soundSharing  bool
 
 	problems [topicCount]error
 }
@@ -85,6 +90,7 @@ func (v *view) state() tray.State {
 		Problem: v.problem(), Access: accessList(v.issuers),
 		CanStartAtLogin: v.canStartAtLogin, StartAtLogin: v.startAtLogin,
 		CanUseVirtualMonitor: v.canUseVirtualMonitor, VirtualMonitor: v.virtualMonitor,
+		CanShareSound: v.canShareSound, SoundSharing: v.soundSharing,
 		Server: v.server, NeedsServer: v.started && v.server == "", CanChangeServer: v.canChangeServer(),
 		CanStartOver: v.canStartOver,
 	}

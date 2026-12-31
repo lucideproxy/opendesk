@@ -127,7 +127,7 @@ func (t *Tray) render() {
 		t.guide.Answered(err)
 	default:
 	}
-	missing := t.access().missing()
+	missing := t.access().missing(state)
 	t.surface.render(panel.Menu(state, missing), iconFor(panel.SignalFor(state, missing)))
 	t.guide.Review(state, missing)
 }

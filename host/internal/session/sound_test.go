@@ -286,20 +286,81 @@ func TestLocalSoundStopPreventsAutomaticReconnect(t *testing.T) {
 	sound.expect(t, 1, 0)
 }
 
-func TestMissingSoundDoesNotDisturbTheVideo(t *testing.T) {
+func TestMissingSoundIsReportedAndDoesNotDisturbTheVideo(t *testing.T) {
 	h, sound := startAudibleHost(t)
 	sound.failWith(audio.ErrPermission)
 	v := h.newViewer(t, "user-1")
 	v.connect()
 	v.turnSound(true)
 	sound.expect(t, 1, 0)
+	eventually(t, "the sound problem", h.hasProblem(ProblemSound, audio.ErrPermission))
 	v.awaitVideo()
 	v.expectAlive()
+	v.turnSound(false)
+	eventually(t, "the problem to clear", h.hasProblem(ProblemSound, nil))
+}
+
+func (v *testViewer) expectLost() {
+	v.t.Helper()
+	eventually(v.t, "the viewer to lose its connection", func() bool {
+		return v.peer.ConnectionState() == webrtc.PeerConnectionStateClosed
+	})
+}
+
+func TestNoLongerSharingSoundStopsItAtOnce(t *testing.T) {
+	h, sound := startAudibleHost(t)
+	v := h.newViewer(t, "user-1")
+	v.connect()
+	v.turnSound(true)
+	v.awaitSound()
+
+	h.manager.ShareSound(nil)
+	sound.expect(t, 1, 0)
+	v.expectLost()
+	v.request()
+	offer := v.offered()
+	if strings.Contains(offer.SDP, "m=audio") {
+		t.Fatalf("sound is still offered:\n%s", offer.SDP)
+	}
+	v.answer(offer)
+	v.awaitOpen()
+	v.turnSound(true)
+	v.awaitVideo()
+	v.expectSilence()
+	sound.expect(t, 1, 0)
+
+	h.manager.ShareSound(sound)
+	v.expectLost()
+	v.connect()
+	v.awaitVideo()
+	v.expectSilence()
+	v.turnSound(true)
+	v.awaitSound()
+	sound.expect(t, 2, 1)
+}
+
+func TestAnUnansweredOfferOfSoundIsWithdrawn(t *testing.T) {
+	h, sound := startAudibleHost(t)
+	v := h.newViewer(t, "user-1")
+	v.request()
+	offer := v.offered()
+	h.manager.ShareSound(nil)
+	v.answer(offer)
+	v.connect()
+	v.turnSound(true)
+	v.awaitVideo()
+	v.expectSilence()
+	sound.expect(t, 0, 0)
 }
 
 func runSound(t *testing.T, source audio.Source) *soundSender {
 	t.Helper()
-	sender, err := newSoundSender(source, slog.New(slog.DiscardHandler))
+	return runReportedSound(t, source, func(error) {})
+}
+
+func runReportedSound(t *testing.T, source audio.Source, report func(error)) *soundSender {
+	t.Helper()
+	sender, err := newSoundSender(source, report, slog.New(slog.DiscardHandler))
 	must(t, err)
 	go func() { _ = sender.run(t.Context()) }()
 	return sender
@@ -332,6 +393,33 @@ func TestSoundIsRetriedUntilTheDeviceIsBack(t *testing.T) {
 		sound.settle(t, 4, 0)
 		time.Sleep(2 * soundRetry)
 		sound.settle(t, 4, 0)
+	})
+}
+
+func TestASoundProblemLastsUntilTheSoundIsBack(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		noSpeakers, unplugged := errors.New("no speakers"), errors.New("the headphones were unplugged")
+		sound := &fakeSound{err: noSpeakers}
+		var problem atomic.Value
+		sender := runReportedSound(t, sound, func(err error) { problem.Store([]error{err}) })
+		expect := func(want error) {
+			t.Helper()
+			synctest.Wait()
+			if got := problem.Load().([]error)[0]; !errors.Is(got, want) {
+				t.Fatalf("reported %v, want %v", got, want)
+			}
+		}
+		sender.turn(true)
+		expect(noSpeakers)
+		sound.failWith(nil)
+		time.Sleep(soundRetry)
+		expect(noSpeakers)
+		time.Sleep(soundRetry)
+		expect(nil)
+		sound.disconnect(unplugged)
+		expect(unplugged)
+		sender.turn(false)
+		expect(nil)
 	})
 }
 

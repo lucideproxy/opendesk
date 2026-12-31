@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/lucideproxy/opendesk/host/internal/audio"
+	"github.com/lucideproxy/opendesk/host/internal/audio/tone"
 	"github.com/lucideproxy/opendesk/host/internal/autostart"
 	"github.com/lucideproxy/opendesk/host/internal/cursor"
 	"github.com/lucideproxy/opendesk/host/internal/display"
@@ -34,6 +36,7 @@ type fakeSystem struct {
 	settingOK error
 	monitors  *fakeMonitors
 	trayErr   error
+	soundErr  error
 }
 
 func newFakeSystem() *fakeSystem {
@@ -56,6 +59,13 @@ func (f *fakeSystem) Tray() (tray.Tray, error)              { return f.tray, f.t
 func (f *fakeSystem) Autostart() (autostart.Setting, error) { return f.setting, f.settingOK }
 func (f *fakeSystem) DisplayFitter(string) (display.Fitter, error) {
 	return display.Fitter{Open: f.monitors.open, Unavailable: display.ErrUnavailable}, f.monitors.unsupported
+}
+
+func (f *fakeSystem) sound() (audio.Source, error) {
+	if f.soundErr != nil {
+		return nil, f.soundErr
+	}
+	return tone.Source{}, nil
 }
 
 type fakeMonitors struct {

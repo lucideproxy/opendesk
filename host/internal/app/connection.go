@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/lucideproxy/opendesk/host/internal/audio"
 	"github.com/lucideproxy/opendesk/host/internal/input"
 	"github.com/lucideproxy/opendesk/host/internal/media"
 	"github.com/lucideproxy/opendesk/host/internal/pairing"
@@ -86,12 +87,17 @@ func (h *Host) noteAccess(err error) {
 }
 
 func (h *Host) showSessionProblem(problem session.Problem, err error) {
-	about := topicScreen
-	if problem == session.ProblemInput {
-		about = topicInput
+	for _, explained := range []error{media.ErrPermission, input.ErrPermission, audio.ErrPermission} {
+		if errors.Is(err, explained) {
+			err = nil
+		}
 	}
-	if errors.Is(err, media.ErrPermission) || errors.Is(err, input.ErrPermission) {
-		err = nil
+	switch problem {
+	case session.ProblemScreen:
+		h.board.report(topicScreen, err)
+	case session.ProblemInput:
+		h.board.report(topicInput, err)
+	case session.ProblemSound:
+		h.showSoundProblem(err)
 	}
-	h.board.report(about, err)
 }

@@ -20,7 +20,7 @@ func TestEachMissingPermissionCanBeTurnedOn(t *testing.T) {
 		{screenRecording: true}: {commandAllowAccessibility},
 		{}:                      {commandAllowScreenRecording, commandAllowAccessibility},
 	} {
-		content := panel.HomePage(words, tray.State{Status: tray.StatusReady}, granted.missing(), panel.ServerForm{})
+		content := panel.HomePage(words, tray.State{Status: tray.StatusReady}, granted.missing(tray.State{}), panel.ServerForm{})
 		var got []panel.Command
 		for _, part := range paneltest.Blocks(content) {
 			got = append(got, part.Buttons[0].Command)
@@ -31,12 +31,23 @@ func TestEachMissingPermissionCanBeTurnedOn(t *testing.T) {
 	}
 }
 
+func TestScreenRecordingIsAlsoNeededForSharedSound(t *testing.T) {
+	for shared, want := range map[bool]string{
+		false: "Needed to show this screen. Reopen OpenDesk after turning it on.",
+		true:  "Needed to show this screen and share its sound. Reopen OpenDesk after turning it on.",
+	} {
+		if got := (access{accessibility: true}).missing(tray.State{SoundSharing: shared}); got[0].Detail != want {
+			t.Errorf("sharing %v: %q", shared, got[0].Detail)
+		}
+	}
+}
+
 func TestTheMenuNamesTheMissingPermission(t *testing.T) {
 	for granted, want := range map[access]string{
 		{}:                      "Screen Recording is off…",
 		{screenRecording: true}: "Accessibility is off…",
 	} {
-		if got := panel.Menu(tray.State{}, granted.missing())[1]; got != (panel.Item{Title: want, Command: panel.CommandShowHome}) {
+		if got := panel.Menu(tray.State{}, granted.missing(tray.State{}))[1]; got != (panel.Item{Title: want, Command: panel.CommandShowHome}) {
 			t.Errorf("%+v: %+v", granted, got)
 		}
 	}

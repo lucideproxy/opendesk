@@ -29,6 +29,8 @@ type Host struct {
 	system        platform.Platform
 	equipment     equipment
 	sound         audio.Source
+	shareable     audio.Source
+	systemSound   func() (audio.Source, error)
 	board         *board
 	commands      chan func(context.Context) error
 	startingOver  chan struct{}
@@ -53,7 +55,7 @@ type Host struct {
 
 func NewHost(options Options, system platform.Platform) *Host {
 	h := &Host{
-		options: options, system: system, equipment: chooseEquipment(options, system),
+		options: options, system: system, equipment: chooseEquipment(options, system), systemSound: openSystemSound,
 		name: options.Name, retryDelay: storeRetryDelay,
 		commands: make(chan func(context.Context) error, commandQueueSize), accessChanged: make(chan struct{}, 1),
 		startingOver: make(chan struct{}, 1),
@@ -63,7 +65,7 @@ func NewHost(options Options, system platform.Platform) *Host {
 }
 
 func (h *Host) Run(ctx context.Context) error {
-	if err := h.shareSound(); err != nil {
+	if err := h.shareRequestedSound(); err != nil {
 		return err
 	}
 	release, err := h.options.Folder.Lock()
@@ -143,6 +145,7 @@ func (h *Host) actions(quit func()) tray.Actions {
 		SetStartAtLogin:   func(enabled bool) { command(always(func() { h.setStartAtLogin(enabled) })) },
 		CheckStartAtLogin: func() { command(always(h.checkStartAtLogin)) },
 		SetVirtualMonitor: func(enabled bool) { command(always(func() { h.setVirtualMonitor(enabled) })) },
+		SetSoundSharing:   func(enabled bool) { command(always(func() { h.setSoundSharing(enabled) })) },
 		Quit:              quit,
 	}
 }
@@ -205,6 +208,7 @@ func (h *Host) start(ctx context.Context) error {
 	}
 	h.vault = pairing.NewVault(h.options.Folder, secrets)
 	h.findVirtualMonitor()
+	h.findSoundSharing()
 	machine, err := h.vault.Load()
 	if err != nil && !errors.Is(err, pairing.ErrUnpaired) {
 		return err

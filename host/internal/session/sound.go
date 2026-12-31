@@ -34,7 +34,18 @@ type soundSender struct {
 	sequencer rtp.Sequencer
 	base      uint32
 	switched  chan bool
+	report    func(error)
 	log       *slog.Logger
+}
+
+func (m *Manager) ShareSound(source audio.Source) {
+	m.post(func() {
+		m.config.Sound = source
+		for _, a := range m.attempts() {
+			a.log.Info("the viewer has to reconnect because the sound setting changed")
+			m.drop(a)
+		}
+	})
 }
 
 func registerSound(engine *webrtc.MediaEngine) error {
@@ -47,7 +58,7 @@ func registerSound(engine *webrtc.MediaEngine) error {
 
 func isSound(info *interceptor.StreamInfo) bool { return strings.HasPrefix(info.MimeType, "audio/") }
 
-func newSoundSender(source audio.Source, log *slog.Logger) (*soundSender, error) {
+func newSoundSender(source audio.Source, report func(error), log *slog.Logger) (*soundSender, error) {
 	track, err := webrtc.NewTrackLocalStaticRTP(soundCodec, "sound", soundStream)
 	if err != nil {
 		return nil, fmt.Errorf("create sound track: %w", err)
@@ -58,7 +69,7 @@ func newSoundSender(source audio.Source, log *slog.Logger) (*soundSender, error)
 	}
 	return &soundSender{
 		source: source, track: track, packer: packer, sequencer: rtp.NewRandomSequencer(),
-		base: randomTimestamp(), switched: make(chan bool, 1), log: log,
+		base: randomTimestamp(), switched: make(chan bool, 1), report: report, log: log,
 	}, nil
 }
 
@@ -115,6 +126,7 @@ func (s *soundSender) play(ctx context.Context) (mayPlayAgain bool) {
 	}
 	stop()
 	<-ended
+	s.report(nil)
 	s.log.Info("the sound is off")
 	return !refused
 }
@@ -122,7 +134,9 @@ func (s *soundSender) play(ctx context.Context) (mayPlayAgain bool) {
 func (s *soundSender) capture(ctx context.Context) error {
 	reported := ""
 	for {
+		working := time.AfterFunc(soundRetry, func() { s.report(nil) })
 		err := s.source.Capture(ctx, func(block audio.Block) { s.deliver(ctx, block) })
+		working.Stop()
 		if ctx.Err() != nil && !errors.Is(err, audio.ErrStopped) {
 			return nil
 		}
@@ -133,6 +147,7 @@ func (s *soundSender) capture(ctx context.Context) error {
 		if errors.Is(err, audio.ErrStopped) {
 			return err
 		}
+		s.report(err)
 		select {
 		case <-ctx.Done():
 			return nil

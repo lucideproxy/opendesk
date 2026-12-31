@@ -29,7 +29,7 @@ func TestEverySentenceNamesTheMachineTheSystemsWay(t *testing.T) {
 	var said []string
 	for _, state := range []tray.State{
 		{CanStartOver: true}, {Server: server}, {Server: server, SignInURL: "CODE"},
-		{Status: tray.StatusReady, Server: server, CanStartAtLogin: true, CanUseVirtualMonitor: true, Access: []tray.Access{{ID: "1", IsService: true}}},
+		{Status: tray.StatusReady, Server: server, CanStartAtLogin: true, CanUseVirtualMonitor: true, CanShareSound: true, Access: []tray.Access{{ID: "1", IsService: true}}},
 	} {
 		said = append(said, paneltest.Texts(panel.HomePage(other, state, nil, panel.ServerForm{}))...)
 		said = append(said, paneltest.Texts(panel.SettingsPage(other, state))...)
@@ -43,6 +43,7 @@ func TestEverySentenceNamesTheMachineTheSystemsWay(t *testing.T) {
 	for _, want := range []string{
 		"Sign in on this toaster again", "Sign in on this toaster", "Unpair this toaster", "Start over on this toaster?",
 		"Unpair this toaster?", "Start at toast", "Fit the bread", "Slices it.", "Keeps this toaster reachable after a restart.",
+		"Lets viewers hear what this toaster plays, never its microphone.",
 		"Crumbs. Start over to sign in again, then remove the old entry in your dashboard.",
 		"Nobody yet. Sign in on this toaster to add it to your account.",
 	} {

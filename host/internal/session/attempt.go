@@ -122,7 +122,7 @@ func (a *attempt) addMedia() error {
 	}
 	a.sender = transceiver.Sender()
 	if a.config.Sound != nil {
-		if a.sound, err = newSoundSender(a.config.Sound, a.log); err != nil {
+		if a.sound, err = newSoundSender(a.config.Sound, a.reportSound, a.log); err != nil {
 			return err
 		}
 		if err := a.sound.join(a.peer); err != nil {

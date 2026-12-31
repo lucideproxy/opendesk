@@ -36,9 +36,10 @@ const (
 type SoundKind string
 
 const (
-	SoundOff    SoundKind = "off"
-	SoundSystem SoundKind = "system"
-	SoundTone   SoundKind = "tone"
+	SoundAsSaved SoundKind = ""
+	SoundOff     SoundKind = "off"
+	SoundSystem  SoundKind = "system"
+	SoundTone    SoundKind = "tone"
 )
 
 var (

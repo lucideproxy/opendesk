@@ -143,6 +143,15 @@ func (v *Vault) SetVirtualMonitor(enabled bool) error {
 	return v.changeSettings(func(settings *config.State) { settings.VirtualMonitor = enabled })
 }
 
+func (v *Vault) SoundSharing() (enabled bool, err error) {
+	settings, err := v.folder.Load()
+	return settings.SoundSharing, err
+}
+
+func (v *Vault) SetSoundSharing(enabled bool) error {
+	return v.changeSettings(func(settings *config.State) { settings.SoundSharing = enabled })
+}
+
 func (v *Vault) changeSettings(change func(*config.State)) error {
 	v.setting.Lock()
 	defer v.setting.Unlock()
