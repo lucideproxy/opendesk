@@ -767,3 +767,32 @@ func TestServerIsRememberedAfterARemoval(t *testing.T) {
 		t.Fatalf("shows %+v", state)
 	}
 }
+
+func TestRemovingAccessBypassesABlockedMenu(t *testing.T) {
+	rig := newRig(t)
+	machine := rig.pairBefore(t, protocol.IssuerDevice)
+	rig.start(t)
+	menu := rig.system.tray
+	state := menu.await(t, "the host to be ready", isReady)
+	blocked, resume := make(chan struct{}), make(chan struct{})
+	defer close(resume)
+	if !rig.host.queue(func(ctx context.Context) error {
+		close(blocked)
+		select {
+		case <-ctx.Done():
+		case <-resume:
+		}
+		return nil
+	}) {
+		t.Fatal("could not block the command queue")
+	}
+	select {
+	case <-blocked:
+	case <-time.After(waitLimit):
+		t.Fatal("the menu worker did not start")
+	}
+	menu.actions.RemoveAccess(state.Access[0].ID)
+	if _, ok := rig.server.request(t, machine.ID, rig.issuer).(protocol.SessionReject); !ok {
+		t.Fatal("the removed browser got a session while the menu was blocked")
+	}
+}

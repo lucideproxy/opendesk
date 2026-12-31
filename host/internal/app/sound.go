@@ -136,9 +136,9 @@ func (h *Host) askToSaveSound() {
 
 func (h *Host) applySoundSharing() {
 	shared := h.sound.current()
-	if h.connection != nil && h.connection.sound != shared {
-		h.connection.sound = shared
-		h.connection.manager.ShareSound(shared)
+	if current := h.connection.Load(); current != nil && current.sound != shared {
+		current.sound = shared
+		current.manager.ShareSound(shared)
 	}
 	h.saveSoundSharing()
 }

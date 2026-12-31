@@ -21,7 +21,7 @@ type connection struct {
 	stop    func()
 }
 
-func (h *Host) connect(machine *pairing.Machine) *connection {
+func (h *Host) connect(machine *pairing.Machine) {
 	opened := &connection{ended: make(chan error, 1), sound: h.sound.current()}
 	var client *signaling.Client
 	opened.manager = session.NewManager(session.Config{
@@ -41,6 +41,13 @@ func (h *Host) connect(machine *pairing.Machine) *connection {
 	managing, stopManaging := context.WithCancel(context.Background())
 	signalling, stopSignalling := context.WithCancel(context.Background())
 	managed, signalled := make(chan struct{}), make(chan struct{})
+	opened.stop = func() {
+		stopManaging()
+		<-managed
+		stopSignalling()
+		<-signalled
+	}
+	h.connection.Store(opened)
 	go func() {
 		defer close(managed)
 		opened.manager.Run(managing)
@@ -51,13 +58,6 @@ func (h *Host) connect(machine *pairing.Machine) *connection {
 			opened.ended <- err
 		}
 	}()
-	opened.stop = func() {
-		stopManaging()
-		<-managed
-		stopSignalling()
-		<-signalled
-	}
-	return opened
 }
 
 func (h *Host) showViewer(name string) {

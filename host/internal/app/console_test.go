@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -134,8 +135,17 @@ func TestHeadlessNoticeRetriesWithDelayAndFollowsTheDisplayedKey(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		c := newConsole(io.Discard)
+		var lock sync.Mutex
 		var seen []string
-		actions := tray.Actions{DismissNotice: func(id string) { seen = append(seen, id) }}
+		check := func(want ...string) {
+			t.Helper()
+			lock.Lock()
+			defer lock.Unlock()
+			if !slices.Equal(seen, want) {
+				t.Fatalf("acknowledgments: %v, want %v", seen, want)
+			}
+		}
+		actions := tray.Actions{DismissNotice: func(id string) { lock.Lock(); defer lock.Unlock(); seen = append(seen, id) }}
 		go func() {
 			if err := c.Run(ctx, actions); err != nil {
 				t.Error(err)
@@ -145,9 +155,7 @@ func TestHeadlessNoticeRetriesWithDelayAndFollowsTheDisplayedKey(t *testing.T) {
 			c.Update(tray.State{Notice: "Access", NoticeID: "first"})
 		}
 		synctest.Wait()
-		if !slices.Equal(seen, []string{"first"}) {
-			t.Fatalf("duplicate notices caused %v", seen)
-		}
+		check("first")
 		time.Sleep(storeRetryDelay)
 		synctest.Wait()
 		c.Update(tray.State{Notice: "Access", NoticeID: "second"})
@@ -155,8 +163,6 @@ func TestHeadlessNoticeRetriesWithDelayAndFollowsTheDisplayedKey(t *testing.T) {
 		synctest.Wait()
 		time.Sleep(2 * storeRetryDelay)
 		synctest.Wait()
-		if !slices.Equal(seen, []string{"first", "first", "second"}) {
-			t.Fatalf("acknowledgments: %v", seen)
-		}
+		check("first", "first", "second")
 	})
 }

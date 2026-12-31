@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/pion/webrtc/v4"
@@ -44,7 +45,7 @@ type Host struct {
 	server       string
 	name         string
 	machine      *pairing.Machine
-	connection   *connection
+	connection   atomic.Pointer[connection]
 	job          *pairingJob
 	startAtLogin autostart.Setting
 	monitor      *display.Keeper
@@ -146,8 +147,8 @@ func (h *Host) actions(quit func()) tray.Actions {
 		StartOver:         h.askToStartOver,
 		Pair:              func() { command(h.pairAgain) },
 		Unpair:            func() { command(h.unpair) },
-		Disconnect:        func() { command(always(h.disconnect)) },
-		RemoveAccess:      func(id string) { command(always(func() { h.removeAccess(id) })) },
+		Disconnect:        h.disconnect,
+		RemoveAccess:      h.removeAccess,
 		DismissNotice:     func(id string) { command(always(func() { h.dismissNotice(id) })) },
 		SetStartAtLogin:   func(enabled bool) { command(always(func() { h.setStartAtLogin(enabled) })) },
 		CheckStartAtLogin: func() { command(always(h.checkStartAtLogin)) },
@@ -183,8 +184,8 @@ func (h *Host) work(ctx context.Context) error {
 			paired = h.job.done
 		}
 		var ended <-chan error
-		if h.connection != nil {
-			ended = h.connection.ended
+		if current := h.connection.Load(); current != nil {
+			ended = current.ended
 		}
 		var err error
 		select {
@@ -259,16 +260,16 @@ func (h *Host) serve(machine *pairing.Machine) {
 	h.machine, h.name = machine, cmp.Or(machine.Name, h.name)
 	h.showMachine()
 	h.showServer()
-	h.connection = h.connect(machine)
+	h.connect(machine)
 	h.options.Log.Info("serving", "machine", machine.ID, "server", machine.Server)
 }
 
 func (h *Host) disconnectForGood() {
-	if h.connection == nil {
+	current := h.connection.Swap(nil)
+	if current == nil {
 		return
 	}
-	h.connection.stop()
-	h.connection = nil
+	current.stop()
 	h.board.change(func(v *view) { v.online, v.connected, v.viewerName = false, false, "" })
 }
 
@@ -353,14 +354,14 @@ func (h *Host) retire(ctx context.Context, unpaired *pairing.Machine) {
 }
 
 func (h *Host) disconnect() {
-	if h.connection != nil {
-		h.connection.manager.Disconnect()
+	if current := h.connection.Load(); current != nil {
+		current.manager.Disconnect()
 	}
 }
 
 func (h *Host) removeAccess(id string) {
-	if h.connection != nil {
-		h.connection.manager.RemoveAccess(id)
+	if current := h.connection.Load(); current != nil {
+		current.manager.RemoveAccess(id)
 	}
 }
 
