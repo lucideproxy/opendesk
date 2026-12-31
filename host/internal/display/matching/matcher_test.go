@@ -215,8 +215,28 @@ func TestACrashIsRepairedAtTheNextStart(t *testing.T) {
 func TestTheRecordIsWrittenBeforeTheDisplayChanges(t *testing.T) {
 	onPC(t, func(t *testing.T, pc *rig) {
 		pc.applying = func() { pc.expectRecord(t, true) }
-		pc.open(t, laptop)
+		opened := pc.open(t, laptop)
 		pc.expect(t, forLaptop, "show 1440x900")
+		must(t, opened.Close())
+		pc.expect(t, native, "put back 1920x1080")
+		pc.expectRecord(t, false)
+	})
+}
+
+func TestCannotSwitchWithoutSavingTheOriginal(t *testing.T) {
+	onPC(t, func(t *testing.T, pc *rig) {
+		must(t, os.Mkdir(pc.path, 0o700))
+		for range 2 {
+			if _, err := pc.Open(laptop); err == nil {
+				t.Fatal("changed the display without saving the original mode")
+			}
+			pc.expect(t, native)
+		}
+		must(t, os.Remove(pc.path))
+		opened := pc.open(t, laptop)
+		pc.expectRecord(t, true)
+		must(t, opened.Close())
+		pc.expectRecord(t, false)
 	})
 }
 

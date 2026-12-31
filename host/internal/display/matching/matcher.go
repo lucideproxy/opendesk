@@ -119,13 +119,17 @@ func (m *Matcher) settle() (done bool) {
 }
 
 func (m *Matcher) save() {
+	if err := m.persist(); err != nil {
+		m.log.Warn("couldn't update the display recovery file", "error", err)
+	}
+}
+
+func (m *Matcher) persist() error {
 	var made []change
 	for _, active := range m.changes {
 		if active.isMade() {
 			made = append(made, active.change)
 		}
 	}
-	if err := m.record.save(made); err != nil {
-		m.log.Warn("the resolution won't be put back after a crash", "error", err)
-	}
+	return m.record.save(made)
 }

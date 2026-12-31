@@ -30,7 +30,12 @@ func (m *Matcher) show(target *activeChange, mode Mode) error {
 		apply = m.system.PutBack
 	}
 	target.Shown = mode
-	m.save()
+	if target.isMade() {
+		if err := m.persist(); err != nil {
+			target.Shown = before
+			return fmt.Errorf("save the original display mode: %w", err)
+		}
+	}
 	defer m.save()
 	failure := apply(target.Screen, mode)
 	now, err := m.system.Current(target.Screen)

@@ -33,9 +33,14 @@ func (r *record) save(changes []change) error {
 	if slices.Equal(changes, r.known) {
 		return nil
 	}
-	r.known = changes
+	var err error
 	if len(changes) == 0 {
-		return config.RemoveFile(r.path)
+		err = config.RemoveFile(r.path)
+	} else {
+		err = config.WriteFile(r.path, changes)
 	}
-	return config.WriteFile(r.path, changes)
+	if err == nil {
+		r.known = changes
+	}
+	return err
 }
