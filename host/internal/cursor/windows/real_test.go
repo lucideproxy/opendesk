@@ -150,6 +150,18 @@ func TestTheStandardArrowStandsInForAnUnreadableCursor(t *testing.T) {
 	}
 }
 
+func TestOnlySharedCursorsAreStandard(t *testing.T) {
+	arrow, err := standardArrow()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("the arrow keeps its default look: %t", isStandard(arrow))
+	own := makeCursor(t, monochromeBitmap(t, 32, 64, make([]byte, 32*4*2)), 0)
+	if isStandard(own) {
+		t.Error("an app's own cursor counts as standard")
+	}
+}
+
 func TestTheRealCursorStateCanBeAsked(t *testing.T) {
 	info, err := readCursorInfo()
 	t.Logf("%+v %v", info, err)

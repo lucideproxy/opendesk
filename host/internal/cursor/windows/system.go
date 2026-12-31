@@ -13,14 +13,18 @@ import (
 )
 
 type system struct {
-	display func() (displaywindows.Display, error)
-	info    func() (cursorInfo, error)
-	image   func(handle uintptr) (cursorImage, error)
-	arrow   func() (uintptr, error)
+	display  func() (displaywindows.Display, error)
+	info     func() (cursorInfo, error)
+	image    func(handle uintptr) (cursorImage, error)
+	arrow    func() (uintptr, error)
+	standard func(handle uintptr) bool
 }
 
 func windowsSystem() system {
-	return system{display: displaywindows.Primary, info: readCursorInfo, image: readImage, arrow: standardArrow}
+	return system{
+		display: displaywindows.Primary, info: readCursorInfo, image: readImage,
+		arrow: standardArrow, standard: isStandard,
+	}
 }
 
 func readCursorInfo() (cursorInfo, error) {
@@ -100,5 +104,6 @@ func (r *reading) draw(handle uintptr, into *shapes.Look) error {
 	if err != nil {
 		return err
 	}
-	return image.look(r.scale, into)
+	scale := fittingScale(image.side(), r.scale, func() bool { return r.system.standard(handle) })
+	return image.look(scale, into)
 }

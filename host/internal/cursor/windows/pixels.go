@@ -19,8 +19,6 @@ type cursorImage struct {
 	hotspotX, hotspotY int
 }
 
-const unscaledSide = 32
-
 type painted uint8
 
 const (
@@ -56,6 +54,13 @@ func (c cursorImage) paint() (canvas, error) {
 	default:
 		return c.paintMasked(), nil
 	}
+}
+
+func (c cursorImage) side() int {
+	if c.color.bgra == nil {
+		return max(c.mask.width, c.mask.height/2)
+	}
+	return max(c.color.width, c.color.height)
 }
 
 func (p pixels) set(at int) bool { return p.bgra[at*shapes.BytesPerPixel] >= 128 }
@@ -172,7 +177,7 @@ func (c canvas) touchesInverting(x, y int) bool {
 }
 
 func pointScale(largerSide int, displayScale float64) float64 {
-	if largerSide <= unscaledSide {
+	if largerSide <= standardSide {
 		return 1
 	}
 	return displayScale

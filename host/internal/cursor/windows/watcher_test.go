@@ -3,6 +3,7 @@
 package windows
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -23,19 +24,23 @@ type fakeWindows struct {
 	failure    error
 	unreadable []uintptr
 	goneFor    int
+	scale      float64
+	side       int
+	standard   []uintptr
 }
 
 func (f *fakeWindows) system() system {
 	return system{
 		display: func() (displaywindows.Display, error) {
-			return displaywindows.Display{X: 100, Width: 3000, Height: 1500, Scale: 1.5}, nil
+			return displaywindows.Display{X: 100, Width: 3000, Height: 1500, Scale: cmp.Or(f.scale, 1.5)}, nil
 		},
 		info: func() (cursorInfo, error) { return f.at, f.failure },
 		image: func(handle uintptr) (cursorImage, error) {
 			if f.goneFor--; f.goneFor >= 0 || slices.Contains(f.unreadable, handle) {
 				return cursorImage{}, windows.ERROR_INVALID_CURSOR_HANDLE
 			}
-			color := pixels{bgra: make([]byte, 48*48*4), width: 48, height: 48}
+			side := cmp.Or(f.side, 48)
+			color := pixels{bgra: make([]byte, side*side*4), width: side, height: side}
 			color.bgra[3] = 255
 			image := cursorImage{mask: color, color: color}
 			if handle == fakeArrow {
@@ -43,7 +48,8 @@ func (f *fakeWindows) system() system {
 			}
 			return image, nil
 		},
-		arrow: func() (uintptr, error) { return fakeArrow, nil },
+		arrow:    func() (uintptr, error) { return fakeArrow, nil },
+		standard: func(handle uintptr) bool { return slices.Contains(f.standard, handle) },
 	}
 }
 
@@ -68,6 +74,22 @@ func TestPositionsAndWidthsFollowTheScaledDisplay(t *testing.T) {
 	}
 	if state.X != 0.25 || state.Y != 0.5 || state.DisplayWidth != 2000 || state.Shape == nil || state.Shape.Width != 32 {
 		t.Errorf("state %+v", state)
+	}
+}
+
+func TestAStandardCursorMadeForALargerScaleKeepsItsSize(t *testing.T) {
+	shown := cursorInfo{flags: cursorShowing, cursor: 1, screenX: 850, screenY: 750}
+	for name, test := range map[string]struct {
+		standard []uintptr
+		points   float64
+	}{
+		"standard": {[]uintptr{1}, 32},
+		"custom":   {nil, 64},
+	} {
+		state, err := firstState(t, &fakeWindows{at: shown, scale: 1, side: 64, standard: test.standard})
+		if err != nil || state.Shape == nil || state.Shape.Width != test.points || state.DisplayWidth != 3000 {
+			t.Errorf("%s: %+v %v", name, state, err)
+		}
 	}
 }
 
