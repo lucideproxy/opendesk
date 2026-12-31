@@ -24,6 +24,7 @@ const (
 	unspecifiedFailure win32.Result = 0x80004005
 	noEventWaiting     win32.Result = 0xc00d3e80
 	formatNotChosen    win32.Result = 0xc00d6d60
+	unsupportedDevice  win32.Result = 0xc00d6d76
 
 	flushMessage     = 0x0
 	managerMessage   = 0x2
@@ -96,7 +97,9 @@ type fakeEncoder struct {
 	refusals      int
 	formatChanges int
 	stuck         bool
+	keepsSamples  bool
 	failing       map[string]win32.Result
+	onlyInMemory  map[string]bool
 	refusedValues map[codecValue]bool
 
 	calls       []string
@@ -110,6 +113,7 @@ type fakeEncoder struct {
 	available   int
 	outputs     []foundation.Sample
 	inputs      []fakeInput
+	kept        []foundation.Sample
 	keyframe    bool
 	faults      []string
 }
@@ -169,6 +173,7 @@ func newFakeEncoder(t *testing.T, asynchronous bool) *fakeEncoder {
 func (f *fakeEncoder) assertUnused(t *testing.T) {
 	t.Helper()
 	f.forgetTypes()
+	f.returnSamples(len(f.kept))
 	f.attributes.Release()
 	for _, output := range f.outputs {
 		output.Release()
@@ -189,8 +194,22 @@ func (f *fakeEncoder) forgetTypes() {
 	f.encodedType, f.rawType, f.manager = foundation.Attributes{}, foundation.Attributes{}, nil
 }
 
+func (f *fakeEncoder) returnSamples(count int) {
+	for _, sample := range f.kept[:count] {
+		sample.Release()
+	}
+	f.kept = f.kept[count:]
+}
+
+func (f *fakeEncoder) steps() []string {
+	return slices.DeleteFunc(slices.Clone(f.calls), func(step string) bool { return step == "set" })
+}
+
 func (f *fakeEncoder) called(name string) uintptr {
 	f.calls = append(f.calls, name)
+	if f.onlyInMemory[name] && f.manager != nil {
+		return uintptr(unsupportedDevice)
+	}
 	return uintptr(f.failing[name])
 }
 
@@ -302,6 +321,7 @@ func (f *fakeEncoder) setInputType(_ uint32, chosen *win32.Object, _ uint32) uin
 		return uintptr(formatNotChosen)
 	}
 	chosen.Value(1)
+	f.rawType.Release()
 	f.rawType = foundation.Attributes{Object: chosen}
 	return comtest.Succeeded
 }
@@ -363,6 +383,9 @@ func (f *fakeEncoder) receive(message uint32, parameter *win32.Object) uintptr {
 		if parameter == nil {
 			name = "no manager"
 		} else {
+			if f.encodedType.Object != nil || f.rawType.Object != nil {
+				return f.fault("got the graphics device after the formats")
+			}
 			parameter.Value(1)
 		}
 		f.manager.Release()
@@ -411,6 +434,9 @@ func (f *fakeEncoder) take(_ uint32, picture *win32.Object, _ uint32) uintptr {
 		return f.fault("a picture is unreadable: %v", err)
 	}
 	f.inputs = append(f.inputs, input)
+	if f.keepsSamples {
+		f.kept = append(f.kept, sample.Keep())
+	}
 	if err := f.encode(at); err != nil {
 		return f.fault("encode: %v", err)
 	}

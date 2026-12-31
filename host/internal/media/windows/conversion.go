@@ -3,6 +3,7 @@
 package windows
 
 import (
+	"errors"
 	"log/slog"
 
 	"github.com/lucideproxy/opendesk/host/internal/media"
@@ -19,6 +20,7 @@ type conversion interface {
 
 type bestConversion struct {
 	conversion
+	spare  *memoryConversion
 	device *graphics.Device
 	turns  int
 	inside bool
@@ -36,10 +38,42 @@ func (b *bestConversion) take(desktop *graphics.Texture, size media.Size) (*surf
 	if err == nil || !b.inside || b.device.Lost() != nil {
 		return taken, err
 	}
+	if errors.Is(err, errPicturesInUse) {
+		return b.takeSpare(desktop, size)
+	}
 	slog.Warn("converting pictures without the graphics adapter", "error", err)
 	b.close()
 	b.conversion, b.inside = newMemoryConversion(b.device, b.turns), false
 	return b.conversion.take(desktop, size)
+}
+
+func (b *bestConversion) takeSpare(desktop *graphics.Texture, size media.Size) (*surface.Surface, error) {
+	if b.spare == nil {
+		slog.Warn("converting single pictures in memory while the encoder reads all the others")
+		b.spare = newMemoryConversion(b.device, b.turns)
+	}
+	taken, err := b.spare.take(desktop, size)
+	if err != nil {
+		return nil, err
+	}
+	image, err := taken.Image()
+	if err != nil {
+		taken.Release()
+		return nil, err
+	}
+	device := b.device.Keep()
+	return surface.OnDevice(size, &memoryPicture{device: device, image: image}, func() {
+		taken.Release()
+		device.Close()
+	}), nil
+}
+
+func (b *bestConversion) close() {
+	b.conversion.close()
+	if b.spare != nil {
+		b.spare.close()
+		b.spare = nil
+	}
 }
 
 type deviceConversion struct {

@@ -88,18 +88,20 @@ func TestEncodersAreDrivenByTheBook(t *testing.T) {
 			t.Fatal("the second picture is a keyframe")
 		}
 		session.Close()
-		steps := slices.DeleteFunc(slices.Clone(fake.calls), func(step string) bool { return step == "set" })
-		want := []string{
+		assertSteps(t, fake,
 			"activate", "output type", "input type", "input needs", "begin", "start",
-			"picture", "picture", "flush", "end", "shut down",
-		}
-		if !slices.Equal(steps, want) {
-			t.Fatalf("the encoder saw %v, want %v", steps, want)
-		}
+			"picture", "picture", "flush", "end", "shut down")
 		if last := lastIndex(fake.calls, "set"); last > slices.Index(fake.calls, "output type") {
 			t.Fatal("settings arrived after the format, where some encoders ignore them")
 		}
 	})
+}
+
+func assertSteps(t *testing.T, fake *fakeEncoder, want ...string) {
+	t.Helper()
+	if steps := fake.steps(); !slices.Equal(steps, want) {
+		t.Fatalf("the encoder saw %v, want %v", steps, want)
+	}
 }
 
 func lastIndex(calls []string, wanted string) int {
@@ -328,10 +330,7 @@ func TestHardwareEncodersReadTheTextureItself(t *testing.T) {
 	shown := surface.OnDevice(size, &videoPicture{pool: pool, texture: texture}, func() {})
 	defer shown.Release()
 
-	fake := newFakeEncoder(t, true)
-	if err := fake.attributes.SetNumber(&deviceAwareKey, 1); err != nil {
-		t.Fatal(err)
-	}
+	fake := newDeviceEncoder(t, true)
 	session, err := fake.open(vendorNone, device, fullHD)
 	if err != nil {
 		t.Fatal(err)
@@ -367,10 +366,7 @@ func TestTheCaptureYieldsToEncodersOnItsDevice(t *testing.T) {
 		})
 		return turn
 	}
-	fake := newFakeEncoder(t, true)
-	if err := fake.attributes.SetNumber(&deviceAwareKey, 1); err != nil {
-		t.Fatal(err)
-	}
+	fake := newDeviceEncoder(t, true)
 	during := time.Hour
 	fake.onPicture = func() { during = longestTurn() }
 	session := fake.mustOpen(t, vendorNone, device)
@@ -386,16 +382,86 @@ func TestTheCaptureYieldsToEncodersOnItsDevice(t *testing.T) {
 func TestEncodersThatRefuseTheDeviceReadFromMemory(t *testing.T) {
 	const refused win32.Result = 0x80070005
 	device := openDevice(t)
-	fake := newFakeEncoder(t, true)
+	fake := newDeviceEncoder(t, true)
 	fake.failing = map[string]win32.Result{"manager": refused}
+	session := fake.mustOpen(t, vendorNone, device)
+	assertReadsFromMemory(t, fake, session)
+	assertSteps(t, fake, "activate", "manager", "no manager",
+		"output type", "input type", "input needs", "begin", "start", "picture")
+}
+
+func newDeviceEncoder(t *testing.T, asynchronous bool) *fakeEncoder {
+	t.Helper()
+	fake := newFakeEncoder(t, asynchronous)
 	if err := fake.attributes.SetNumber(&deviceAwareKey, 1); err != nil {
 		t.Fatal(err)
 	}
-	session := fake.mustOpen(t, vendorNone, device)
+	return fake
+}
+
+func assertReadsFromMemory(t *testing.T, fake *fakeEncoder, session encoding.Session) {
+	t.Helper()
+	if _, onDevice := session.(*deviceSession); onDevice || fake.manager != nil {
+		t.Fatal("the encoder still uses the graphics device")
+	}
 	mustEncode(t, session, surface.Blank(fullHD.Size))
 	if got := fake.inputs[0]; got.texture != nil || got.bytes != nv12.Length(fullHD.Size) {
 		t.Fatalf("the encoder got %+v", got)
 	}
+}
+
+func TestEncodersKnowTheDeviceBeforeTheFormats(t *testing.T) {
+	both(t, func(t *testing.T, asynchronous bool) {
+		device := openDevice(t)
+		fake := newDeviceEncoder(t, asynchronous)
+		session, err := fake.open(vendorNone, device, fullHD)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, onDevice := session.(*deviceSession); !onDevice || fake.manager == nil {
+			t.Fatal("the encoder does not use the graphics device")
+		}
+		session.Close()
+		assertSteps(t, fake,
+			"activate", "manager", "output type", "input type", "input needs", "begin", "start",
+			"flush", "end", "no manager", "shut down")
+	})
+}
+
+func TestEncodersThatRefuseAFormatOnTheDeviceReadFromMemory(t *testing.T) {
+	cases := map[string][]string{
+		"output type": {"output type", "no manager", "output type", "input type"},
+		"input type":  {"output type", "input type", "no manager", "output type", "input type"},
+	}
+	for refused, negotiation := range cases {
+		t.Run(refused, func(t *testing.T) {
+			both(t, func(t *testing.T, asynchronous bool) {
+				device := openDevice(t)
+				fake := newDeviceEncoder(t, asynchronous)
+				fake.onlyInMemory = map[string]bool{refused: true}
+				session := fake.mustOpen(t, vendorNone, device)
+				assertReadsFromMemory(t, fake, session)
+				want := slices.Concat([]string{"activate", "manager"}, negotiation,
+					[]string{"input needs", "begin", "start", "picture"})
+				assertSteps(t, fake, want...)
+			})
+		})
+	}
+}
+
+func TestFormatsRefusedEverywhereAreReported(t *testing.T) {
+	const refused win32.Result = 0xc00d36b4
+	device := openDevice(t)
+	fake := newDeviceEncoder(t, true)
+	fake.failing = map[string]win32.Result{"input type": refused}
+	if _, err := fake.open(vendorNone, device, fullHD); !errors.Is(err, refused) {
+		t.Fatalf("got %v", err)
+	}
+	if fake.manager != nil {
+		t.Fatal("the encoder keeps the graphics device")
+	}
+	assertSteps(t, fake, "activate", "manager", "output type", "input type", "no manager",
+		"output type", "input type", "shut down")
 }
 
 func TestABrokenStartLeavesNothingBehind(t *testing.T) {

@@ -80,7 +80,12 @@ func videoPool(t *testing.T) (*picturePool, *graphics.Scaler) {
 	t.Helper()
 	device := openVideoDevice(t)
 	size := media.Size{Width: 320, Height: 180}
-	scaler, err := device.NewScaler(desktopShowing(t, device, scene(size)), size, 0)
+	return newPicturePool(device, size), mustScale(t, device, desktopShowing(t, device, scene(size)))
+}
+
+func mustScale(t *testing.T, device *graphics.Device, desktop *graphics.Texture) *graphics.Scaler {
+	t.Helper()
+	scaler, err := device.NewScaler(desktop, desktop.Size, 0)
 	if errors.Is(err, graphics.ErrNotImplemented) {
 		t.Skip(err)
 	}
@@ -88,7 +93,7 @@ func videoPool(t *testing.T) (*picturePool, *graphics.Scaler) {
 		t.Fatal(err)
 	}
 	t.Cleanup(scaler.Close)
-	return newPicturePool(device, size), scaler
+	return scaler
 }
 
 func TestVideoPicturesAreReusedOnlyWhenNobodyNeedsThem(t *testing.T) {
@@ -120,16 +125,22 @@ func TestVideoPicturesAreReusedOnlyWhenNobodyNeedsThem(t *testing.T) {
 	}
 }
 
-func TestThereAreOnlyAFewVideoPictures(t *testing.T) {
-	pool, scaler := videoPool(t)
-	taken := make([]*videoPicture, 0, mostPictures)
-	for range mostPictures {
+func takeEvery(t *testing.T, pool *picturePool, scaler *graphics.Scaler) []*videoPicture {
+	t.Helper()
+	taken := make([]*videoPicture, mostPictures)
+	for index := range taken {
 		picture, err := pool.take(scaler)
 		if err != nil {
 			t.Fatal(err)
 		}
-		taken = append(taken, picture)
+		taken[index] = picture
 	}
+	return taken
+}
+
+func TestThereAreOnlyAFewVideoPictures(t *testing.T) {
+	pool, scaler := videoPool(t)
+	taken := takeEvery(t, pool, scaler)
 	if _, err := pool.take(scaler); !errors.Is(err, errPicturesInUse) {
 		t.Fatalf("got %v", err)
 	}

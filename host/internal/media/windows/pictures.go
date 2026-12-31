@@ -23,7 +23,13 @@ type videoPicture struct {
 	texture *graphics.Texture
 	view    *win32.Object
 	users   int
+	loans   int
 	image   *nv12.Image
+}
+
+type memoryPicture struct {
+	device *graphics.Device
+	image  *nv12.Image
 }
 
 type picturePool struct {
@@ -44,21 +50,23 @@ func newPicturePool(device *graphics.Device, size media.Size) *picturePool {
 func (p *picturePool) take(scaler *graphics.Scaler) (*videoPicture, error) {
 	p.lock.Lock()
 	defer p.lock.Unlock()
-	unused := slices.IndexFunc(p.idle, func(idle *videoPicture) bool { return idle.texture.Users() <= idle.users })
-	if unused < 0 && len(p.made) < mostPictures {
+	next := slices.IndexFunc(p.idle, (*videoPicture).forgotten)
+	if next < 0 && len(p.made) < mostPictures {
 		picture, err := p.create(scaler)
 		if err != nil {
 			return nil, err
 		}
 		p.made, p.idle = append(p.made, picture), append(p.idle, picture)
-		unused = len(p.idle) - 1
+		next = len(p.idle) - 1
 	}
-	if len(p.idle) == 0 {
+	if next < 0 {
+		next = slices.IndexFunc(p.idle, (*videoPicture).unread)
+	}
+	if next < 0 {
 		return nil, errPicturesInUse
 	}
-	oldest := max(unused, 0)
-	taken := p.idle[oldest]
-	p.idle = slices.Delete(p.idle, oldest, oldest+1)
+	taken := p.idle[next]
+	p.idle = slices.Delete(p.idle, next, next+1)
 	p.taken++
 	return taken, nil
 }
@@ -110,6 +118,22 @@ func (v *videoPicture) surface() *surface.Surface {
 	return surface.OnDevice(v.pool.size, v, func() { v.pool.giveBack(v) })
 }
 
+func (v *videoPicture) lent() {
+	v.pool.lock.Lock()
+	defer v.pool.lock.Unlock()
+	v.loans++
+}
+
+func (v *videoPicture) returned() {
+	v.pool.lock.Lock()
+	defer v.pool.lock.Unlock()
+	v.loans--
+}
+
+func (v *videoPicture) unread() bool { return v.loans == 0 }
+
+func (v *videoPicture) forgotten() bool { return v.unread() && v.texture.Users() <= v.users }
+
 func (v *videoPicture) Device() any { return v.pool.device }
 
 func (v *videoPicture) Lost() bool { return v.pool.device.Lost() != nil }
@@ -136,3 +160,9 @@ func (v *videoPicture) Read() (*nv12.Image, error) {
 	}
 	return v.image, nil
 }
+
+func (m *memoryPicture) Device() any { return m.device }
+
+func (m *memoryPicture) Lost() bool { return m.device.Lost() != nil }
+
+func (m *memoryPicture) Read() (*nv12.Image, error) { return m.image, nil }

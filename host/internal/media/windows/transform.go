@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"math"
+	"slices"
 	"time"
 
 	"github.com/lucideproxy/opendesk/host/internal/media"
@@ -24,9 +25,20 @@ type encoderTransform struct {
 	events     foundation.Events
 	manager    foundation.DeviceManager
 	device     *graphics.Device
+	loans      []loan
 	size       int
 	alignment  int
 	streaming  bool
+}
+
+type loan struct {
+	picture *videoPicture
+	sample  foundation.Sample
+}
+
+func (l loan) end() {
+	l.sample.Release()
+	l.picture.returned()
 }
 
 func (e *encoderTransform) prepare(vendor uint32, device *graphics.Device, settings pipeline.EncoderSettings) error {
@@ -41,10 +53,10 @@ func (e *encoderTransform) prepare(vendor uint32, device *graphics.Device, setti
 		return err
 	}
 	configure(e.codec, vendor, settings)
-	if err := e.SetFormat(formatOf(settings)); err != nil {
+	e.useDevice(device)
+	if err := e.negotiate(formatOf(settings)); err != nil {
 		return err
 	}
-	e.useDevice(device)
 	if e.size, e.alignment, err = e.InputLayout(nv12.Length(settings.Size)); err != nil {
 		return err
 	}
@@ -84,10 +96,33 @@ func (e *encoderTransform) useDevice(device *graphics.Device) {
 		err = e.UseDevice(manager)
 	}
 	if err != nil {
+		err = errors.Join(err, e.forgetDevice())
 		slog.Debug("the encoder reads pictures from memory", "error", err)
 		return
 	}
 	e.device = device.Keep()
+}
+
+func (e *encoderTransform) negotiate(format foundation.VideoFormat) error {
+	err := e.SetFormat(format)
+	if err == nil || e.device == nil {
+		return err
+	}
+	err = errors.Join(err, e.forgetDevice())
+	slog.Debug("the encoder reads pictures from memory", "error", err)
+	e.device.Close()
+	e.device = nil
+	return e.SetFormat(format)
+}
+
+func (e *encoderTransform) forgetDevice() error {
+	if e.manager.Object == nil {
+		return nil
+	}
+	err := e.ForgetDevice()
+	e.manager.Release()
+	e.manager = foundation.DeviceManager{}
+	return err
 }
 
 func (e *encoderTransform) nextEvent() (encoding.Event, error) {
@@ -108,7 +143,9 @@ func (e *encoderTransform) nextEvent() (encoding.Event, error) {
 func (e *encoderTransform) Ready() (input, output bool, err error) { return true, true, nil }
 
 func (e *encoderTransform) Put(shown *surface.Surface, at, duration time.Duration) error {
-	content, err := e.bufferFor(shown)
+	e.settle()
+	held := e.readable(shown)
+	content, err := e.bufferFor(shown, held)
 	if err != nil {
 		return err
 	}
@@ -121,6 +158,9 @@ func (e *encoderTransform) Put(shown *surface.Surface, at, duration time.Duratio
 	if err := sample.Schedule(at, duration); err != nil {
 		return err
 	}
+	if held != nil {
+		e.lend(held, sample)
+	}
 	err = e.Transform.Put(sample)
 	if errors.Is(err, foundation.ErrNotAccepting) {
 		return encoding.ErrNotAccepting
@@ -128,8 +168,32 @@ func (e *encoderTransform) Put(shown *surface.Surface, at, duration time.Duratio
 	return err
 }
 
-func (e *encoderTransform) bufferFor(shown *surface.Surface) (foundation.Buffer, error) {
-	if held, onDevice := shown.Hardware().(*videoPicture); onDevice && e.device != nil {
+func (e *encoderTransform) readable(shown *surface.Surface) *videoPicture {
+	held, onDevice := shown.Hardware().(*videoPicture)
+	if !onDevice || e.device == nil {
+		return nil
+	}
+	return held
+}
+
+func (e *encoderTransform) lend(picture *videoPicture, sample foundation.Sample) {
+	picture.lent()
+	e.loans = append(e.loans, loan{picture: picture, sample: sample.Keep()})
+}
+
+func (e *encoderTransform) settle() {
+	const onlyThisLoan = 1
+	e.loans = slices.DeleteFunc(e.loans, func(open loan) bool {
+		if open.sample.Users() > onlyThisLoan {
+			return false
+		}
+		open.end()
+		return true
+	})
+}
+
+func (e *encoderTransform) bufferFor(shown *surface.Surface, held *videoPicture) (foundation.Buffer, error) {
+	if held != nil {
 		return foundation.NewTextureBuffer(held.texture.Object)
 	}
 	image, err := shown.Image()
@@ -165,6 +229,7 @@ func (e *encoderTransform) Take() (encoding.Encoded, error) {
 		return encoding.Encoded{}, encoding.ErrNothingYet
 	}
 	defer sample.Release()
+	e.settle()
 	data, err := sample.Bytes()
 	if err != nil {
 		return encoding.Encoded{}, err
@@ -189,14 +254,15 @@ func (e *encoderTransform) Close() {
 	if e.streaming {
 		failures = e.EndStreaming()
 	}
-	if e.manager.Object != nil {
-		failures = errors.Join(failures, e.ForgetDevice())
-	}
+	failures = errors.Join(failures, e.forgetDevice())
 	e.codec.Release()
 	e.events.Release()
-	e.manager.Release()
 	failures = errors.Join(failures, e.activation.Shutdown())
 	e.Release()
+	for _, open := range e.loans {
+		open.end()
+	}
+	e.loans = nil
 	if e.device != nil {
 		e.device.Close()
 	}
