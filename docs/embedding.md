@@ -360,6 +360,21 @@ The SDK makes a key for the browser, registers it after sign-in and signs the gr
 
 Creating accounts, confirming an email address and resetting a password stay in the dashboard, so keep it reachable.
 
+### Serve the viewer on Cloudflare
+
+The dashboard Worker already serves static files from `client/dashboard/dist`. To add the [account viewer example](../examples/viewer) at `/viewer/`, build both apps from the repository root and put the viewer files in that directory. Replace the example URL with the Worker's `PUBLIC_ORIGIN`.
+
+```sh
+bun run --filter @opendesk/dashboard build
+OPENDESK_URL=https://desk.example.com bun run --filter @opendesk/example-viewer build
+mkdir -p client/dashboard/dist/viewer
+cp examples/viewer/dist/index.html examples/viewer/dist/main.js examples/viewer/dist/styles.css client/dashboard/dist/viewer/
+```
+
+Repeat the copy after each dashboard build, including in CI. The next [dashboard Worker deployment](setup.md#hosted-on-cloudflare) will include the viewer. Keep it out of the separate public site Worker. Only serve code you trust on the account origin.
+
+Check that `/viewer/` loads **My computers** and both `/viewer/main.js` and `/viewer/styles.css` return their respective files. If you see the dashboard HTML there, check the asset paths. Keep `/machines` and `/add` on the dashboard for account management and host approval.
+
 ## Getting the packages
 
 Your backend and your page need one package, `@opendesk/client`, and it isn't published to npm yet. Build it and pack it from a clone of this repository:

@@ -15,6 +15,7 @@ Start with the link unless you know it isn't enough. If a coding agent is doing 
 - **An OpenDesk server** at a stable HTTPS origin. Replace `https://desk.example.com` with its address. For a launch link, you can use an existing server with its operator's permission. To run your own, use [Docker Compose](self-hosting.md) or [Cloudflare Workers](setup.md#hosted-on-cloudflare) and create the first account before opening registration.
 - **A computer to control**, running [the host](setup.md#the-host-app). The link and the account SDK use the installed app's **Sign In**. The project SDK uses the command-line host instead.
 - **[Bun](https://bun.sh) 1.4.4** and a clone of this repository, if you're using either SDK.
+- **Go 1.27** to build the command-line host for the project SDK. See [the host module](../host/go.mod) and [platform requirements](setup.md#the-host-app).
 
 Each server manages its own accounts and computers. OpenDesk doesn't currently offer cross-server sign-in or an OAuth login for partner apps.
 
@@ -85,7 +86,7 @@ cp .env.example .env
 bun run start
 ```
 
-Set `OPENDESK_URL` in `.env` before the last command and use Chrome, Edge or Firefox. For real use, [serve the build next to the dashboard](embedding.md#your-own-interface-for-an-opendesk-server).
+Set `OPENDESK_URL` in `.env` before the last command and use Chrome, Edge or Firefox. For real use, [serve the viewer alongside the dashboard](embedding.md#your-own-interface-for-an-opendesk-server) through your reverse proxy or [include it in the Worker assets](embedding.md#serve-the-viewer-on-cloudflare). The default dashboard build doesn't include a custom viewer.
 
 ## Connect computers to your own accounts
 

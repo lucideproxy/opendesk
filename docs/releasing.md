@@ -91,6 +91,10 @@ Under **Settings > Rules > Rulesets**, add an active tag ruleset targeting `v*` 
 
 These rules are free on public repositories. A private repository needs a paid plan for [environment secrets and rules](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments), and build attestations there need GitHub Enterprise Cloud.
 
+## Before publishing the documentation
+
+The guides link to examples on GitHub's `main` branch. Confirm the matching SDK and examples are available there before publishing the site. From a fresh clone, run `bun install`, `bun scripts/check.ts build:sdk` and `bun run --filter @opendesk/site test`. Follow the [site build instructions](setup.md#serve-the-site-and-docs-on-your-domain) and verify that the links in `/docs/agents.md` open the same source files you tested.
+
 ## Before you publish a draft
 
 Check that the file names don't say `unsigned` if you expected a signed release, then download a disk image and `SHA256SUMS` and verify them:
