@@ -20,7 +20,7 @@ import {
   toVideoRequest,
 } from "../media/settings.ts";
 import { Sound, type SoundState } from "../media/sound.ts";
-import { DataMeter } from "../stats/data-meter.ts";
+import { DataMeter, type DataUsage } from "../stats/data-meter.ts";
 import { isRelayed } from "../stats/report.ts";
 import type { SessionStats } from "../stats/stats-monitor.ts";
 import { retryDelay, type Timing } from "../timing.ts";
@@ -133,6 +133,12 @@ export class ViewerSession {
     this.live?.setGamepad(mode);
   }
 
+  async readDataUsage(): Promise<DataUsage | null> {
+    await this.connection?.readStats().catch(() => null);
+    await this.meter.settled();
+    return this.meter.usage;
+  }
+
   close(): void {
     this.shutDown({ status: "closed", reason: "viewer-left" });
   }
@@ -189,6 +195,7 @@ export class ViewerSession {
         unstable: this.unstable,
         video: toVideoRequest(this.settings, supportedCodecs()),
         timing: this.timing,
+        meter: this.meter,
         handlers: {
           channelOpened: (channels) => this.useChannels(channels),
           control: (message) => {

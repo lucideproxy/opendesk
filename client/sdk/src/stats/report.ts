@@ -15,7 +15,9 @@ export type StreamTotals = {
   height: number;
 };
 
-export type TransportCounters = {
+export type DataSource = "transport" | "candidate-pair";
+
+export type DataCounters = {
   id: string;
   at: number;
   receivedBytes: number;
@@ -57,9 +59,9 @@ export function readTotals(report: RTCStatsReport): StreamTotals | null {
   };
 }
 
-export function readTransports(report: RTCStatsReport): TransportCounters[] {
+export function readCounters(report: RTCStatsReport, source: DataSource): DataCounters[] {
   return entries(report).flatMap(({ id, type, timestamp, bytesReceived, bytesSent }) =>
-    type === "transport" && typeof bytesReceived === "number" && typeof bytesSent === "number"
+    type === source && typeof bytesReceived === "number" && typeof bytesSent === "number"
       ? [{ id, at: timestamp, receivedBytes: bytesReceived, sentBytes: bytesSent }]
       : [],
   );

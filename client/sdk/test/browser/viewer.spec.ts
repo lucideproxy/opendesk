@@ -38,6 +38,56 @@ test("reports live stats", async ({ desk }) => {
   expect(stats?.dataUsage?.sentBytes).toBeGreaterThan(0);
 });
 
+test("counts data to the end of the session without counting it twice", async ({ desk }) => {
+  await desk.open();
+  await desk.page.evaluate(() => {
+    const peers: RTCPeerConnection[] = [];
+    window.RTCPeerConnection = class extends RTCPeerConnection {
+      constructor(configuration?: RTCConfiguration) {
+        super(configuration);
+        peers.push(this);
+      }
+    };
+    Object.assign(window, { peers });
+  });
+  await desk.connect();
+  await desk.plays();
+  const { sampled, final, sentByHost } = await desk.page.evaluate(async () => {
+    const { peers } = window as unknown as { peers: RTCPeerConnection[] };
+    const sample = await new Promise<number>((resolve) => {
+      const stop = window.harness.viewer.on("stats", ({ dataUsage }) => {
+        stop();
+        resolve(dataUsage?.receivedBytes ?? 0);
+      });
+    });
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    const sent = await Promise.all(
+      peers.map(async (peer) => {
+        const totals: { receivedBytes: number; sentBytes: number }[] = [];
+        (await peer.getStats()).forEach((entry: RTCTransportStats) => {
+          if (entry.type !== "transport") return;
+          totals.push({
+            receivedBytes: entry.bytesReceived ?? 0,
+            sentBytes: entry.bytesSent ?? 0,
+          });
+        });
+        return totals[0] ?? { receivedBytes: 0, sentBytes: 0 };
+      }),
+    );
+    window.harness.close();
+    const usage = await window.harness.viewer.readDataUsage();
+    return {
+      sampled: sample,
+      final: usage?.receivedBytes ?? 0,
+      sentByHost: Math.max(...sent.map(({ sentBytes }) => sentBytes)),
+    };
+  });
+  expect(sampled).toBeGreaterThan(0);
+  expect(final).toBeGreaterThan(sampled);
+  expect(final / sentByHost).toBeGreaterThan(0.95);
+  expect(final / sentByHost).toBeLessThan(1.05);
+});
+
 test("tells the host how much room the picture has", async ({ desk }) => {
   const viewports = async () =>
     (await desk.read()).control.filter(({ type }) => type === "viewport");

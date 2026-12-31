@@ -518,12 +518,13 @@ describe("viewer", () => {
     expect(panel).toContain("Frame drops3.3%");
     expect(panel).toContain("Recent loss0.4%");
     expect(panel).toContain("2560 × 1440");
-    expect(panel).toContain("Data received1.2 GB");
-    expect(panel).toContain("Data sent1.0 MB");
-    expect(panel).toContain("local estimates, not billed relay usage");
+    expect(panel).toContain("Data received1.2 GB 1,234,000,000 bytes");
+    expect(panel).toContain("Data sent1.0 MB 999,600 bytes");
+    expect(panel).toContain("counted by this browser");
+    expect(panel).toContain("Relay providers count and bill their own traffic");
   });
 
-  test("shows data totals in compact units, or that the browser has none", async () => {
+  test("shows data totals rounded and to the byte, or that the browser has none", async () => {
     await openViewer();
     await emit("state", connected);
     await click(button("Stats"));
@@ -533,15 +534,15 @@ describe("viewer", () => {
       expect(statsText()).toContain("Data receivedUnavailable");
       expect(statsText()).toContain("Data sentUnavailable");
     }
-    await emit("stats", { ...sample, dataUsage: { receivedBytes: 0, sentBytes: 999 } });
-    expect(statsText()).toContain("Data received0 B");
-    expect(statsText()).toContain("Data sent999 B");
+    await emit("stats", { ...sample, dataUsage: { receivedBytes: 1, sentBytes: 999 } });
+    expect(statsText()).toContain("Data received1 byteData");
+    expect(statsText()).toContain("Data sent999 bytesLost");
     await emit("stats", {
       ...sample,
       dataUsage: { receivedBytes: 45_670, sentBytes: 345_600_000 },
     });
-    expect(statsText()).toContain("Data received45.7 kB");
-    expect(statsText()).toContain("Data sent346 MB");
+    expect(statsText()).toContain("Data received45.7 kB 45,670 bytes");
+    expect(statsText()).toContain("Data sent346 MB 345,600,000 bytes");
   });
 
   test("offers sound only when the computer shares it, and starts muted", async () => {

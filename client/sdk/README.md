@@ -73,7 +73,17 @@ session.close();
 
 `on` returns a function that removes the listener.
 
-`stats.dataUsage` holds `receivedBytes` and `sentBytes` for the whole session, including automatic reconnects. It is `null` when the browser has no WebRTC transport counters. The numbers are local estimates that leave out packet headers and relay overhead, so don't use them for TURN billing.
+`stats.dataUsage` holds `receivedBytes` and `sentBytes`, as the browser counted them for the whole session: video, sound, input and control messages, on direct and relayed paths, across automatic reconnects and routes that failed. It is `null` until the browser reports WebRTC transport or candidate pair counters.
+
+`await session.readDataUsage()` takes a new reading, and still works after the session closed. Each connection is read once more as it closes, so the total includes what moved after the last `stats` event. Wait for it before you leave the page. If a browser refuses that last reading, up to about a second of traffic is missing.
+
+```ts
+session.close();
+const usage = await session.readDataUsage();
+if (usage) console.log(usage.receivedBytes.toLocaleString(), "bytes received");
+```
+
+These are measured bytes, but they aren't what a TURN provider bills. The browser sees only its own end and leaves out IP and UDP headers, TURN framing and connectivity checks. A relay counts at its own network edge, which can include the traffic between the relay and the host. Use the provider's analytics for invoices.
 
 ## Resolution, frame rate and bitrate
 

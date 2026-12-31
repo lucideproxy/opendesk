@@ -3,6 +3,7 @@ import type { EndCode, Route, VideoRequest } from "@opendesk/protocol";
 import { accessRemoved, OpenDeskError, RouteError, type TriedRoute } from "../errors.ts";
 import { isAccessRemoval } from "../signaling/addressing.ts";
 import { type ReadyMessage, Signaling } from "../signaling/signaling.ts";
+import type { DataMeter } from "../stats/data-meter.ts";
 import type { Timing } from "../timing.ts";
 import type { Grant, GrantSource } from "./grant-source.ts";
 import { Peer, type PeerHandlers } from "./peer.ts";
@@ -18,6 +19,7 @@ export type ConnectionOptions = {
   unstable: Route | null;
   video: VideoRequest;
   timing: Timing;
+  meter: DataMeter;
   handlers: PeerHandlers;
 };
 
@@ -59,6 +61,10 @@ export class Connection {
     throw new OpenDeskError("routes-failed", describeFailure(triedRoutes), { triedRoutes });
   }
 
+  async readStats(): Promise<RTCStatsReport | null> {
+    return this.peer?.readStats() ?? null;
+  }
+
   end(code: EndCode): void {
     if (this.attempt > 0) {
       const { sessionId, attempt } = this;
@@ -98,7 +104,7 @@ export class Connection {
     routeTimeoutMs: number,
   ): Promise<TriedRoute["reason"] | null> {
     this.attempt += 1;
-    const { machineId, hostKey, sessionKey, video, timing, handlers } = this.options;
+    const { machineId, hostKey, sessionKey, video, timing, meter, handlers } = this.options;
     const peer = new Peer({
       signaling,
       machineId,
@@ -112,6 +118,7 @@ export class Connection {
       routeTimeoutMs,
       disconnectGraceMs: timing.disconnectGraceMs,
       endReasonGraceMs: timing.endReasonGraceMs,
+      meter,
       handlers,
     });
     this.peer = peer;

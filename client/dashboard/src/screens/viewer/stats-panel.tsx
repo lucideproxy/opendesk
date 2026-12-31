@@ -1,5 +1,6 @@
 import type { SessionStats } from "@opendesk/react";
 import { DotBars } from "@opendesk/ui";
+import type { ReactNode } from "react";
 import { ROUTE_NAMES } from "../../lib/routes.ts";
 
 const PENDING = "Measuring";
@@ -15,8 +16,7 @@ function bitrate(kbps: number): string {
   return kbps >= 1000 ? `${(kbps / 1000).toFixed(1)} Mbps` : `${Math.round(kbps)} kbps`;
 }
 
-function dataSize(bytes: number | undefined): string {
-  if (bytes === undefined) return UNAVAILABLE;
+function dataSize(bytes: number): string {
   let value = bytes;
   let unit = "B";
   for (const larger of LARGE_UNITS) {
@@ -27,8 +27,20 @@ function dataSize(bytes: number | undefined): string {
   return `${value.toFixed(unit === "B" || value >= 100 ? 0 : 1)} ${unit}`;
 }
 
-function rows(stats: SessionStats): [string, string][] {
-  const values: [string, string][] = [
+function dataTotal(bytes: number | undefined): ReactNode {
+  if (bytes === undefined) return UNAVAILABLE;
+  const exact = `${bytes.toLocaleString("en")} ${bytes === 1 ? "byte" : "bytes"}`;
+  if (bytes < 1000) return exact;
+  return (
+    <>
+      <span className="block">{dataSize(bytes)}</span>{" "}
+      <span className="block text-muted-foreground">{exact}</span>
+    </>
+  );
+}
+
+function rows(stats: SessionStats): [string, ReactNode][] {
+  const values: [string, ReactNode][] = [
     ["Route", ROUTE_NAMES[stats.route]],
     ["Path", stats.relayed ? "Relayed" : "Direct"],
     ["Round trip", milliseconds(stats.roundTripMs)],
@@ -42,8 +54,8 @@ function rows(stats: SessionStats): [string, string][] {
     values.push(["Frame drops", `${(stats.frameDropRate * 100).toFixed(1)}%`]);
   values.push(
     ["Bitrate", bitrate(stats.kbps)],
-    ["Data received", dataSize(stats.dataUsage?.receivedBytes)],
-    ["Data sent", dataSize(stats.dataUsage?.sentBytes)],
+    ["Data received", dataTotal(stats.dataUsage?.receivedBytes)],
+    ["Data sent", dataTotal(stats.dataUsage?.sentBytes)],
     ["Lost packets", String(stats.packetsLost)],
   );
   if (typeof stats.packetLossRate === "number")
@@ -85,12 +97,12 @@ export function StatsPanel({ samples }: { samples: readonly SessionStats[] }) {
             {rows(stats).map(([term, value]) => (
               <div key={term} className="flex justify-between gap-3">
                 <dt className="text-muted-foreground">{term}</dt>
-                <dd className="tabular-nums">{value}</dd>
+                <dd className="text-right tabular-nums">{value}</dd>
               </div>
             ))}
           </dl>
           <p className="text-muted-foreground">
-            Data totals are local estimates, not billed relay usage.
+            Data is counted by this browser. Relay providers count and bill their own traffic.
           </p>
           <History label="Round trip over time" values={latencies} format={milliseconds} />
           <History

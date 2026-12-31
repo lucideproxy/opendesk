@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import type { FakePeerConnection } from "./support/fake-peer.ts";
+import { FakePeerConnection } from "./support/fake-peer.ts";
 import { until } from "./support/until.ts";
 import { setStage } from "./support/viewer.ts";
 
@@ -175,4 +175,54 @@ test("still reports the stream when the browser has no transport counters", asyn
   await Bun.sleep(30);
   report(host.peer, { timestamp: 2 });
   expect((await until(() => viewer.stats[0], "stats")).dataUsage).toBeNull();
+});
+
+test("counts what moved between the last sample and a drop", async () => {
+  const { host, view } = stage;
+  const viewer = view({ timing: { statsIntervalMs: 60_000 } });
+  await viewer.reaches("connected");
+  const first = host.peer;
+  countData(first, 1000, 5000, 500);
+  first.become("failed");
+  await until(() => host.peer !== first, "a second peer connection");
+  await viewer.reaches("connected");
+  countData(host.peer, 2000, 300, 30);
+  expect(await viewer.session.readDataUsage()).toEqual({ receivedBytes: 5300, sentBytes: 530 });
+});
+
+test("counts a route that failed before the one that worked", async () => {
+  const { host, view } = stage;
+  host.workingRoutes = new Set(["coturn"]);
+  const viewer = view({ routes: ["cloudflare", "coturn"] });
+  const failing = await until(() => FakePeerConnection.created[0], "the first route");
+  countData(failing, 1000, 70, 60);
+  await until(() => host.answers[0], "an answer");
+  failing.become("failed");
+  await viewer.reaches("connected");
+  countData(host.peer, 2000, 300, 30);
+  expect(await viewer.session.readDataUsage()).toEqual({ receivedBytes: 370, sentBytes: 90 });
+});
+
+test("has the final total after the session closed", async () => {
+  const { host, view } = stage;
+  const viewer = view({ timing: { statsIntervalMs: 60_000 } });
+  await viewer.reaches("connected");
+  countData(host.peer, 1000, 5000, 500);
+  viewer.session.close();
+  const total = { receivedBytes: 5000, sentBytes: 500 };
+  expect(await viewer.session.readDataUsage()).toEqual(total);
+  expect(await viewer.session.readDataUsage()).toEqual(total);
+});
+
+test("keeps the last total when the browser refuses a reading", async () => {
+  const { host, view } = stage;
+  const viewer = view({ timing: { statsIntervalMs: 60_000 } });
+  await viewer.reaches("connected");
+  countData(host.peer, 1000, 5000, 500);
+  const total = await viewer.session.readDataUsage();
+  host.peer.getStats = () => Promise.reject(new Error("no stats"));
+  expect(await viewer.session.readDataUsage()).toEqual(total);
+  viewer.session.close();
+  expect(await viewer.session.readDataUsage()).toEqual(total);
+  expect(viewer.errors).toEqual([]);
 });

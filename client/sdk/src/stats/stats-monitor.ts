@@ -49,7 +49,6 @@ export class StatsMonitor {
   private isDisposed = false;
 
   constructor(private readonly options: StatsMonitorOptions) {
-    options.meter.startConnection();
     this.timer = setInterval(() => this.sample(), options.intervalMs);
     this.ping();
   }
@@ -81,7 +80,6 @@ export class StatsMonitor {
   }
 
   private publish(report: RTCStatsReport): void {
-    this.options.meter.record(report);
     const totals = readTotals(report);
     if (!totals) return;
     const before = this.previous;

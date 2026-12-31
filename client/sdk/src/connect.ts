@@ -5,6 +5,7 @@ import type { SoundState } from "./media/sound.ts";
 import { checkOptions, type ConnectOptions } from "./session/options.ts";
 import type { SessionState } from "./session/state.ts";
 import { type SessionEvents, ViewerSession } from "./session/viewer-session.ts";
+import type { DataUsage } from "./stats/data-meter.ts";
 import { DEFAULT_TIMING } from "./timing.ts";
 
 export interface Session {
@@ -21,6 +22,7 @@ export interface Session {
   pressKey(code: string): void;
   toggleModifier(modifier: ModifierKey): void;
   setGamepad(mode: GamepadMode | null): void;
+  readDataUsage(): Promise<DataUsage | null>;
   close(): void;
 }
 

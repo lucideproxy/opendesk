@@ -21,6 +21,7 @@ import { OpenDeskError, RouteError } from "../errors.ts";
 import { withStereoSound } from "../media/stereo-sound.ts";
 import { isAddressedTo } from "../signaling/addressing.ts";
 import type { Signaling } from "../signaling/signaling.ts";
+import type { ConnectionMeter, DataMeter } from "../stats/data-meter.ts";
 import { Channels } from "./channels.ts";
 
 type Offer = Extract<FromHost, { type: "session.offer" }>;
@@ -45,6 +46,7 @@ export type PeerOptions = {
   routeTimeoutMs: number;
   disconnectGraceMs: number;
   endReasonGraceMs: number;
+  meter: DataMeter;
   handlers: PeerHandlers;
 };
 
@@ -73,6 +75,7 @@ export class Peer {
   private readonly created = Promise.withResolvers<RTCPeerConnection>();
   private readonly established = Promise.withResolvers<undefined>();
   private readonly ending = Promise.withResolvers<Error>();
+  private readonly usage: ConnectionMeter;
   private readonly unsubscribe: () => void;
   private readonly routeTimer: ReturnType<typeof setTimeout>;
   private dropTimer: ReturnType<typeof setTimeout> | undefined;
@@ -93,6 +96,7 @@ export class Peer {
 
   constructor(private readonly options: PeerOptions) {
     const { signaling, sessionId, attempt, route, grant, video, handlers } = options;
+    this.usage = options.meter.startConnection();
     this.channels = new Channels(
       {
         opened: (channels) => {
@@ -158,7 +162,7 @@ export class Peer {
 
   async readStats(): Promise<RTCStatsReport | null> {
     if (!this.connection || this.isOver()) return null;
-    return this.connection.getStats();
+    return this.usage.read(this.connection);
   }
 
   dispose(): void {
@@ -176,7 +180,10 @@ export class Peer {
     clearTimeout(this.routeTimer);
     clearTimeout(this.dropTimer);
     clearTimeout(this.controlTimer);
-    this.connection?.close();
+    if (this.connection) {
+      this.options.meter.finishWith(this.usage.read(this.connection));
+      this.connection.close();
+    }
     this.ending.resolve(error);
   }
 

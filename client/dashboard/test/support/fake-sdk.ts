@@ -82,6 +82,10 @@ export class FakeSession implements client.Session {
     this.gamepad = mode;
   }
 
+  readDataUsage(): Promise<client.DataUsage | null> {
+    return Promise.resolve(null);
+  }
+
   close(): void {
     this.closed = true;
   }
