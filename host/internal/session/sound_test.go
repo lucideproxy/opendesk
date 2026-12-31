@@ -329,7 +329,7 @@ func TestNoLongerSharingSoundStopsItAtOnce(t *testing.T) {
 	v.expectSilence()
 	sound.expect(t, 1, 0)
 
-	h.manager.ShareSound(sound)
+	h.manager.ShareSound(NewSharedSound(sound))
 	v.expectLost()
 	v.connect()
 	v.awaitVideo()
@@ -337,6 +337,46 @@ func TestNoLongerSharingSoundStopsItAtOnce(t *testing.T) {
 	v.turnSound(true)
 	v.awaitSound()
 	sound.expect(t, 2, 1)
+}
+
+func TestStoppingSharedSoundDoesNotWaitForABusyManager(t *testing.T) {
+	h, sound := startAudibleHost(t)
+	v := h.newViewer(t, "user-1")
+	v.connect()
+	v.turnSound(true)
+	v.awaitSound()
+
+	busy, release := make(chan struct{}), make(chan struct{})
+	h.manager.post(func() {
+		close(busy)
+		<-release
+	})
+	defer close(release)
+	await(t, busy, "the manager to be busy")
+	h.sound.Stop()
+	sound.expect(t, 1, 0)
+	time.Sleep(50 * time.Millisecond)
+	for len(v.sound) > 0 {
+		<-v.sound
+	}
+	v.turnSound(false)
+	v.turnSound(true)
+	v.expectSilence()
+	sound.expect(t, 1, 0)
+}
+
+func TestNothingIsSentOnceSharedSoundStopped(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		shared := NewSharedSound(&fakeSound{})
+		sender, err := newSoundSender(shared, func(error) {}, slog.New(slog.DiscardHandler))
+		must(t, err)
+		packet := audio.Packet{Data: []byte{1}}
+		must(t, sender.send(packet))
+		shared.Stop()
+		if err := sender.send(packet); !errors.Is(err, context.Canceled) {
+			t.Fatalf("a packet was sent after the stop: %v", err)
+		}
+	})
 }
 
 func TestAnUnansweredOfferOfSoundIsWithdrawn(t *testing.T) {
@@ -360,7 +400,7 @@ func runSound(t *testing.T, source audio.Source) *soundSender {
 
 func runReportedSound(t *testing.T, source audio.Source, report func(error)) *soundSender {
 	t.Helper()
-	sender, err := newSoundSender(source, report, slog.New(slog.DiscardHandler))
+	sender, err := newSoundSender(NewSharedSound(source), report, slog.New(slog.DiscardHandler))
 	must(t, err)
 	go func() { _ = sender.run(t.Context()) }()
 	return sender

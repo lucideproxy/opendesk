@@ -5,7 +5,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/lucideproxy/opendesk/host/internal/audio"
 	"github.com/lucideproxy/opendesk/host/internal/pairing"
@@ -28,6 +30,95 @@ func (r *testRig) shareSound(t *testing.T, enabled bool) {
 	t.Helper()
 	r.system.tray.actions.SetSoundSharing(enabled)
 	r.system.tray.await(t, "the setting", func(state tray.State) bool { return state.SoundSharing == enabled })
+	r.awaitSaved(t, enabled)
+}
+
+func (r *testRig) awaitSaved(t *testing.T, enabled bool) {
+	t.Helper()
+	r.system.tray.await(t, "the setting to be saved", func(tray.State) bool {
+		saved, err := r.vault().SoundSharing()
+		return err == nil && saved == enabled
+	})
+}
+
+type stalledStore struct{ entered, release chan struct{} }
+
+func (r *testRig) stallSoundStore(t *testing.T) stalledStore {
+	t.Helper()
+	stalled := stalledStore{entered: make(chan struct{}, 8), release: make(chan struct{})}
+	r.storeSound = func(vault *pairing.Vault, enabled bool) error {
+		stalled.entered <- struct{}{}
+		<-stalled.release
+		return vault.SetSoundSharing(enabled)
+	}
+	return stalled
+}
+
+func (s stalledStore) awaitSave(t *testing.T) {
+	t.Helper()
+	select {
+	case <-s.entered:
+	case <-time.After(waitLimit):
+		t.Fatal("nothing was saved")
+	}
+}
+
+func TestSoundStopsBeforeAStalledSave(t *testing.T) {
+	rig := newRig(t)
+	machine := rig.pairBefore(t, protocol.IssuerDevice)
+	must(t, rig.vault().SetSoundSharing(true))
+	stalled := rig.stallSoundStore(t)
+	stop := rig.start(t)
+	release := sync.OnceFunc(func() { close(stalled.release) })
+	t.Cleanup(release)
+	menu := rig.system.tray
+	menu.await(t, "the host to be ready", isReady)
+	if !rig.offersSound(t, machine) {
+		t.Fatal("no sound is offered")
+	}
+	shared := rig.host.sound.current()
+	menu.actions.SetSoundSharing(false)
+	if !shared.Stopped() {
+		t.Fatal("the sound goes on after opting out")
+	}
+	stalled.awaitSave(t)
+	if state := menu.await(t, "the setting", func(tray.State) bool { return true }); state.SoundSharing || rig.offersSound(t, machine) {
+		t.Fatalf("shows %+v while the save is stalled", state)
+	}
+	if saved, err := rig.vault().SoundSharing(); err != nil || !saved {
+		t.Fatalf("saved %v, %v before the save went on", saved, err)
+	}
+	release()
+	must(t, stop())
+	if saved, err := rig.vault().SoundSharing(); err != nil || saved {
+		t.Fatalf("saved %v, %v", saved, err)
+	}
+}
+
+func TestOptingOutDoesNotWaitForAnEarlierSave(t *testing.T) {
+	rig := newRig(t)
+	rig.pairBefore(t, protocol.IssuerDevice)
+	stalled := rig.stallSoundStore(t)
+	stop := rig.start(t)
+	release := sync.OnceFunc(func() { close(stalled.release) })
+	t.Cleanup(release)
+	menu := rig.system.tray
+	menu.await(t, "the host to be ready", isReady)
+	menu.actions.SetSoundSharing(true)
+	shared := rig.host.sound.current()
+	stalled.awaitSave(t)
+	for range 2 * commandQueueSize {
+		menu.actions.SetStartAtLogin(true)
+	}
+	menu.actions.SetSoundSharing(false)
+	if !shared.Stopped() || rig.host.sound.current() != nil {
+		t.Fatal("opting out waits for the save of opting in")
+	}
+	release()
+	must(t, stop())
+	if saved, err := rig.vault().SoundSharing(); err != nil || saved {
+		t.Fatalf("saved %v, %v", saved, err)
+	}
 }
 
 func TestTheCommandLineDecidesAboutSoundWithoutTheSetting(t *testing.T) {
@@ -111,7 +202,7 @@ func TestSoundStopsEvenWhenTheSettingCannotBeSaved(t *testing.T) {
 	settings := filepath.Join(string(rig.options.Folder), "host.json")
 	must(t, os.Remove(settings))
 	must(t, os.Mkdir(settings, 0o700))
-	rig.shareSound(t, false)
+	menu.actions.SetSoundSharing(false)
 	state := menu.await(t, "the problem", func(state tray.State) bool { return state.Problem != "" })
 	if !strings.HasPrefix(state.Problem, "The sound setting isn't saved: ") || rig.offersSound(t, machine) {
 		t.Fatalf("shows %+v", state)

@@ -15,12 +15,13 @@ import (
 
 type connection struct {
 	manager *session.Manager
+	sound   *session.SharedSound
 	ended   chan error
 	stop    func()
 }
 
 func (h *Host) connect(machine *pairing.Machine) *connection {
-	opened := &connection{ended: make(chan error, 1)}
+	opened := &connection{ended: make(chan error, 1), sound: h.sound.current()}
 	var client *signaling.Client
 	opened.manager = session.NewManager(session.Config{
 		Authority: session.Authority{MachineID: machine.ID, Key: machine.Key, Access: machine.Access},
@@ -28,7 +29,7 @@ func (h *Host) connect(machine *pairing.Machine) *connection {
 		OpenSource: h.equipment.openSource, OpenCursor: h.equipment.openCursor, OpenInjector: h.equipment.openInjector,
 		OpenGamepad: h.equipment.openGamepad,
 		Monitor:     h.monitor, TuneNetwork: h.tuneNetwork,
-		Sound:    h.sound,
+		Sound:    opened.sound,
 		OnViewer: h.showViewer, OnAccess: h.noteAccess, OnProblem: h.showSessionProblem,
 	})
 	client = signaling.New(signaling.Config{

@@ -33,6 +33,7 @@ type testHost struct {
 	issuer   trust.SigningKey
 	access   *trust.Access
 	online   chan struct{}
+	sound    *SharedSound
 	changes  chan error
 
 	lock        sync.Mutex
@@ -89,6 +90,9 @@ func startHostSharing(t *testing.T, kind protocol.IssuerKind, sound audio.Source
 		monitors: newFakeMonitors(), online: make(chan struct{}, 16), changes: make(chan error, 64), prepare: newFakeSource, problems: map[Problem]error{},
 	}
 	log := slog.New(slog.DiscardHandler)
+	if sound != nil {
+		h.sound = NewSharedSound(sound)
+	}
 	var client *signaling.Client
 	h.manager = NewManager(Config{
 		Authority: Authority{MachineID: testMachine, Key: hostKey, Access: access},
@@ -96,7 +100,7 @@ func startHostSharing(t *testing.T, kind protocol.IssuerKind, sound audio.Source
 		OpenSource: h.openSource, OpenInjector: h.openInjector, OpenCursor: h.openCursor,
 		OpenGamepad: h.openGamepad,
 		Monitor:     h.monitors.keeper, TuneNetwork: h.tuneNetwork,
-		Sound:    sound,
+		Sound:    h.sound,
 		OnViewer: h.noteViewer, OnAccess: func(err error) { h.changes <- err }, OnProblem: h.noteProblem,
 	})
 	timing := signaling.DefaultTiming

@@ -28,13 +28,14 @@ type Host struct {
 	options       Options
 	system        platform.Platform
 	equipment     equipment
-	sound         audio.Source
-	shareable     audio.Source
+	sound         soundSharing
 	systemSound   func() (audio.Source, error)
+	storeSound    func(*pairing.Vault, bool) error
 	board         *board
 	commands      chan func(context.Context) error
 	startingOver  chan struct{}
 	accessChanged chan struct{}
+	soundChanged  chan struct{}
 	tuneNetwork   func(*webrtc.SettingEngine)
 
 	vault        *pairing.Vault
@@ -58,7 +59,8 @@ func NewHost(options Options, system platform.Platform) *Host {
 		options: options, system: system, equipment: chooseEquipment(options, system), systemSound: openSystemSound,
 		name: options.Name, retryDelay: storeRetryDelay,
 		commands: make(chan func(context.Context) error, commandQueueSize), accessChanged: make(chan struct{}, 1),
-		startingOver: make(chan struct{}, 1),
+		startingOver: make(chan struct{}, 1), soundChanged: make(chan struct{}, 1),
+		storeSound: (*pairing.Vault).SetSoundSharing,
 	}
 	h.monitor = display.NewKeeper(display.Config{Fitter: h.equipment.fitter, Log: options.Log, OnProblem: h.showMonitorProblem})
 	return h
@@ -145,7 +147,7 @@ func (h *Host) actions(quit func()) tray.Actions {
 		SetStartAtLogin:   func(enabled bool) { command(always(func() { h.setStartAtLogin(enabled) })) },
 		CheckStartAtLogin: func() { command(always(h.checkStartAtLogin)) },
 		SetVirtualMonitor: func(enabled bool) { command(always(func() { h.setVirtualMonitor(enabled) })) },
-		SetSoundSharing:   func(enabled bool) { command(always(func() { h.setSoundSharing(enabled) })) },
+		SetSoundSharing:   h.setSoundSharing,
 		Quit:              quit,
 	}
 }
@@ -162,6 +164,7 @@ func (h *Host) queue(run func(context.Context) error) bool {
 func (h *Host) work(ctx context.Context) error {
 	defer h.keepMonitor()()
 	defer h.saveBeforeStopping()
+	defer h.saveSoundBeforeStopping()
 	defer h.disconnectForGood()
 	defer h.stopPairing()
 	if err := h.startUp(ctx); err != nil && h.options.Headless {
@@ -193,6 +196,8 @@ func (h *Host) work(ctx context.Context) error {
 			err = h.tryAgain(ctx)
 		case <-h.accessChanged:
 			err = h.reviewAccess(ctx)
+		case <-h.soundChanged:
+			h.applySoundSharing()
 		}
 		if err != nil && ctx.Err() == nil && h.options.Headless {
 			return err

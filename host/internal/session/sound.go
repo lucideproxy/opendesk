@@ -26,8 +26,23 @@ var soundCodec = webrtc.RTPCodecCapability{
 	SDPFmtpLine: "minptime=10;useinbandfec=1;stereo=1;sprop-stereo=1",
 }
 
+type SharedSound struct {
+	source  audio.Source
+	sharing context.Context
+	stop    context.CancelFunc
+}
+
+func NewSharedSound(source audio.Source) *SharedSound {
+	sharing, stop := context.WithCancel(context.Background())
+	return &SharedSound{source: source, sharing: sharing, stop: stop}
+}
+
+func (s *SharedSound) Stop() { s.stop() }
+
+func (s *SharedSound) Stopped() bool { return s.sharing.Err() != nil }
+
 type soundSender struct {
-	source    audio.Source
+	shared    *SharedSound
 	sender    *webrtc.RTPSender
 	track     *webrtc.TrackLocalStaticRTP
 	packer    *audio.Packer
@@ -38,9 +53,9 @@ type soundSender struct {
 	log       *slog.Logger
 }
 
-func (m *Manager) ShareSound(source audio.Source) {
+func (m *Manager) ShareSound(shared *SharedSound) {
 	m.post(func() {
-		m.config.Sound = source
+		m.config.Sound = shared
 		for _, a := range m.attempts() {
 			a.log.Info("the viewer has to reconnect because the sound setting changed")
 			m.drop(a)
@@ -58,7 +73,7 @@ func registerSound(engine *webrtc.MediaEngine) error {
 
 func isSound(info *interceptor.StreamInfo) bool { return strings.HasPrefix(info.MimeType, "audio/") }
 
-func newSoundSender(source audio.Source, report func(error), log *slog.Logger) (*soundSender, error) {
+func newSoundSender(shared *SharedSound, report func(error), log *slog.Logger) (*soundSender, error) {
 	track, err := webrtc.NewTrackLocalStaticRTP(soundCodec, "sound", soundStream)
 	if err != nil {
 		return nil, fmt.Errorf("create sound track: %w", err)
@@ -68,7 +83,7 @@ func newSoundSender(source audio.Source, report func(error), log *slog.Logger) (
 		return nil, err
 	}
 	return &soundSender{
-		source: source, track: track, packer: packer, sequencer: rtp.NewRandomSequencer(),
+		shared: shared, track: track, packer: packer, sequencer: rtp.NewRandomSequencer(),
 		base: randomTimestamp(), switched: make(chan bool, 1), report: report, log: log,
 	}, nil
 }
@@ -101,7 +116,7 @@ func (s *soundSender) run(ctx context.Context) error {
 		case <-ctx.Done():
 			return nil
 		case on := <-s.switched:
-			if on && !s.play(ctx) {
+			if on && !s.shared.Stopped() && !s.play(ctx) {
 				return audio.ErrStopped
 			}
 		}
@@ -111,6 +126,7 @@ func (s *soundSender) run(ctx context.Context) error {
 func (s *soundSender) play(ctx context.Context) (mayPlayAgain bool) {
 	s.log.Info("the viewer turned the sound on")
 	playing, stop := context.WithCancel(ctx)
+	defer context.AfterFunc(s.shared.sharing, stop)()
 	ended := make(chan struct{})
 	refused := false
 	go func() {
@@ -136,7 +152,7 @@ func (s *soundSender) capture(ctx context.Context) error {
 	reported := ""
 	for {
 		working := time.AfterFunc(soundRetry, func() { s.report(nil) })
-		err := s.source.Capture(ctx, func(block audio.Block) { s.deliver(ctx, block) })
+		err := s.shared.source.Capture(ctx, func(block audio.Block) { s.deliver(ctx, block) })
 		working.Stop()
 		if ctx.Err() != nil && !errors.Is(err, audio.ErrStopped) {
 			return nil
@@ -158,12 +174,18 @@ func (s *soundSender) capture(ctx context.Context) error {
 }
 
 func (s *soundSender) deliver(ctx context.Context, block audio.Block) {
+	if s.shared.Stopped() {
+		return
+	}
 	if err := s.packer.Add(ctx, block, s.send); err != nil && ctx.Err() == nil {
 		s.log.Debug("could not send sound", "error", err)
 	}
 }
 
 func (s *soundSender) send(packet audio.Packet) error {
+	if err := s.shared.sharing.Err(); err != nil {
+		return err
+	}
 	return s.track.WriteRTP(&rtp.Packet{
 		Header: rtp.Header{
 			Version: 2, Marker: packet.Resumed, SequenceNumber: s.sequencer.NextSequenceNumber(),

@@ -3,11 +3,52 @@ package app
 import (
 	"errors"
 	"fmt"
+	"sync"
 
 	"github.com/lucideproxy/opendesk/host/internal/audio"
 	"github.com/lucideproxy/opendesk/host/internal/audio/system"
 	"github.com/lucideproxy/opendesk/host/internal/audio/tone"
+	"github.com/lucideproxy/opendesk/host/internal/session"
 )
+
+type soundSharing struct {
+	lock     sync.Mutex
+	source   audio.Source
+	shared   *session.SharedSound
+	revision int
+	unsaved  bool
+}
+
+func (s *soundSharing) current() *session.SharedSound {
+	s.lock.Lock()
+	defer s.lock.Unlock()
+	return s.shared
+}
+
+func (s *soundSharing) isOffered() bool {
+	s.lock.Lock()
+	defer s.lock.Unlock()
+	return s.source != nil
+}
+
+func (s *soundSharing) isUnsaved() bool {
+	s.lock.Lock()
+	defer s.lock.Unlock()
+	return s.unsaved
+}
+
+func (s *soundSharing) use(enabled bool) (changed bool) {
+	switch {
+	case enabled == (s.shared != nil):
+		return false
+	case enabled:
+		s.shared = session.NewSharedSound(s.source)
+	default:
+		s.shared.Stop()
+		s.shared = nil
+	}
+	return true
+}
 
 func openSystemSound() (audio.Source, error) { return system.Sound() }
 
@@ -16,7 +57,8 @@ func (h *Host) shareRequestedSound() error {
 	if err != nil {
 		return fmt.Errorf("share the sound of this computer: %w", err)
 	}
-	if h.sound = source; source != nil {
+	if source != nil {
+		h.sound.shared = session.NewSharedSound(source)
 		h.options.Log.Info("viewers may turn on the sound of this computer", "sound", h.options.Sound)
 	}
 	return nil
@@ -34,7 +76,7 @@ func (h *Host) openRequestedSound() (audio.Source, error) {
 }
 
 func (h *Host) findSoundSharing() {
-	if h.options.Sound != SoundAsSaved {
+	if h.options.Sound != SoundAsSaved || h.sound.isOffered() {
 		return
 	}
 	source, err := h.systemSound()
@@ -45,34 +87,71 @@ func (h *Host) findSoundSharing() {
 		h.showSoundProblem(err)
 		return
 	}
-	h.shareable = source
 	enabled, err := h.vault.SoundSharing()
-	h.useSoundSharing(enabled, err)
+	if err != nil {
+		enabled, err = false, fmt.Errorf("the sound setting can't be read: %w", err)
+	}
+	h.sound.lock.Lock()
+	defer h.sound.lock.Unlock()
+	h.sound.source = source
+	h.sound.use(enabled)
+	h.board.change(func(v *view) {
+		v.canShareSound, v.soundSharing, v.problems[topicSoundSetting] = true, enabled, err
+	})
 }
 
 func (h *Host) setSoundSharing(enabled bool) {
-	if h.shareable != nil {
-		h.useSoundSharing(enabled, h.vault.SetSoundSharing(enabled))
+	h.sound.lock.Lock()
+	defer h.sound.lock.Unlock()
+	if h.sound.source == nil {
+		return
+	}
+	if h.sound.use(enabled) {
+		h.options.Log.Info("changed whether viewers may turn on the sound of this computer", "allowed", enabled)
+	}
+	h.board.change(func(v *view) { v.soundSharing = enabled })
+	h.askToSaveSound()
+}
+
+func (h *Host) askToSaveSound() {
+	h.sound.unsaved = true
+	h.sound.revision++
+	select {
+	case h.soundChanged <- struct{}{}:
+	default:
 	}
 }
 
-func (h *Host) useSoundSharing(enabled bool, storageFailure error) {
-	if enabled != (h.sound != nil) {
-		h.sound = nil
-		if enabled {
-			h.sound = h.shareable
-		}
-		if h.connection != nil {
-			h.connection.manager.ShareSound(h.sound)
-		}
-		h.options.Log.Info("changed whether viewers may turn on the sound of this computer", "allowed", enabled)
+func (h *Host) applySoundSharing() {
+	shared := h.sound.current()
+	if h.connection != nil && h.connection.sound != shared {
+		h.connection.sound = shared
+		h.connection.manager.ShareSound(shared)
 	}
-	if storageFailure != nil {
-		storageFailure = fmt.Errorf("the sound setting isn't saved: %w", storageFailure)
+	h.saveSoundSharing()
+}
+
+func (h *Host) saveSoundSharing() {
+	h.sound.lock.Lock()
+	enabled, revision := h.sound.shared != nil, h.sound.revision
+	h.sound.lock.Unlock()
+	err := h.storeSound(h.vault, enabled)
+	if err != nil {
+		h.options.Log.Error("could not save the sound setting", "error", err)
+		err = fmt.Errorf("the sound setting isn't saved: %w", err)
 	}
-	h.board.change(func(v *view) {
-		v.canShareSound, v.soundSharing, v.problems[topicSoundSetting] = true, enabled, storageFailure
-	})
+	h.sound.lock.Lock()
+	defer h.sound.lock.Unlock()
+	if h.sound.revision == revision {
+		h.sound.unsaved = err != nil
+		h.board.report(topicSoundSetting, err)
+	}
+}
+
+func (h *Host) saveSoundBeforeStopping() {
+	if h.sound.isUnsaved() {
+		h.saveSoundSharing()
+	}
 }
 
 func (h *Host) showSoundProblem(err error) {
