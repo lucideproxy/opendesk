@@ -11,6 +11,7 @@ export type RemoteDesktopHandle = RemoteDesktopControls;
 
 export type RemoteDesktopProps = UseRemoteDesktopOptions & {
   label?: string | undefined;
+  scale?: "fit" | "fill" | undefined;
   className?: string | undefined;
   ref?: Ref<RemoteDesktopHandle> | undefined;
 };
@@ -22,7 +23,6 @@ const CONTAINER: CSSProperties = {
   height: "100%",
   overflow: "hidden",
 };
-const PICTURE: CSSProperties = { ...FILL, objectFit: "contain" };
 const SCREEN_READER_ONLY: CSSProperties = {
   position: "absolute",
   width: 1,
@@ -41,6 +41,7 @@ const STATUS_TEXT: Record<SessionState["status"], string> = {
 
 export function RemoteDesktop({
   label = "Remote screen",
+  scale = "fit",
   className,
   ref,
   ...options
@@ -53,7 +54,13 @@ export function RemoteDesktop({
 
   return (
     <div className={className} style={CONTAINER}>
-      <video ref={session.videoRef} style={PICTURE} aria-hidden="true" muted playsInline />
+      <video
+        ref={session.videoRef}
+        style={{ ...FILL, objectFit: scale === "fill" ? "cover" : "contain" }}
+        aria-hidden="true"
+        muted
+        playsInline
+      />
       <div
         ref={session.inputRef}
         style={FILL}

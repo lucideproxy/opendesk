@@ -277,6 +277,51 @@ describe("viewer", () => {
     });
   });
 
+  test("Auto lowers the limits without reconnecting and respects a manual override", async () => {
+    const session = await openViewer();
+    await emit("state", connected);
+    await click(button("Quality"));
+    const pressure = { fps: 45, packetLossRate: 0.1, jitterBufferMs: 90, roundTripMs: 120 };
+    for (let i = 0; i < 4; i++) await emit("stats", pressure);
+    expect(session.settingsUpdates.at(-1)).toMatchObject({
+      maxFps: 30,
+      maxKbps: 5000,
+      keepSize: false,
+    });
+    await choose("Resolution", "Native");
+    const manual = { maxWidth: 7680, maxHeight: 4320, keepSize: true, maxFps: 30, maxKbps: 5000 };
+    for (let i = 0; i < 4; i++) await emit("stats", pressure);
+    expect(session.settingsUpdates.at(-1)).toEqual(manual);
+    await choose("Quality mode", "Auto");
+    expect(session.settingsUpdates.at(-1)).toMatchObject({
+      maxFps: 60,
+      maxKbps: 20_000,
+      keepSize: false,
+    });
+    await choose("Quality mode", "Manual");
+    expect(session.settingsUpdates.at(-1)).toEqual(manual);
+    expect(openSession()).toBe(session);
+  });
+
+  test("Fill changes the picture without reconnecting or changing the stream", async () => {
+    const session = await openViewer();
+    await emit("state", connected);
+    await click(button("Quality"));
+    const video = document.querySelector("video");
+    expect(video?.style.objectFit).toBe("contain");
+    const changes = session.settingsUpdates.length;
+    await choose("Display", "Fill");
+    expect(video?.style.objectFit).toBe("cover");
+    expect(openSession()).toBe(session);
+    expect(session.settingsUpdates).toHaveLength(changes);
+    await cleanup();
+    await openViewer();
+    expect(document.querySelector("video")?.style.objectFit).toBe("cover");
+    await click(button("Quality"));
+    await choose("Display", "Fit");
+    expect(document.querySelector("video")?.style.objectFit).toBe("contain");
+  });
+
   test("ignores remembered settings it does not know", async () => {
     localStorage.setItem("opendesk.stream", '{"resolution":"9000p","frameRate":"30"}');
     expect((await openViewer()).options.settings).toEqual({ maxFps: 30, maxKbps: 20_000 });

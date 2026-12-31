@@ -4,9 +4,11 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { STREAM_OPTIONS, type StreamChoice, type StreamChoices } from "./stream-choices.ts";
 
 const ROWS: readonly { choice: StreamChoice; label: string }[] = [
+  { choice: "mode", label: "Quality mode" },
   { choice: "resolution", label: "Resolution" },
   { choice: "frameRate", label: "Frame rate" },
   { choice: "bitrate", label: "Bitrate" },
+  { choice: "scale", label: "Display" },
 ];
 
 type QualityPanelProps = {
@@ -36,6 +38,16 @@ export function QualityPanel({ choices, onChoose }: QualityPanelProps) {
           </NativeSelect>
         </div>
       ))}
+      <p className="text-xs text-muted-foreground">
+        {choices.mode === "auto"
+          ? "Auto adjusts stream limits as conditions change. Editing a limit switches to manual."
+          : "These are upper limits. The stream may use less."}
+      </p>
+      {choices.scale === "fill" ? (
+        <p className="text-xs text-muted-foreground">
+          Fill crops the edges. Choose Fit to see the whole desktop.
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -70,7 +70,13 @@ test("resolution and frame rate change while connected and are remembered", asyn
   await page.getByRole("button", { name: "Stats" }).click();
   await page.mouse.move(640, 2);
   await page.getByRole("button", { name: "Quality" }).click();
+  await expect(page.getByLabel("Quality mode")).toHaveValue("auto");
+  await page.getByLabel("Display", { exact: true }).selectOption("Fill");
+  await expect(video).toHaveCSS("object-fit", "cover");
+  await page.getByLabel("Display", { exact: true }).selectOption("Fit");
+  await expect(video).toHaveCSS("object-fit", "contain");
   await page.getByLabel("Resolution").selectOption("720p");
+  await expect(page.getByLabel("Quality mode")).toHaveValue("manual");
   await page.getByLabel("Frame rate").selectOption("30 fps");
   await expect.poll(size).toBe(1280);
   await expect(stats).toContainText("1280 × 720");
@@ -102,7 +108,9 @@ test("a phone taps, scrolls and types from the dashboard", async ({ lab }) => {
 
   await page.getByRole("button", { name: "Keyboard" }).tap();
   await page.keyboard.insertText("Zoë 👋");
-  await page.getByRole("button", { name: "Command" }).tap();
+  await page
+    .getByRole("button", { name: process.platform === "win32" ? "Windows key" : "Command" })
+    .tap();
   await page.keyboard.insertText("c");
   await page.getByRole("button", { name: "Escape" }).tap();
   await expect

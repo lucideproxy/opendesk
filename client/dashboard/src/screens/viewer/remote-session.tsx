@@ -21,7 +21,7 @@ import { SessionBanners } from "./session-banners.tsx";
 import { StatsPanel } from "./stats-panel.tsx";
 import { describeState, mayBeSignedOut } from "./status-copy.ts";
 import { StatusOverlay } from "./status-overlay.tsx";
-import { toStreamSettings, useStreamChoices } from "./stream-choices.ts";
+import { useStreamChoices } from "./stream-choices.ts";
 import { Toolbar } from "./toolbar.tsx";
 import { useAutoHide } from "./use-auto-hide.ts";
 import { useFullscreen } from "./use-fullscreen.ts";
@@ -57,7 +57,7 @@ export function RemoteSession(props: RemoteSessionProps) {
   const [notice, setNotice] = useState<NoticeCode | null>(null);
   const [problem, setProblem] = useState<OpenDeskError | null>(null);
   const [viewOnly, setViewOnly] = useState(false);
-  const [choices, choose] = useStreamChoices();
+  const stream = useStreamChoices(state.status === "connected");
   const [qualityOpen, setQualityOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   const [keyboard, setKeyboard] = useState<KeyboardState>({ open: false, modifiers: [] });
@@ -79,6 +79,7 @@ export function RemoteSession(props: RemoteSessionProps) {
       return;
     }
     setSamples([]);
+    stream.reset();
     if (next.status === "closed") {
       if (mayBeSignedOut(next.reason)) void confirmSession();
       return;
@@ -110,12 +111,14 @@ export function RemoteSession(props: RemoteSessionProps) {
           hostKey={credentials.hostKey}
           getGrant={credentials.getGrant}
           viewOnly={viewOnly}
-          settings={toStreamSettings(choices)}
+          settings={stream.settings}
+          scale={stream.choices.scale === "fill" ? "fill" : "fit"}
           label={`Screen of ${machine.name}`}
           onStateChange={follow}
-          onStats={(sample) =>
-            setSamples((earlier) => [...earlier.slice(1 - SAMPLES_KEPT), sample])
-          }
+          onStats={(sample) => {
+            stream.sample(sample);
+            setSamples((earlier) => [...earlier.slice(1 - SAMPLES_KEPT), sample]);
+          }}
           onNotice={setNotice}
           onError={setProblem}
           onKeyboardChange={setKeyboard}
@@ -153,12 +156,12 @@ export function RemoteSession(props: RemoteSessionProps) {
         exitRef={exit}
         viewOnly={viewOnly}
         canControl={state.status !== "connected" || state.canControl}
-        choices={choices}
+        choices={stream.choices}
         qualityOpen={qualityOpen}
         statsOpen={statsOpen}
         fullscreen={fullscreen}
         onViewOnly={setViewOnly}
-        onChoose={choose}
+        onChoose={stream.choose}
         onQuality={setQualityOpen}
         onPointerLock={() => desktop.current?.requestPointerLock()}
         onStats={setStatsOpen}

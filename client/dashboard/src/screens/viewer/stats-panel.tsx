@@ -17,7 +17,10 @@ function rows(stats: SessionStats): [string, string][] {
   return [
     ["Route", ROUTE_NAMES[stats.route]],
     ["Path", stats.relayed ? "Relayed" : "Direct"],
-    ["Latency", milliseconds(stats.roundTripMs)],
+    ["Round trip", milliseconds(stats.roundTripMs)],
+    ...(typeof stats.sentFps !== "number"
+      ? []
+      : [["Host output", `${Math.round(stats.sentFps)} fps`] as [string, string]]),
     ["Frame rate", `${Math.round(stats.fps)} fps`],
     ["Bitrate", bitrate(stats.kbps)],
     ["Lost packets", String(stats.packetsLost)],
@@ -60,7 +63,7 @@ export function StatsPanel({ samples }: { samples: readonly SessionStats[] }) {
               </div>
             ))}
           </dl>
-          <History label="Latency over time" values={latencies} format={milliseconds} />
+          <History label="Round trip over time" values={latencies} format={milliseconds} />
           <History
             label="Bitrate over time"
             values={samples.map(({ kbps }) => kbps)}

@@ -124,6 +124,7 @@ export function Toolbar(props: ToolbarProps) {
           <PopoverContent
             container={props.stage}
             aria-label="Quality"
+            className="w-72 max-w-[calc(100vw-1rem)] max-h-[var(--available-height)] overflow-y-auto"
             sideOffset={14}
             finalFocus={qualityKeepsFocus}
           >

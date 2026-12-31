@@ -6,7 +6,9 @@ export type StreamTotals = {
   bufferSeconds: number;
   framesEmitted: number;
   packetsLost: number;
-  fps: number;
+  packetsReceived: number;
+  framesDropped: number;
+  fps: number | null;
   width: number;
   height: number;
 };
@@ -36,7 +38,9 @@ export function readTotals(report: RTCStatsReport): StreamTotals | null {
     bufferSeconds: numeric(video["jitterBufferDelay"]),
     framesEmitted: numeric(video["jitterBufferEmittedCount"]),
     packetsLost: numeric(video["packetsLost"]),
-    fps: numeric(video["framesPerSecond"]),
+    packetsReceived: numeric(video["packetsReceived"]),
+    framesDropped: numeric(video["framesDropped"]),
+    fps: typeof video["framesPerSecond"] === "number" ? video["framesPerSecond"] : null,
     width: numeric(video["frameWidth"]),
     height: numeric(video["frameHeight"]),
   };

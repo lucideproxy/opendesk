@@ -36,6 +36,8 @@ test("measures the stream between two samples", async () => {
     timestamp: 1000,
     bytesReceived: 1000,
     framesDecoded: 10,
+    packetsReceived: 100,
+    framesDropped: 2,
     totalDecodeTime: 0.1,
     jitterBufferDelay: 1,
     jitterBufferEmittedCount: 10,
@@ -46,6 +48,8 @@ test("measures the stream between two samples", async () => {
     timestamp: 2000,
     bytesReceived: 126_000,
     framesDecoded: 60,
+    packetsReceived: 397,
+    framesDropped: 4,
     totalDecodeTime: 0.2,
     jitterBufferDelay: 1.5,
     jitterBufferEmittedCount: 60,
@@ -62,6 +66,9 @@ test("measures the stream between two samples", async () => {
     fps: 50,
     packetsLost: 3,
     encodeMs: 4.5,
+    packetLossRate: 0.01,
+    sentFps: 60,
+    frameDropRate: 2 / 52,
     width: 1920,
     height: 1080,
   });
@@ -100,4 +107,17 @@ test("notices when the path moves to a relay on either side", async () => {
   report(host.peer, { timestamp: 2 });
   await until(() => viewer.stats[0], "stats");
   expect(viewer.session.state).toMatchObject({ status: "connected", relayed: true });
+});
+
+test("derives fps over elapsed time and handles corrected loss counters", async () => {
+  const { host, view } = stage;
+  const viewer = view();
+  await viewer.reaches("connected");
+  report(host.peer, { timestamp: 1000, framesDecoded: 20, packetsLost: 5, packetsReceived: 10 });
+  await Bun.sleep(30);
+  report(host.peer, { timestamp: 1500, framesDecoded: 40, packetsLost: 3, packetsReceived: 30 });
+  expect(await until(() => viewer.stats[0], "first sample")).toMatchObject({
+    fps: 40,
+    packetLossRate: null,
+  });
 });

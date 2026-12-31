@@ -10,6 +10,9 @@ export type SessionStats = {
   fps: number;
   kbps: number;
   packetsLost: number;
+  packetLossRate?: number | null;
+  frameDropRate?: number | null;
+  sentFps?: number | null;
   jitterBufferMs: number | null;
   decodeMs: number | null;
   encodeMs: number | null;
@@ -29,11 +32,16 @@ function millisecondsPerFrame(seconds: number, frames: number): number | null {
   return frames > 0 ? (seconds * 1000) / frames : null;
 }
 
+function fraction(missed: number, received: number): number | null {
+  if (received < 0 || missed < 0 || missed + received === 0) return null;
+  return missed / (missed + received);
+}
+
 export class StatsMonitor {
   private readonly roundTrip = new RoundTrip();
   private readonly timer: ReturnType<typeof setInterval>;
   private previous: StreamTotals | null = null;
-  private encodeMs: number | null = null;
+  private host: Extract<ControlFromHost, { type: "stats" }> | null = null;
   private isDisposed = false;
 
   constructor(private readonly options: StatsMonitorOptions) {
@@ -43,7 +51,7 @@ export class StatsMonitor {
 
   receive(message: ControlFromHost): void {
     if (message.type === "pong") this.roundTrip.finish(message.id);
-    if (message.type === "stats") this.encodeMs = message.encodeMs;
+    if (message.type === "stats") this.host = message;
   }
 
   ping(): void {
@@ -71,24 +79,31 @@ export class StatsMonitor {
     const totals = readTotals(report);
     if (!totals) return;
     const before = this.previous;
+    if (before && totals.at <= before.at) return;
     this.previous = totals;
-    if (!before || totals.at <= before.at) return;
+    if (!before || totals.bytes < before.bytes || totals.framesDecoded < before.framesDecoded)
+      return;
+    const decoded = totals.framesDecoded - before.framesDecoded;
+    const elapsed = totals.at - before.at;
     this.options.emit({
       route: this.options.route,
       relayed: isRelayed(report),
       roundTripMs: this.roundTrip.milliseconds,
-      fps: totals.fps,
-      kbps: ((totals.bytes - before.bytes) * 8) / (totals.at - before.at),
+      fps: totals.fps ?? (decoded * 1000) / elapsed,
+      sentFps: this.host?.fps ?? null,
+      packetLossRate: fraction(
+        totals.packetsLost - before.packetsLost,
+        totals.packetsReceived - before.packetsReceived,
+      ),
+      frameDropRate: fraction(totals.framesDropped - before.framesDropped, decoded),
+      kbps: ((totals.bytes - before.bytes) * 8) / elapsed,
       packetsLost: totals.packetsLost,
       jitterBufferMs: millisecondsPerFrame(
         totals.bufferSeconds - before.bufferSeconds,
         totals.framesEmitted - before.framesEmitted,
       ),
-      decodeMs: millisecondsPerFrame(
-        totals.decodeSeconds - before.decodeSeconds,
-        totals.framesDecoded - before.framesDecoded,
-      ),
-      encodeMs: this.encodeMs,
+      decodeMs: millisecondsPerFrame(totals.decodeSeconds - before.decodeSeconds, decoded),
+      encodeMs: this.host?.encodeMs ?? null,
       width: totals.width,
       height: totals.height,
     });
