@@ -82,7 +82,7 @@ func run(ctx context.Context, request request, system platform.Platform) (err er
 	log, closeLog := openLog(request)
 	defer func() { err = errors.Join(err, closeLog()) }()
 	slog.SetDefault(log)
-	request.options.Log, request.options.Output = log, os.Stdout
+	request.options.Log, request.options.Output, request.options.Version = log, os.Stdout, version()
 	switch request.command {
 	case commandPair:
 		return app.Pair(ctx, request.options, system)

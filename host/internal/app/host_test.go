@@ -59,6 +59,7 @@ type testRig struct {
 	retryDelay  time.Duration
 	retireLimit time.Duration
 	storeSound  func(*pairing.Vault, bool) error
+	updates     *fakeUpdates
 }
 
 func newRig(t *testing.T) *testRig {
@@ -98,12 +99,15 @@ func (r *testRig) pairBefore(t *testing.T, kind protocol.IssuerKind) *pairing.Ma
 
 func (r *testRig) start(t *testing.T) (stop func() error) {
 	t.Helper()
-	r.system.tray = &fakeTray{ready: make(chan struct{})}
+	r.system.tray = newFakeTray()
 	host := NewHost(r.options, r.system)
 	host.retryDelay, r.host, host.systemSound = r.retryDelay, host, r.system.sound
 	host.retireLimit = r.retireLimit
 	if r.storeSound != nil {
 		host.storeSound = r.storeSound
+	}
+	if r.updates != nil {
+		host.updates = r.updates.source()
 	}
 	host.tuneNetwork = func(settings *webrtc.SettingEngine) {
 		settings.SetIncludeLoopbackCandidate(true)

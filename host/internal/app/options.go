@@ -52,6 +52,7 @@ var (
 )
 
 type Options struct {
+	Version      string
 	Folder       config.Folder
 	Server       string
 	Name         string

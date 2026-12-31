@@ -62,6 +62,9 @@ func (h *Host) connect(machine *pairing.Machine) {
 
 func (h *Host) showViewer(name string) {
 	h.board.change(func(v *view) { v.connected, v.viewerName = name != "", name })
+	if h.upkeep != nil {
+		h.upkeep.UseChanged()
+	}
 }
 
 func (h *Host) showOnline() {

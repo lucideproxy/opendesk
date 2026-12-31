@@ -42,7 +42,7 @@ type fakeSystem struct {
 func newFakeSystem() *fakeSystem {
 	return &fakeSystem{
 		secrets: &fakeSecrets{values: map[string][]byte{}}, setting: &fakeSetting{}, monitors: &fakeMonitors{},
-		tray: &fakeTray{ready: make(chan struct{})},
+		tray: newFakeTray(),
 	}
 }
 
@@ -205,11 +205,17 @@ type fakeTray struct {
 	state   tray.State
 	actions tray.Actions
 	ready   chan struct{}
+	stopped chan struct{}
+}
+
+func newFakeTray() *fakeTray {
+	return &fakeTray{ready: make(chan struct{}), stopped: make(chan struct{})}
 }
 
 func (f *fakeTray) Run(ctx context.Context, actions tray.Actions) error {
 	f.actions = actions
 	close(f.ready)
+	defer close(f.stopped)
 	<-ctx.Done()
 	return nil
 }

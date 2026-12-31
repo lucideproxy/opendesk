@@ -11,6 +11,7 @@ import (
 
 	"github.com/pion/webrtc/v4"
 
+	"github.com/lucideproxy/opendesk/host/internal/app/upkeep"
 	"github.com/lucideproxy/opendesk/host/internal/audio"
 	"github.com/lucideproxy/opendesk/host/internal/autostart"
 	"github.com/lucideproxy/opendesk/host/internal/display"
@@ -50,6 +51,10 @@ type Host struct {
 	startAtLogin autostart.Setting
 	monitor      *display.Keeper
 
+	updates       updateSource
+	upkeep        *upkeep.Keeper
+	installations chan installation
+
 	started    bool
 	outdated   bool
 	blocked    bool
@@ -67,6 +72,7 @@ func NewHost(options Options, system platform.Platform) *Host {
 		commands: make(chan func(context.Context) error, commandQueueSize), accessChanged: make(chan struct{}, 1),
 		startingOver: make(chan struct{}, 1), soundChanged: make(chan struct{}, 1),
 		storeSound: (*pairing.Vault).SetSoundSharing,
+		updates:    officialUpdates(), installations: make(chan installation),
 	}
 	h.monitor = display.NewKeeper(display.Config{Fitter: h.equipment.fitter, Log: options.Log, OnProblem: h.showMonitorProblem})
 	return h
@@ -87,7 +93,8 @@ func (h *Host) Run(ctx context.Context) error {
 		return errors.Join(err, release())
 	}
 	h.board = &board{show: screen.Update}
-	h.board.change(func(v *view) { v.machineName = h.name })
+	h.board.change(func(v *view) { v.machineName, v.version = h.name, h.options.Version })
+	h.offerUpdates(quit)
 	finished, idle := make(chan error, 1), make(chan struct{})
 	go func() {
 		defer close(idle)
@@ -142,7 +149,7 @@ func (h *Host) actions(quit func()) tray.Actions {
 			return nil
 		}
 	}
-	return tray.Actions{
+	actions := tray.Actions{
 		SetServer:         h.setServer,
 		StartOver:         h.askToStartOver,
 		Pair:              func() { command(h.pairAgain) },
@@ -157,6 +164,11 @@ func (h *Host) actions(quit func()) tray.Actions {
 		SaveSoundSharing:  h.saveSoundAgain,
 		Quit:              quit,
 	}
+	if h.upkeep != nil {
+		actions.SetAutomaticUpdates = h.upkeep.SetAutomatic
+		actions.CheckForUpdates, actions.InstallUpdate = h.upkeep.Check, h.upkeep.Install
+	}
+	return actions
 }
 
 func (h *Host) queue(run func(context.Context) error) bool {
@@ -171,6 +183,7 @@ func (h *Host) queue(run func(context.Context) error) bool {
 func (h *Host) work(ctx context.Context) error {
 	defer h.retiring.Wait()
 	defer h.keepMonitor()()
+	defer h.keepUpdated(ctx)()
 	defer h.saveBeforeStopping()
 	defer h.saveSoundBeforeStopping()
 	defer h.disconnectForGood()
@@ -206,6 +219,8 @@ func (h *Host) work(ctx context.Context) error {
 			err = h.reviewAccess(ctx)
 		case <-h.soundChanged:
 			h.applySoundSharing()
+		case asked := <-h.installations:
+			asked.done <- h.installUpdate(ctx, asked.path)
 		}
 		if err != nil && ctx.Err() == nil && h.options.Headless {
 			return err

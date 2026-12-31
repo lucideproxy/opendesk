@@ -51,6 +51,10 @@ type view struct {
 	canShareSound bool
 	soundSharing  bool
 
+	version       string
+	update        tray.Update
+	updateProblem error
+
 	problems [topicCount]error
 }
 
@@ -99,11 +103,12 @@ func (v *view) state() tray.State {
 		CanShareSound: v.canShareSound, SoundSharing: v.soundSharing,
 		SoundUnsaved: sentence(v.problems[topicSoundSetting]),
 		Server:       v.server, NeedsServer: v.started && v.server == "", CanChangeServer: v.canChangeServer(),
-		CanStartOver: v.canStartOver,
+		CanStartOver: v.canStartOver, Version: v.version, Update: v.update,
 	}
 	if state.NeedsServer {
 		state.Server = defaultServer
 	}
+	state.Update.Problem = sentence(v.updateProblem)
 	if issuer, waiting := unacknowledged(v.issuers); waiting {
 		state.Notice = notice(issuer)
 		state.NoticeID = issuer.Key
