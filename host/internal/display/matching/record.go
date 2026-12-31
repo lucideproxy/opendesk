@@ -1,0 +1,41 @@
+package matching
+
+import (
+	"errors"
+	"io/fs"
+	"slices"
+
+	"github.com/lucideproxy/opendesk/host/internal/config"
+)
+
+type change struct {
+	Screen   Screen  `json:"screen"`
+	Scale    float64 `json:"scale"`
+	Original Mode    `json:"original"`
+	Shown    Mode    `json:"shown"`
+	Saved    Mode    `json:"saved"`
+}
+
+type record struct {
+	path  string
+	known []change
+}
+
+func (r *record) load() ([]change, error) {
+	err := config.ReadFile(r.path, &r.known)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	return r.known, err
+}
+
+func (r *record) save(changes []change) error {
+	if slices.Equal(changes, r.known) {
+		return nil
+	}
+	r.known = changes
+	if len(changes) == 0 {
+		return config.RemoveFile(r.path)
+	}
+	return config.WriteFile(r.path, changes)
+}

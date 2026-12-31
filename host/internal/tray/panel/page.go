@@ -261,7 +261,7 @@ func generalCard(words Words, state tray.State) Card {
 	}
 	if state.CanUseVirtualMonitor {
 		content = append(content, Block{
-			Kind: KindSwitch, Text: "Virtual monitor", Detail: "Shares a separate screen that fits your device.",
+			Kind: KindSwitch, Text: words.FitScreen, Detail: words.HowItFits,
 			On:      state.VirtualMonitor,
 			Buttons: []Button{{Command: CommandSetVirtualMonitor, Payload: strconv.FormatBool(!state.VirtualMonitor)}},
 		})

@@ -30,7 +30,7 @@ func newFakeMonitors() *fakeMonitors {
 	f := &fakeMonitors{}
 	f.ctx, f.stop = context.WithCancel(context.Background())
 	f.keeper = display.NewKeeper(display.Config{
-		Open: f.open, Log: slog.New(slog.DiscardHandler),
+		Fitter: display.Fitter{Open: f.open, Unavailable: display.ErrUnavailable}, Log: slog.New(slog.DiscardHandler),
 		OnProblem: func(err error) { f.note(f.isPresent(), "problem %v", err) },
 	})
 	return f

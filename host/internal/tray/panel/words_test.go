@@ -12,6 +12,7 @@ import (
 
 var words = panel.Words{
 	ThisMachine: "this Mac", LockedPairing: "The saved pairing is locked.", StartAtLogin: "Start at login",
+	FitScreen: "Virtual monitor", HowItFits: "Shares a separate screen.",
 }
 
 var permissions = panel.Card{
@@ -20,12 +21,15 @@ var permissions = panel.Card{
 }
 
 func TestEverySentenceNamesTheMachineTheSystemsWay(t *testing.T) {
-	other := panel.Words{ThisMachine: "this toaster", LockedPairing: "Crumbs.", StartAtLogin: "Start at toast"}
+	other := panel.Words{
+		ThisMachine: "this toaster", LockedPairing: "Crumbs.", StartAtLogin: "Start at toast",
+		FitScreen: "Fit the bread", HowItFits: "Slices it.",
+	}
 	r := paneltest.NewRecorder()
 	var said []string
 	for _, state := range []tray.State{
 		{CanStartOver: true}, {Server: server}, {Server: server, PairingCode: "CODE"},
-		{Status: tray.StatusReady, Server: server, CanStartAtLogin: true, Access: []tray.Access{{ID: "1", IsService: true}}},
+		{Status: tray.StatusReady, Server: server, CanStartAtLogin: true, CanUseVirtualMonitor: true, Access: []tray.Access{{ID: "1", IsService: true}}},
 	} {
 		said = append(said, paneltest.Texts(panel.HomePage(other, state, nil, panel.ServerForm{}))...)
 		said = append(said, paneltest.Texts(panel.SettingsPage(other, state))...)
@@ -38,7 +42,7 @@ func TestEverySentenceNamesTheMachineTheSystemsWay(t *testing.T) {
 	}
 	for _, want := range []string{
 		"Pair this toaster again", "Pair this toaster", "Unpair this toaster", "Start over on this toaster?",
-		"Unpair this toaster?", "Start at toast", "Keeps this toaster reachable after a restart.",
+		"Unpair this toaster?", "Start at toast", "Fit the bread", "Slices it.", "Keeps this toaster reachable after a restart.",
 		"Crumbs. Start over to get a new code, then remove the old entry in your dashboard.",
 		"Nobody yet. Pair this toaster to add a device.",
 	} {

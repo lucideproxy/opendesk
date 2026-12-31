@@ -11,7 +11,10 @@ import (
 	"github.com/lucideproxy/opendesk/host/internal/tray/panel/paneltest"
 )
 
-var testWords = panel.Words{ThisMachine: "this PC", LockedPairing: "Windows can't unlock it.", StartAtLogin: "Start with Windows"}
+var testWords = panel.Words{
+	ThisMachine: "this PC", LockedPairing: "Windows can't unlock it.", StartAtLogin: "Start with Windows",
+	FitScreen: "Match resolution", HowItFits: "Changes this PC's resolution to the closest fit for your device, and back after you leave.",
+}
 
 func pretendGrid(scale, letter float64) Grid {
 	sizes := [FontCount]float64{FontStrong: 14, FontBody: 14, FontDetail: 12, FontCode: 18, FontSmallCode: 14}

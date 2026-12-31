@@ -7,7 +7,7 @@ import (
 )
 
 type Config struct {
-	Open      Opener
+	Fitter
 	Log       *slog.Logger
 	OnProblem func(error)
 }
@@ -71,3 +71,14 @@ func (k *Keeper) explain(failure error) {
 		k.config.OnProblem(failure)
 	}
 }
+
+func (k *Keeper) isAwaited() bool {
+	for visitor := range k.visitors {
+		if k.counts(visitor) {
+			return true
+		}
+	}
+	return false
+}
+
+func (k *Keeper) counts(visitor *Visitor) bool { return visitor.sized || !k.config.NeedsSize }

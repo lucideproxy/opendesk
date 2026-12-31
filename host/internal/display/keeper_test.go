@@ -215,7 +215,7 @@ func TestAMonitorThatCannotBeSharedIsGivenUp(t *testing.T) {
 func TestReadyIsBounded(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		mac := &fakeMac{}
-		visitor := NewKeeper(Config{Open: mac.open, Log: discard, OnProblem: mac.note}).NewVisitor(true)
+		visitor := NewKeeper(mac.config()).NewVisitor(true)
 		visitor.Enter()
 		if waited := readyAfter(t, visitor); waited != readyLimit {
 			t.Errorf("waited %v", waited)

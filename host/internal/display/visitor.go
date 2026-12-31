@@ -63,7 +63,7 @@ func (v *Visitor) Ready(ctx context.Context) {
 	select {
 	case <-settled:
 	case <-limit.C:
-		v.keeper.config.Log.Warn("not waiting for the virtual monitor any longer")
+		v.keeper.config.Log.Warn("not waiting for the fitted screen any longer")
 	case <-ctx.Done():
 	}
 }
@@ -75,9 +75,9 @@ func (v *Visitor) GiveUp(cause error) (wasShared bool) {
 	if k.monitor == nil {
 		return false
 	}
-	k.config.Log.Error("the virtual monitor could not be shared", "error", cause)
+	k.config.Log.Error("the fitted screen could not be shared", "error", cause)
 	k.failed = true
-	k.explain(ErrUnavailable)
+	k.explain(k.config.Unavailable)
 	k.disturb()
 	return true
 }
@@ -91,7 +91,7 @@ func (v *Visitor) Leave() {
 	}
 	v.left = true
 	delete(k.visitors, v)
-	if len(k.visitors) == 0 {
+	if k.counts(v) && !k.isAwaited() {
 		k.vacantAt = time.Now()
 	}
 	k.disturb()

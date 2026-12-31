@@ -107,11 +107,24 @@ func (f *fakeMac) expectProblems(t *testing.T, want ...error) {
 	f.problems = nil
 }
 
+func (f *fakeMac) config() Config {
+	return Config{Fitter: Fitter{Open: f.open, Unavailable: ErrUnavailable}, Log: discard, OnProblem: f.note}
+}
+
 func withKeeper(t *testing.T, enabled bool, check func(t *testing.T, keeper *Keeper, mac *fakeMac)) {
+	t.Helper()
+	withConfig(t, enabled, func(*Config) {}, check)
+}
+
+func withConfig(
+	t *testing.T, enabled bool, adjust func(*Config), check func(t *testing.T, keeper *Keeper, mac *fakeMac),
+) {
 	t.Helper()
 	synctest.Test(t, func(t *testing.T) {
 		mac := &fakeMac{}
-		keeper := NewKeeper(Config{Open: mac.open, Log: discard, OnProblem: mac.note})
+		config := mac.config()
+		adjust(&config)
+		keeper := NewKeeper(config)
 		if enabled {
 			keeper.SetEnabled(true)
 		}

@@ -32,4 +32,6 @@ func (native) Tray() (tray.Tray, error) { return nil, errors.ErrUnsupported }
 
 func (native) Autostart() (autostart.Setting, error) { return nil, errors.ErrUnsupported }
 
-func (native) VirtualMonitor() (display.Opener, error) { return nil, errors.ErrUnsupported }
+func (native) DisplayFitter(string) (display.Fitter, error) {
+	return display.Fitter{}, errors.ErrUnsupported
+}

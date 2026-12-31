@@ -12,6 +12,9 @@ const (
 
 func (k *Keeper) Run(ctx context.Context) {
 	defer k.remove()
+	if k.config.Recover != nil {
+		k.config.Recover()
+	}
 	for ctx.Err() == nil {
 		rearrange, pause := k.plan(time.Now())
 		if rearrange != nil {
@@ -38,12 +41,12 @@ func (k *Keeper) plan(now time.Time) (rearrange func(), pause time.Duration) {
 		return nil, pause
 	}
 	switch {
-	case k.monitor == nil && usable && len(k.visitors) > 0:
+	case k.monitor == nil && usable && k.isAwaited():
 		return k.create, 0
 	case k.monitor == nil:
 	case !usable:
 		return k.remove, 0
-	case len(k.visitors) == 0:
+	case !k.isAwaited():
 		if pause = k.vacantAt.Add(lingerPeriod).Sub(now); pause <= 0 {
 			return k.remove, 0
 		}
@@ -80,14 +83,14 @@ func (k *Keeper) create() {
 	k.lock.Lock()
 	defer k.lock.Unlock()
 	if err != nil {
-		k.config.Log.Error("the virtual monitor could not be created", "error", err)
+		k.config.Log.Error("the screen could not follow the viewer's size", "error", err)
 		k.failed = true
 		if k.enabled {
-			k.explain(ErrUnavailable)
+			k.explain(k.config.Unavailable)
 		}
 		return
 	}
-	k.config.Log.Info("created a virtual monitor", "width", size.Width, "height", size.Height)
+	k.config.Log.Info("following the viewer's size", "width", size.Width, "height", size.Height)
 	k.monitor, k.shown, k.rearranged = monitor, size, time.Now()
 	k.explain(nil)
 }
@@ -95,11 +98,11 @@ func (k *Keeper) create() {
 func (k *Keeper) resize() {
 	size := k.wantedSize()
 	if err := k.monitor.Resize(size); err != nil {
-		k.config.Log.Warn("replacing the virtual monitor because it could not be resized", "error", err)
+		k.config.Log.Warn("starting over because the screen could not be resized", "error", err)
 		k.remove()
 		return
 	}
-	k.config.Log.Info("resized the virtual monitor", "width", size.Width, "height", size.Height)
+	k.config.Log.Info("following the viewer's size", "width", size.Width, "height", size.Height)
 	k.lock.Lock()
 	defer k.lock.Unlock()
 	k.shown, k.rearranged = size, time.Now()
@@ -114,10 +117,10 @@ func (k *Keeper) remove() {
 		return
 	}
 	if err := monitor.Close(); err != nil {
-		k.config.Log.Warn("the virtual monitor may still be there", "error", err)
+		k.config.Log.Warn("the screen may still have the viewer's size", "error", err)
 		return
 	}
-	k.config.Log.Info("removed the virtual monitor")
+	k.config.Log.Info("no longer following the viewer's size")
 }
 
 func (k *Keeper) wantedSize() Size {

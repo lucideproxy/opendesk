@@ -15,18 +15,18 @@ type equipment struct {
 	openSource   func() (media.Source, error)
 	openCursor   func() (cursor.Watcher, error)
 	openInjector func() (input.Injector, error)
-	findMonitor  func() (display.Opener, error)
+	fitter       display.Fitter
+	fitterErr    error
 }
 
 func chooseEquipment(options Options, system platform.Platform) equipment {
 	stage := rehearsal.NewStage()
-	chosen := equipment{
-		openSource: system.ScreenSource, openCursor: system.Cursor, findMonitor: system.VirtualMonitor,
-	}
+	chosen := equipment{openSource: system.ScreenSource, openCursor: system.Cursor, fitterErr: errors.ErrUnsupported}
 	if options.Source == SourcePattern {
 		chosen.openSource = system.PatternSource
 		chosen.openCursor = func() (cursor.Watcher, error) { return stage.Cursor(), nil }
-		chosen.findMonitor = func() (display.Opener, error) { return nil, errors.ErrUnsupported }
+	} else {
+		chosen.fitter, chosen.fitterErr = system.DisplayFitter(options.Folder.DisplayRecordPath())
 	}
 	switch options.Input {
 	case InputNative:

@@ -95,7 +95,7 @@ func TestSettingsSwitchesShowOnlyWhatIsTrue(t *testing.T) {
 	changed.StartAtLogin = false
 	a.tray.Update(changed)
 	a.click(a.settings(), "switch Start with Windows off")
-	a.click(a.settings(), "switch Virtual monitor off")
+	a.click(a.settings(), "switch Match resolution off")
 	a.Expect(t, "start at login true", "virtual monitor true")
 }
 

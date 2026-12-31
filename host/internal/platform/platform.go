@@ -19,5 +19,5 @@ type Platform interface {
 	Keystore() (keystore.Store, error)
 	Tray() (tray.Tray, error)
 	Autostart() (autostart.Setting, error)
-	VirtualMonitor() (display.Opener, error)
+	DisplayFitter(recordPath string) (display.Fitter, error)
 }

@@ -23,6 +23,8 @@ func (f Folder) statePath() string { return filepath.Join(string(f), "host.json"
 
 func (f Folder) lockPath() string { return filepath.Join(string(f), "host.lock") }
 
+func (f Folder) DisplayRecordPath() string { return filepath.Join(string(f), "display.json") }
+
 func (f Folder) InputLogPath() string { return filepath.Join(string(f), "input.jsonl") }
 
 func (f Folder) Load() (State, error) {

@@ -56,7 +56,7 @@ func NewHost(options Options, system platform.Platform) *Host {
 		commands: make(chan func(context.Context) error, commandQueueSize), accessChanged: make(chan struct{}, 1),
 		startingOver: make(chan struct{}, 1),
 	}
-	h.monitor = display.NewKeeper(display.Config{Open: h.openMonitor, Log: options.Log, OnProblem: h.showMonitorProblem})
+	h.monitor = display.NewKeeper(display.Config{Fitter: h.equipment.fitter, Log: options.Log, OnProblem: h.showMonitorProblem})
 	return h
 }
 

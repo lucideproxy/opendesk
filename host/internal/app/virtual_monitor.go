@@ -3,9 +3,8 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
-
-	"github.com/lucideproxy/opendesk/host/internal/display"
 )
 
 const monitorRemovalPatience = 2 * time.Second
@@ -22,21 +21,16 @@ func (h *Host) keepMonitor() (stop func()) {
 		select {
 		case <-removed:
 		case <-time.After(monitorRemovalPatience):
-			h.options.Log.Warn("not waiting for the virtual monitor to be removed")
+			h.options.Log.Warn("not waiting for the screen to get its own size back")
 		}
 	}
 }
 
-func (h *Host) openMonitor(size display.Size) (display.Monitor, error) {
-	open, err := h.equipment.findMonitor()
-	if err != nil {
-		return nil, err
-	}
-	return open(size)
-}
-
 func (h *Host) findVirtualMonitor() {
-	if _, err := h.equipment.findMonitor(); errors.Is(err, errors.ErrUnsupported) {
+	if err := h.equipment.fitterErr; err != nil {
+		if !errors.Is(err, errors.ErrUnsupported) {
+			h.showMonitorProblem(fmt.Errorf("the shared screen can't match the viewer: %w", err))
+		}
 		return
 	}
 	enabled, err := h.vault.VirtualMonitor()
@@ -44,7 +38,7 @@ func (h *Host) findVirtualMonitor() {
 }
 
 func (h *Host) setVirtualMonitor(enabled bool) {
-	if _, err := h.equipment.findMonitor(); !errors.Is(err, errors.ErrUnsupported) {
+	if h.equipment.fitterErr == nil {
 		h.useVirtualMonitor(enabled, h.vault.SetVirtualMonitor(enabled))
 	}
 }

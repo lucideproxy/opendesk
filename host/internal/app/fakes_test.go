@@ -50,8 +50,8 @@ func (f *fakeSystem) Injector() (input.Injector, error)     { return nil, input.
 func (f *fakeSystem) Keystore() (keystore.Store, error)     { return f.secrets, nil }
 func (f *fakeSystem) Tray() (tray.Tray, error)              { return f.tray, f.trayErr }
 func (f *fakeSystem) Autostart() (autostart.Setting, error) { return f.setting, f.settingOK }
-func (f *fakeSystem) VirtualMonitor() (display.Opener, error) {
-	return f.monitors.open, f.monitors.unsupported
+func (f *fakeSystem) DisplayFitter(string) (display.Fitter, error) {
+	return display.Fitter{Open: f.monitors.open, Unavailable: display.ErrUnavailable}, f.monitors.unsupported
 }
 
 type fakeMonitors struct {

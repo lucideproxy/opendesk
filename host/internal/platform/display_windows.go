@@ -1,9 +1,16 @@
 package platform
 
 import (
-	"errors"
+	"log/slog"
 
 	"github.com/lucideproxy/opendesk/host/internal/display"
+	"github.com/lucideproxy/opendesk/host/internal/display/matching"
+	displaywindows "github.com/lucideproxy/opendesk/host/internal/display/windows"
 )
 
-func (native) VirtualMonitor() (display.Opener, error) { return nil, errors.ErrUnsupported }
+func (native) DisplayFitter(recordPath string) (display.Fitter, error) {
+	matcher := matching.New(displaywindows.Screens{}, recordPath, slog.Default())
+	return display.Fitter{
+		Open: matcher.Open, Recover: matcher.Recover, NeedsSize: true, Unavailable: matching.ErrUnavailable,
+	}, nil
+}

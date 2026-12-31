@@ -10,3 +10,10 @@ type Monitor interface {
 }
 
 type Opener func(size Size) (Monitor, error)
+
+type Fitter struct {
+	Open        Opener
+	Recover     func()
+	NeedsSize   bool
+	Unavailable error
+}
