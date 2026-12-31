@@ -92,9 +92,9 @@ Section
   Call CloseProgram
   SetOutPath "$INSTDIR"
   ${If} ${IsNativeARM64}
-    File "${BUILD}/arm64/OpenDesk.exe"
+    File "${BUILD}\arm64\OpenDesk.exe"
   ${Else}
-    File "${BUILD}/amd64/OpenDesk.exe"
+    File "${BUILD}\amd64\OpenDesk.exe"
   ${EndIf}
   WriteUninstaller "$INSTDIR\uninstall.exe"
   CreateShortcut "${SHORTCUT}" "${PROGRAM}"

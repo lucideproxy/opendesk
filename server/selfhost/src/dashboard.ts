@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import { join, sep } from "node:path";
 
 const INDEX = "/index.html";
 const HASHED_ASSETS = "/assets/";
@@ -6,7 +6,7 @@ const HASHED_ASSETS = "/assets/";
 async function listFiles(folder: string): Promise<Map<string, string>> {
   const files = new Map<string, string>();
   for await (const name of new Bun.Glob("**/*").scan({ cwd: folder, onlyFiles: true })) {
-    files.set(`/${name}`, join(folder, name));
+    files.set(`/${name.replaceAll(sep, "/")}`, join(folder, name));
   }
   return files;
 }
