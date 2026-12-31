@@ -483,6 +483,48 @@ func TestNothingIsSentAfterTheSoundIsTurnedOff(t *testing.T) {
 	v.expectSilence()
 }
 
+type partialSound struct{ moments chan int }
+
+func (p partialSound) Capture(ctx context.Context, deliver func(audio.Block)) error {
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case moments := <-p.moments:
+			deliver(audio.Block{Samples: tone.Samples(0, moments), EndedAt: time.Now()})
+		}
+	}
+}
+
+func TestTurningTheSoundOffForgetsAnUnfinishedPacket(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const unfinished = 900
+		sound := partialSound{moments: make(chan int)}
+		sender := runSound(t, sound)
+		sender.turn(true)
+		sound.moments <- unfinished
+		synctest.Wait()
+		sender.turn(false)
+		synctest.Wait()
+		sender.turn(true)
+		sound.moments <- soundTicksPerPacket - 1
+		synctest.Wait()
+		sender.turn(false)
+		synctest.Wait()
+		var sent []audio.Packet
+		err := sender.packer.Add(t.Context(), audio.Block{
+			Samples: tone.Samples(0, soundTicksPerPacket), EndedAt: time.Now(),
+		}, func(packet audio.Packet) error {
+			sent = append(sent, packet)
+			return nil
+		})
+		must(t, err)
+		if len(sent) != 1 || !sent[0].Resumed || sent[0].Timestamp != unfinished+soundTicksPerPacket-1 {
+			t.Fatalf("sent %+v", sent)
+		}
+	})
+}
+
 func TestStoppingOnTheComputerOutranksTurningTheSoundOff(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		sound := &stubbornSound{delivering: make(chan struct{}), release: make(chan struct{})}

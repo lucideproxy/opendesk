@@ -126,6 +126,7 @@ func (s *soundSender) play(ctx context.Context) (mayPlayAgain bool) {
 	}
 	stop()
 	<-ended
+	s.packer.Discard()
 	s.report(nil)
 	s.log.Info("the sound is off")
 	return !refused

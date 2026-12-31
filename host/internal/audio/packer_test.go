@@ -171,3 +171,48 @@ func TestNothingIsPackedAfterCancellation(t *testing.T) {
 		t.Fatalf("resumed with %+v", resumed)
 	}
 }
+
+func TestSoundFromBeforeCancellationIsNeverHeard(t *testing.T) {
+	for name, moments := range map[string]int{"part of a packet": 100, "a backlog": 10*packetMoments + 100} {
+		t.Run(name, func(t *testing.T) {
+			heard := newListener(t)
+			heard.hear(tone.Samples(0, packetMoments+200))
+			ctx, cancel := context.WithCancel(t.Context())
+			cancel()
+			heard.now = heard.now.Add(audio.DurationOf(moments))
+			canceled := audio.Block{Samples: tone.Samples(0, moments), EndedAt: heard.now}
+			err := heard.packer.Add(ctx, canceled, func(audio.Packet) error {
+				t.Error("sent sound after cancellation")
+				return nil
+			})
+			if !errors.Is(err, context.Canceled) {
+				t.Fatalf("got %v", err)
+			}
+			if early := heard.hear(silence(packetMoments - 1)); len(early) != 0 {
+				t.Fatalf("%d packets hold sound from before the cancellation", len(early))
+			}
+			resumed := heard.hear(tone.Samples(0, 1))
+			want := uint32(packetMoments + 200 + moments)
+			if len(resumed) != 1 || !resumed[0].Resumed || resumed[0].Timestamp != want {
+				t.Fatalf("resumed with %+v, want one packet at %d", resumed, want)
+			}
+		})
+	}
+}
+
+func TestSoundCanceledWhileSendingIsDiscarded(t *testing.T) {
+	heard := newListener(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	block := audio.Block{Samples: tone.Samples(0, packetMoments+300), EndedAt: heard.now}
+	err := heard.packer.Add(ctx, block, func(audio.Packet) error {
+		cancel()
+		return nil
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("got %v", err)
+	}
+	resumed := heard.hear(tone.Samples(0, packetMoments))
+	if len(resumed) != 1 || !resumed[0].Resumed || resumed[0].Timestamp != packetMoments+300 {
+		t.Fatalf("resumed with %+v", resumed)
+	}
+}

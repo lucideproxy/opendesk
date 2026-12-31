@@ -51,7 +51,12 @@ func (p *Packer) Add(ctx context.Context, block Block, send func(Packet) error) 
 	p.skipGapBefore(block)
 	p.pending = append(p.pending, block.Samples...)
 	used := 0
-	defer func() { p.pending = append(p.pending[:0], p.pending[used:]...) }()
+	defer func() {
+		p.pending = append(p.pending[:0], p.pending[used:]...)
+		if ctx.Err() != nil {
+			p.Discard()
+		}
+	}()
 	for len(p.pending)-used >= samplesPerPacket {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -62,7 +67,13 @@ func (p *Packer) Add(ctx context.Context, block Block, send func(Packet) error) 
 			return err
 		}
 	}
-	return nil
+	return ctx.Err()
+}
+
+func (p *Packer) Discard() {
+	p.timestamp += uint32(len(p.pending) / Channels)
+	p.pending = p.pending[:0]
+	p.paused = true
 }
 
 func (p *Packer) skipGapBefore(block Block) {
@@ -71,9 +82,8 @@ func (p *Packer) skipGapBefore(block Block) {
 	if isFirst || gap <= longestGap {
 		return
 	}
-	p.timestamp += uint32(len(p.pending)/Channels + MomentsIn(gap))
-	p.pending = p.pending[:0]
-	p.paused = true
+	p.Discard()
+	p.timestamp += uint32(MomentsIn(gap))
 }
 
 func (p *Packer) pack(ctx context.Context, samples []float32, send func(Packet) error) error {
