@@ -48,13 +48,21 @@ beforeEach(() => {
     "GET /api/machines": () =>
       json([
         machine("machine-0000000001", "Studio Mac", true),
-        machine("machine-0000000002", "Attic Mac", false),
+        { ...machine("machine-0000000002", "Attic Mac", false), formFactor: "laptop" },
       ]),
   });
 });
 afterEach(cleanup);
 
 describe("quick switcher", () => {
+  test.each(["laptop", "MacBook"])("finds a renamed MacBook by %s", async (query) => {
+    const input = await openSwitcher();
+    await type(input, query);
+    const options = document.querySelectorAll('[role="option"]');
+    expect(options).toHaveLength(1);
+    expect(options[0]?.textContent).toContain("Attic Mac");
+  });
+
   test("filters by name and connects to an online machine with the keyboard", async () => {
     const input = await openSwitcher();
     await type(input, "studio");

@@ -1,4 +1,4 @@
-import { Monitor, Plus } from "lucide-react";
+import { Laptop, Monitor, Plus } from "lucide-react";
 import {
   Command,
   CommandEmpty,
@@ -9,6 +9,7 @@ import {
   CommandShortcut,
 } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { hardware } from "../../lib/hardware.ts";
 import { useMachines } from "../../lib/machines.tsx";
 import { presence } from "../../lib/presence.ts";
 import { HOME, navigate } from "../../lib/router.ts";
@@ -40,10 +41,14 @@ export function QuickSwitcher({ open, onOpenChange }: QuickSwitcherProps) {
                   <CommandItem
                     key={machine.id}
                     value={machine.id}
-                    keywords={[machine.name]}
+                    keywords={[machine.name, hardware(machine).label, machine.formFactor ?? ""]}
                     onSelect={() => go(machine.online ? `/connect/${machine.id}` : HOME)}
                   >
-                    <Monitor aria-hidden="true" />
+                    {machine.formFactor === "laptop" ? (
+                      <Laptop aria-hidden="true" />
+                    ) : (
+                      <Monitor aria-hidden="true" />
+                    )}
                     {machine.name}
                     <CommandShortcut className="tracking-normal">
                       {presence(machine)}

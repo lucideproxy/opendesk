@@ -89,6 +89,29 @@ describe("machine list", () => {
     expect(button("Connect").disabled).toBe(true);
   });
 
+  test.each([
+    ["macos", "laptop", "MacBook"],
+    ["macos", "all-in-one", "iMac"],
+    ["macos", "mini", "Mac mini"],
+    ["macos", "studio", "Mac Studio"],
+    ["windows", "desktop", "Windows desktop"],
+    ["windows", "laptop", "Windows laptop"],
+    ["linux", "desktop", "Linux desktop"],
+    ["linux", "laptop", "Linux laptop"],
+    ["windows", undefined, "Windows computer"],
+    ["macos", "future-device", "Mac"],
+  ] as const)(
+    "shows %s hardware %s even when offline or renamed",
+    async (platform, formFactor, label) => {
+      machinesServer([{ ...attic, name: "Work", platform, formFactor }]);
+      await renderMachines();
+      await see("Work");
+      expect(find('[role="img"]', label).title).toBe(label);
+      await choose("More for Work", "Details");
+      await see(label);
+    },
+  );
+
   test("names each machine once and keeps its keys out of sight", async () => {
     machinesServer([studio]);
     await renderMachines();

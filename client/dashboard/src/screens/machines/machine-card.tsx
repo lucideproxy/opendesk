@@ -1,5 +1,5 @@
 import type { Machine } from "@opendesk/protocol";
-import { DitherCanvas } from "@opendesk/ui";
+import { DitherCanvas, type DitherScene } from "@opendesk/ui";
 import { cn } from "cn";
 import { Ellipsis, Info, Pencil, Trash2, Unplug } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,10 +13,20 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ItemActions, ItemContent, ItemTitle } from "@/components/ui/item";
 import { Status } from "../../components/status.tsx";
+import { accentVariables } from "../../lib/accent.ts";
+import { useBranding } from "../../lib/branding.tsx";
+import { hardware } from "../../lib/hardware.ts";
 import { presence } from "../../lib/presence.ts";
 import { ConnectAction } from "./connect-action.tsx";
 
 export type MachineTask = "rename" | "details" | "disconnect" | "remove";
+
+const COLORS: Partial<Record<DitherScene, ReturnType<typeof accentVariables>>> = {
+  laptop: accentVariables("#426aff"),
+  "all-in-one": accentVariables("#a250db"),
+  mini: accentVariables("#5360ea"),
+  studio: accentVariables("#9052fa"),
+};
 
 type MachineCardProps = {
   machine: Machine;
@@ -57,11 +67,17 @@ function MachineMenu({ machine, onPick }: MachineCardProps) {
 }
 
 export function MachineCard({ machine, onPick }: MachineCardProps) {
+  const { scene, label } = hardware(machine);
+  const { accent } = useBranding();
   return (
     <li>
       <Card className="gap-0 py-0">
         <DitherCanvas
-          scene="desk"
+          scene={scene}
+          label={label}
+          title={label}
+          style={accent ? undefined : COLORS[scene]}
+          cell={scene === "desk" ? 3 : 2.25}
           seed={machine.id}
           still={!machine.online}
           className={cn("h-40 border-b", !machine.online && "opacity-50 grayscale")}

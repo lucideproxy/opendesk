@@ -91,6 +91,10 @@ Close code 4001 on the host's socket means the machine itself was removed. The h
 
 `GET /api/signal/:machineId?role=host|viewer`, upgraded to a WebSocket with the subprotocols `opendesk.v1` and `auth.<token>`. The server answers with `opendesk.v1` only. Hosts send a host token and viewers send a grant. A failed check is a plain HTTP 401, 403 or 404 before the upgrade.
 
+A host can send `X-OpenDesk-Form-Factor` on the upgrade request. The host determines the category locally and sends only `laptop`, `desktop`, `all-in-one`, `mini` or `studio`. The server records the value when it admits the host. A missing or unrecognized value leaves the previous category in place. Viewer headers have no effect.
+
+`GET /api/machines` includes the optional `formFactor` when known, even while the computer is offline. Use it for display only. It is self-reported and has no role in authentication or access control.
+
 Either side may send the text `ping`, and the server answers `pong`. Hosts and viewers ping every 10 seconds. A computer that slept or changed networks finds out that way that its connection is gone. After 90 seconds without a ping the server treats the host as offline and stops paying for the viewer's relay, and closes that socket with 4002.
 
 A viewer keeps its socket open for the whole session. When it closes, the server revokes that viewer's Cloudflare relay credentials, which can end a relayed connection. coturn has no way to revoke, so its credentials stop accepting new connections after 10 minutes instead.

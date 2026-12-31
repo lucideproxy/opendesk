@@ -67,6 +67,9 @@ See [the X11 setup guide](docs/linux.md) for the required FFmpeg and input tools
 
 ### Using the browser viewer
 
+The artwork on **Machines** reflects the type of computer reported by the host. Hover over the picture or open **Details** to read the type. Older hosts and some virtual machines show a generic computer. Updating the host refreshes the picture when it reconnects.
+
+- **Ctrl+Alt+Shift+M** moves keyboard focus from the remote desktop to the session controls.
 - **Quality → Auto** adjusts the bitrate, frame rate and resolution limits during a session. Manual choices remain available. **Fit** keeps the full desktop visible. **Fill** crops the edges without stretching the picture.
 - **Stats** shows the network path, round trip, encode and decode time, current loss and frame delivery. See [performance checks](docs/streaming.md) for the limits and benchmarks.
 - **Controller** maps a gamepad to keyboard and mouse input. Windows can also present a virtual controller if a compatible driver is already installed. [Controller setup](docs/gamepad.md) explains the restrictions. **Consoles** offers a local controller test and shortcuts for official Remote Play clients. OpenDesk only pairs computers.

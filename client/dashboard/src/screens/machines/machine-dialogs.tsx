@@ -1,6 +1,12 @@
 import type { Machine } from "@opendesk/protocol";
 import { type RefObject, useRef } from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { endSessions, removeMachine, renameMachine } from "../../api/machines.ts";
 import { ConfirmDialog } from "../../components/confirm-dialog.tsx";
 import { CopyField } from "../../components/copy-field.tsx";
@@ -8,6 +14,7 @@ import { FormDialog } from "../../components/form-dialog.tsx";
 import { PendingButton } from "../../components/pending-button.tsx";
 import { TextField } from "../../components/text-field.tsx";
 import { formText } from "../../lib/form-text.ts";
+import { hardware } from "../../lib/hardware.ts";
 import { useTask } from "../../lib/use-task.ts";
 
 type DialogProps = { machine: Machine; onClose: () => void; onDone: () => Promise<void> };
@@ -91,6 +98,7 @@ export function DetailsDialog({ machine, onClose }: Pick<DialogProps, "machine" 
       <DialogContent>
         <DialogHeader>
           <DialogTitle className="pr-8 leading-snug wrap-anywhere">{machine.name}</DialogTitle>
+          <DialogDescription>{hardware(machine).label}</DialogDescription>
         </DialogHeader>
         <CopyField label="Machine ID" value={machine.id} />
         <CopyField label="Host key" value={machine.hostKey} />
