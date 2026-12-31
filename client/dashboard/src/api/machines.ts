@@ -1,6 +1,6 @@
 import type { Machine, ReplaceMachineRequest } from "@opendesk/protocol";
 import type { PairedMachine } from "../sdk.ts";
-import { request } from "./http.ts";
+import { request, RequestError } from "./http.ts";
 
 const path = (id: string) => `/api/machines/${encodeURIComponent(id)}`;
 
@@ -23,10 +23,24 @@ export async function replaceOfflineMachine(
     hostKey: current.hostKey,
   };
   const endpoint = `${path(current.machineId)}/replace`;
-  const deadline = Date.now() + 12_000;
-  while (!signal.aborted && Date.now() < deadline) {
-    const response = await request<{ status: string }>("POST", endpoint, body);
-    if (response.status !== "waiting") return response.status === "replaced";
+  const deadline = AbortSignal.any([signal, AbortSignal.timeout(12_000)]);
+  while (!deadline.aborted) {
+    try {
+      const response = await request<{ status: string }>("POST", endpoint, body, deadline);
+      if (response.status !== "waiting") return response.status === "replaced";
+    } catch (error) {
+      if (!(error instanceof RequestError)) return false;
+      if (error.code === "not-found") {
+        const listed = await request<Machine[]>("GET", "/api/machines", undefined, deadline);
+        return (
+          !listed.some((machine) => machine.id === previous.id) &&
+          listed.some(
+            (machine) => machine.id === current.machineId && machine.hostKey === current.hostKey,
+          )
+        );
+      }
+      if (error.code !== "network" && error.code !== "internal") return false;
+    }
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
   return false;

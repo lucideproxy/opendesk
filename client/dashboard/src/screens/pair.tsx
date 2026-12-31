@@ -33,7 +33,7 @@ export function Pair({ login, email, fragment, clearLogin, onPaired, machines }:
   const task = useTask();
   const started = useRef(false);
   const replacing = useRef<AbortController | null>(null);
-  const [replacement, setReplacement] = useState<"waiting" | "done" | "uncertain">();
+  const [replacement, setReplacement] = useState<"waiting" | "done" | Machine>();
   useEffect(() => () => replacing.current?.abort(), []);
 
   const [canRetry, setCanRetry] = useState(false);
@@ -58,6 +58,16 @@ export function Pair({ login, email, fragment, clearLogin, onPaired, machines }:
     navigate(HOME, { replace: true });
   }
 
+  async function finishReplacement(result: Pairing, previous: Machine, signal: AbortSignal) {
+    setReplacement("waiting");
+    const done = await replaceOfflineMachine(login.userId, previous, result.machine, signal).catch(
+      () => false,
+    );
+    if (signal.aborted) return;
+    setReplacement(done ? "done" : previous);
+    onPaired();
+  }
+
   function approve(request: HostSignIn, previous?: Machine) {
     void task.run(async () => {
       const controller = new AbortController();
@@ -66,17 +76,8 @@ export function Pair({ login, email, fragment, clearLogin, onPaired, machines }:
       setAdded(result);
       setPending(undefined);
       clearLogin();
-      if (previous) {
-        setReplacement("waiting");
-        const done = await replaceOfflineMachine(
-          login.userId,
-          previous,
-          result.machine,
-          controller.signal,
-        ).catch(() => false);
-        setReplacement(done ? "done" : "uncertain");
-      }
-      onPaired();
+      if (previous) await finishReplacement(result, previous, controller.signal);
+      else onPaired();
     });
   }
 
@@ -84,10 +85,21 @@ export function Pair({ login, email, fragment, clearLogin, onPaired, machines }:
     if (replacement === "waiting") {
       return (
         <CenteredPage>
-          <Loading label="Waiting for the new installation to connect" />
+          <div role="status" className="text-center">
+            <Loading label="Waiting for the new installation to connect" />
+            Waiting for the new installation to connect…
+          </div>
         </CenteredPage>
       );
     }
+    const retry =
+      typeof replacement === "object" &&
+      machines?.find(
+        (machine) =>
+          machine.id === replacement.id &&
+          machine.hostKey === replacement.hostKey &&
+          !machine.online,
+      );
     return (
       <CenteredPage>
         <CenteredCard
@@ -97,8 +109,25 @@ export function Pair({ login, email, fragment, clearLogin, onPaired, machines }:
           description={`Sign in as ${email} on another device to connect.`}
         >
           {replacement === "done" ? <p role="status">The old offline entry was removed.</p> : null}
-          {replacement === "uncertain" ? (
-            <ErrorNotice message="This computer was added. We couldn't confirm removal of the old entry. Check Machines before removing it manually." />
+          {typeof replacement === "object" ? (
+            <>
+              <ErrorNotice message="This computer was added. We couldn't confirm removal of the old entry. Review it before trying again." />
+              {retry ? (
+                <div className="grid gap-2 text-sm wrap-anywhere">
+                  <p>{entryLabel(retry)}</p>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      const controller = new AbortController();
+                      replacing.current = controller;
+                      void finishReplacement(added, retry, controller.signal);
+                    }}
+                  >
+                    Try replacement again
+                  </Button>
+                </div>
+              ) : null}
+            </>
           ) : null}
           <Link href={`/connect/${added.machine.machineId}`} className={buttonVariants()}>
             Connect
@@ -165,6 +194,11 @@ export function Pair({ login, email, fragment, clearLogin, onPaired, machines }:
   );
 }
 
+function entryLabel(machine: Machine) {
+  const seen = machine.lastSeenAt === null ? "Never online" : formatAgo(machine.lastSeenAt);
+  return [machine.name, hardware(machine).label, seen, machine.id.slice(-6)].join(" · ");
+}
+
 function Approval({
   choices,
   name,
@@ -178,10 +212,15 @@ function Approval({
   cancel: () => void;
   approve: (previous?: Machine) => void;
 }) {
-  const [selection, setSelection] = useState<string>();
+  const [selection, setSelection] = useState<Machine>();
   const matches = choices.filter((machine) => machine.name === name);
-  const id = selection ?? (matches.length === 1 ? matches[0]?.id : undefined);
-  const previous = choices.find((machine) => machine.id === id);
+  const previous = choices.find(
+    (machine) =>
+      machine.id === selection?.id &&
+      machine.hostKey === selection.hostKey &&
+      machine.name === selection.name &&
+      machine.lastSeenAt === selection.lastSeenAt,
+  );
   return (
     <>
       {choices.length ? (
@@ -196,24 +235,27 @@ function Approval({
             className="my-2 w-full min-w-0"
             aria-label="Offline computer to replace"
             value={previous?.id ?? ""}
-            onChange={(event) => setSelection(event.currentTarget.value)}
+            onChange={(event) =>
+              setSelection(choices.find((machine) => machine.id === event.currentTarget.value))
+            }
             disabled={busy}
           >
             <NativeSelectOption value="">Choose an offline computer</NativeSelectOption>
             {choices.map((machine) => (
               <NativeSelectOption key={machine.id} value={machine.id}>
-                {machine.name} · {hardware(machine).label} ·{" "}
-                {machine.lastSeenAt === null ? "Never online" : formatAgo(machine.lastSeenAt)} ·{" "}
-                {machine.id.slice(-6)}
+                {entryLabel(machine)}
               </NativeSelectOption>
             ))}
           </NativeSelect>
           <Button
             className="w-full"
+            variant="outline"
             disabled={busy || !previous}
             onClick={() => previous && approve(previous)}
           >
-            Replace offline entry
+            <span className="truncate">
+              {previous ? `Replace ${previous.name}` : "Replace offline entry"}
+            </span>
           </Button>
         </details>
       ) : null}
@@ -221,11 +263,7 @@ function Approval({
         <Button variant="outline" disabled={busy} onClick={cancel}>
           Cancel
         </Button>
-        <PendingButton
-          variant={matches.length ? "outline" : "default"}
-          pending={busy}
-          onClick={() => approve()}
-        >
+        <PendingButton pending={busy} onClick={() => approve()}>
           {matches.length ? "Keep both" : "Add computer"}
         </PendingButton>
       </div>

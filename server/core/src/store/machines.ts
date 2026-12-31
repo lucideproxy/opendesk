@@ -98,12 +98,6 @@ export async function deleteMachine(
     ownedBy(actor),
     replacement && unchangedPair(database, replacement),
   );
-  const [record] = await database
-    .select({ pairingId: machines.pairingId })
-    .from(machines)
-    .where(guard);
-  if (!record) return false;
-  await database.delete(pairings).where(eq(pairings.id, record.pairingId));
   const deleted = await database.delete(machines).where(guard).returning({ id: machines.id });
   return deleted.length > 0;
 }

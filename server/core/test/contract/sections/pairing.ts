@@ -92,6 +92,9 @@ export const pairingSection: Section = ({ describe, test }, server) => {
       assert.equal(claimed.issuerKey, issuer.key.publicKey);
       const claim = { ...claimed, hostKey: host.identity.hostKey };
       assert.ok(await verifyClaimProof(host.code, claim, claimed.claimProof));
+      assert.equal((await issuer.client.delete("/api/machines/" + machineId)).status, 204);
+      expectError(await poll(host, pairingId, pollToken), 404, "not-found");
+      expectError(await claimPairing(host, issuer, pairingId), 404, "not-found");
     });
 
     test("needs the poll token to read a pairing", async () => {

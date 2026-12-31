@@ -29,6 +29,13 @@
       "when": 1798734551953,
       "tag": "0003_form_factor",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798735876709,
+      "tag": "0004_remove_claimed_pairing",
+      "breakpoints": true
     }
   ]
 }

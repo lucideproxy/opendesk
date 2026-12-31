@@ -24,8 +24,14 @@ async function errorFrom(response: Response): Promise<RequestError> {
   return new RequestError(code, message);
 }
 
-export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+export async function request<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  signal?: AbortSignal,
+): Promise<T> {
   const init: RequestInit = { method, credentials: "same-origin" };
+  if (signal) init.signal = signal;
   if (body !== undefined) {
     init.headers = { "content-type": "application/json" };
     init.body = JSON.stringify(body);

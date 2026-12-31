@@ -45,6 +45,7 @@ export class SignalingRoom {
     const { id, machineId } = connection.peer;
     if (connection.peer.role === "host") {
       this.#replaceHosts(id);
+      await this.#recordSeen(machineId, connection.peer.formFactor);
     } else if (this.#isCrowded(connection.peer.issuer)) {
       connection.close(CLOSE.crowded.code, CLOSE.crowded.reason);
       return;
@@ -64,7 +65,7 @@ export class SignalingRoom {
     if (!issuers || (peer.role === "viewer" && !issuers.includes(peer.issuer))) {
       joined.close(CLOSE.removed.code, CLOSE.removed.reason);
     } else if (peer.role === "host") {
-      await this.#admitHost({ connection: joined, peer }, issuers);
+      this.#admitHost({ connection: joined, peer }, issuers);
     } else {
       const { address, ...admitted } = peer;
       const { userHash, accountHash } = peer;
@@ -139,10 +140,7 @@ export class SignalingRoom {
     await this.#disconnect((peer) => peer.role === "viewer");
   }
 
-  async #admitHost(
-    { connection, peer }: Member<HostPeer>,
-    admitted: readonly string[],
-  ): Promise<void> {
+  #admitHost({ connection, peer }: Member<HostPeer>, admitted: readonly string[]): void {
     connection.savePeer({
       ...peer,
       ready: true,
@@ -153,7 +151,6 @@ export class SignalingRoom {
     this.#sendReady(connection, { hostOnline: true, issuers });
     if (peer.disconnectBeforeReady) send(connection, { type: "server.disconnect" });
     this.#announceHost(true);
-    await this.#recordSeen(peer.machineId, peer.formFactor);
   }
 
   #sendReady(connection: RoomConnection, state: Pick<ServerReady, "hostOnline" | "issuers">): void {

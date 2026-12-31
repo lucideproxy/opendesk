@@ -59,7 +59,10 @@ test("a clean reinstall can replace the old offline computer and connect with it
   const fresh = await lab.host(server);
   await page.goto(fresh.signInUrl);
   await expect(page.getByRole("button", { name: "Keep both" })).toBeVisible();
-  await page.getByRole("button", { name: "Replace offline entry" }).click();
+  const replace = page.getByRole("button", { name: "Replace offline entry" });
+  await expect(replace).toBeDisabled();
+  await page.getByLabel("Offline computer to replace").selectOption({ index: 1 });
+  await page.getByRole("button", { name: "Replace " + host.name }).click();
   await fresh.ready();
   await expect(page.getByText("The old offline entry was removed.")).toBeVisible();
   const machines = await list();

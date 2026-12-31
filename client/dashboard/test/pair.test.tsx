@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { proveHost, verifyClaimProof } from "@opendesk/grants";
 import { type Machine, parseHostLogin } from "@opendesk/protocol";
 import { json, refusal, serve } from "./support/fake-server.ts";
-import { button, cleanup, click, render, see, text } from "./support/ui.tsx";
+import { button, cleanup, click, render, see, settle, text } from "./support/ui.tsx";
 
 const { Pair } = await import("../src/screens/pair.tsx");
 
@@ -55,6 +55,15 @@ function show(fragment = CODE, machines: Machine[] = []) {
   );
 }
 
+async function selectOld() {
+  const select = document.querySelector("select");
+  if (!select) throw new Error("missing offline machine picker");
+  await settle(() => {
+    select.value = old.id;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+}
+
 beforeEach(() => {
   resetSdk();
   window.history.replaceState(null, "", "/add");
@@ -67,7 +76,8 @@ describe("host sign-in", () => {
     await show(CODE, [old]);
     await see("An offline computer has this name");
     expect(calls).toHaveLength(1);
-    await click(button("Replace offline entry"));
+    await selectOld();
+    await click(button("Replace Studio Mac"));
     await see("The old offline entry was removed");
     expect(calls.slice(-2).map(({ path }) => path)).toEqual([
       "/api/pairings/pairing-00000001/claim",
@@ -84,6 +94,11 @@ describe("host sign-in", () => {
     const calls = await pairingServer();
     await show(CODE, [old, { ...old, id: "another-old-machine" }]);
     await see("Keep both");
+    expect(button("Replace offline entry").hasAttribute("disabled")).toBe(true);
+    await show(CODE, [old]);
+    expect(button("Replace offline entry").hasAttribute("disabled")).toBe(true);
+    await selectOld();
+    await show(CODE, [{ ...old, lastSeenAt: 2000 }]);
     expect(button("Replace offline entry").hasAttribute("disabled")).toBe(true);
     await click(button("Keep both"));
     await see("Studio Mac is ready");
@@ -104,18 +119,25 @@ describe("host sign-in", () => {
     const calls = await pairingServer(() => refusal(410, "expired"));
     await show(CODE, [old]);
     await see("Keep both");
-    await click(button("Replace offline entry"));
+    await selectOld();
+    await click(button("Replace Studio Mac"));
     await see("sign-in link has expired");
     expect(calls.some(({ path }) => path.endsWith("/replace"))).toBe(false);
   });
 
   test("explains an uncertain replacement without retrying the successful claim", async () => {
-    const calls = await pairingServer(undefined, "user-1", () => refusal(409, "conflict"));
+    let attempts = 0;
+    const calls = await pairingServer(undefined, "user-1", () =>
+      ++attempts === 1 ? refusal(409, "conflict") : json({ status: "replaced" }),
+    );
     await show(CODE, [old]);
     await see("Keep both");
-    await click(button("Replace offline entry"));
+    await selectOld();
+    await click(button("Replace Studio Mac"));
     await see("couldn't confirm removal");
     expect(text()).toContain("Studio Mac is ready");
+    await click(button("Try replacement again"));
+    await see("The old offline entry was removed");
     expect(calls.filter(({ path }) => path.endsWith("/claim"))).toHaveLength(1);
   });
   test("confirms the machine name, then registers this browser and claims", async () => {
