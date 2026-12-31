@@ -2,8 +2,12 @@ import { createDeviceUser, grantFor, type Host, type Issuer, pairHost } from "./
 import type { ContractServer } from "./server.ts";
 import { openSocket } from "./socket.ts";
 
-export async function openHost(server: ContractServer, host: Host) {
-  return openSocket(server, host.machineId, "host", await host.token());
+export async function openHost(
+  server: ContractServer,
+  host: Host,
+  headers?: Record<string, string>,
+) {
+  return openSocket(server, host.machineId, "host", await host.token(), headers);
 }
 
 export async function openViewer(server: ContractServer, host: Host, issuer: Issuer) {

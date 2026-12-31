@@ -1,4 +1,5 @@
 import {
+  type FormFactor,
   FromHost,
   FromViewer,
   MAX_MESSAGE_BYTES,
@@ -23,7 +24,7 @@ const encoder = new TextEncoder();
 export type RoomServices = SessionServices & {
   routeTimeoutMs: number;
   machineIssuers: (machineId: string) => Promise<string[] | null>;
-  machineSeen: (machineId: string, at: number) => Promise<void>;
+  machineSeen: (machineId: string, at: number, formFactor?: FormFactor) => Promise<void>;
 };
 type ServerReady = v.InferOutput<typeof ServerReadySchema>;
 
@@ -148,7 +149,7 @@ export class SignalingRoom {
     this.#sendReady(connection, { hostOnline: true, issuers });
     if (peer.disconnectBeforeReady) send(connection, { type: "server.disconnect" });
     this.#announceHost(true);
-    await this.#recordSeen(peer.machineId);
+    await this.#recordSeen(peer.machineId, peer.formFactor);
   }
 
   #sendReady(connection: RoomConnection, state: Pick<ServerReady, "hostOnline" | "issuers">): void {
@@ -213,10 +214,10 @@ export class SignalingRoom {
     }
   }
 
-  async #recordSeen(machineId: string): Promise<void> {
+  async #recordSeen(machineId: string, formFactor?: FormFactor): Promise<void> {
     const { clock, log, machineSeen } = this.#services;
     try {
-      await machineSeen(machineId, clock.now().getTime());
+      await machineSeen(machineId, clock.now().getTime(), formFactor);
     } catch (error) {
       const message = "recording machine activity failed";
       log({ level: "error", message, machineId, error: describeError(error) });

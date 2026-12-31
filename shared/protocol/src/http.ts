@@ -1,4 +1,5 @@
 import * as v from "valibot";
+import { FormFactor } from "./form-factor.ts";
 import { Digest, Id, MachineName, Platform, PublicKey, Token } from "./ids.ts";
 import { Route } from "./routes.ts";
 
@@ -84,6 +85,7 @@ export const Machine = v.object({
   hostKey: PublicKey,
   online: v.boolean(),
   lastSeenAt: v.nullable(v.number()),
+  formFactor: v.optional(FormFactor),
 });
 export const RenameMachineRequest = v.object({ name: MachineName });
 

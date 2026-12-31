@@ -36,6 +36,7 @@ export function createRoomServices(dependencies: RoomDependencies): RoomServices
         : createStoredRelayUsage(database, relayMinutesPerMonth * 60),
     confirmGrant: (viewer, grant) => confirmGrant({ database, clock }, viewer, grant),
     machineIssuers: (machineId) => listMachineIssuers(database, machineId, clock.now()),
-    machineSeen: (machineId, at) => recordMachineSeen(database, machineId, at),
+    machineSeen: (machineId, at, formFactor) =>
+      recordMachineSeen(database, machineId, at, formFactor),
   };
 }

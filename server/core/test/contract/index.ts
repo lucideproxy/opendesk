@@ -5,6 +5,7 @@ import { brandingEnvironment, brandingSection } from "./sections/branding.ts";
 import { closedSignupSection } from "./sections/closed-signup.ts";
 import { configurationSection } from "./sections/configuration.ts";
 import { firstSignupSection } from "./sections/first-signup.ts";
+import { formFactorSection } from "./sections/form-factor.ts";
 import { managementSection } from "./sections/management.ts";
 import { pairingSection } from "./sections/pairing.ts";
 import { relayLimitSection } from "./sections/relay-limit.ts";
@@ -53,6 +54,7 @@ export function runServerContract(runner: ContractRunner, start: StartServer): v
       managementSection,
       admissionSection,
       signalingSection,
+      formFactorSection,
       attemptSection,
       removalSection,
     ]);

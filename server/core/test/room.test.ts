@@ -393,6 +393,14 @@ describe("presence", () => {
     expect(broken.logs).toHaveLength(1);
   });
 
+  test("reports the host's form factor on admission and leaves it alone afterwards", async () => {
+    const room = createFakeRoom();
+    await room.leave(await room.connectHost("mini"));
+    await room.leave(await room.connectHost());
+    const reported = room.seen.map(({ formFactor }) => formFactor);
+    expect(reported).toEqual(["mini", undefined, undefined, undefined]);
+  });
+
   test("ignores host messages for sessions nobody owns", async () => {
     const room = createFakeRoom();
     const host = await room.connectHost();

@@ -1,4 +1,4 @@
-import type { ClaimPairingRequest, Machine } from "@opendesk/protocol";
+import type { ClaimPairingRequest, FormFactor, Machine } from "@opendesk/protocol";
 import { and, asc, eq, gt, type SQL, sql } from "drizzle-orm";
 import type { Database } from "../database/database.ts";
 import { machines, pairings } from "../database/schema.ts";
@@ -13,8 +13,9 @@ function ownedBy(actor: Actor): SQL | undefined {
 }
 
 export function toMachine(record: MachineRecord, online: boolean): Machine {
-  const { id, name, platform, hostKey, lastSeenAt } = record;
-  return { id, name, platform, hostKey, online, lastSeenAt };
+  const { id, name, platform, hostKey, lastSeenAt, formFactor } = record;
+  const machine = { id, name, platform, hostKey, online, lastSeenAt };
+  return formFactor === null ? machine : { ...machine, formFactor };
 }
 
 export async function findMachine(database: Database, id: string): Promise<MachineRecord | null> {
@@ -62,6 +63,7 @@ export async function claimMachine(
           claimProof: sql<string>`${request.claimProof}`.as("claim_proof"),
           createdAt: sql<number>`${now}`.as("created_at"),
           lastSeenAt: sql<number | null>`null`.as("last_seen_at"),
+          formFactor: sql<FormFactor | null>`null`.as("form_factor"),
         })
         .from(pairings)
         .where(and(eq(pairings.id, pairingId), gt(pairings.expiresAt, now))),
@@ -103,6 +105,14 @@ export async function deleteMachine(
   return deleted.length > 0;
 }
 
-export async function recordMachineSeen(database: Database, id: string, at: number): Promise<void> {
-  await database.update(machines).set({ lastSeenAt: at }).where(eq(machines.id, id));
+export async function recordMachineSeen(
+  database: Database,
+  id: string,
+  at: number,
+  formFactor?: FormFactor,
+): Promise<void> {
+  await database
+    .update(machines)
+    .set({ lastSeenAt: at, ...(formFactor && { formFactor }) })
+    .where(eq(machines.id, id));
 }

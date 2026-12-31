@@ -12,6 +12,12 @@ import type { ContractServer } from "./server.ts";
 
 const WAIT_MS = 5000;
 
+type HandshakeOptions = { protocols: string[]; headers: Record<string, string> };
+const HandshakeSocket = WebSocket as unknown as new (
+  url: URL,
+  options: HandshakeOptions,
+) => WebSocket;
+
 export type Role = "host" | "viewer";
 type AnyMessage = v.InferOutput<typeof ToHost> | v.InferOutput<typeof ToViewer>;
 type MessageOf<T extends AnyMessage["type"]> = Extract<AnyMessage, { type: T }>;
@@ -25,6 +31,7 @@ export function upgradeStatus(
   machineId: string,
   role: string,
   token: string | null,
+  headers: Record<string, string> = {},
 ): Promise<{ status: number; protocol: string | undefined }> {
   const { hostname, port } = new URL(server.baseUrl);
   const protocols = token === null ? "opendesk.v1" : signalingProtocols(token).join(", ");
@@ -36,6 +43,7 @@ export function upgradeStatus(
     "Sec-WebSocket-Version: 13",
     `Sec-WebSocket-Key: ${btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))))}`,
     `Sec-WebSocket-Protocol: ${protocols}`,
+    ...Object.entries(headers).map(([name, value]) => `${name}: ${value}`),
     "",
     "",
   ].join("\r\n");
@@ -62,11 +70,17 @@ export class SignalingSocket {
   readonly #closed: Promise<number>;
   #wake: () => void = () => {};
 
-  constructor(server: ContractServer, machineId: string, role: Role, token: string) {
+  constructor(
+    server: ContractServer,
+    machineId: string,
+    role: Role,
+    token: string,
+    headers: Record<string, string> = {},
+  ) {
     const url = new URL(signalPath(machineId, role), server.baseUrl);
     url.protocol = "ws:";
     this.#role = role;
-    this.#socket = new WebSocket(url, signalingProtocols(token));
+    this.#socket = new HandshakeSocket(url, { protocols: signalingProtocols(token), headers });
     this.#socket.addEventListener("message", (event: MessageEvent<string>) => {
       this.#received.push(event.data);
       this.#wake();
@@ -132,7 +146,8 @@ export async function openSocket(
   machineId: string,
   role: Role,
   token: string,
+  headers?: Record<string, string>,
 ): Promise<{ socket: SignalingSocket; ready: v.InferOutput<typeof ServerReady> }> {
-  const socket = new SignalingSocket(server, machineId, role, token);
+  const socket = new SignalingSocket(server, machineId, role, token, headers);
   return { socket, ready: await socket.next("server.ready") };
 }

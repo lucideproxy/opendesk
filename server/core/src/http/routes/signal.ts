@@ -1,4 +1,4 @@
-import { readSignalingToken } from "@opendesk/protocol";
+import { FORM_FACTOR_HEADER, readFormFactor, readSignalingToken } from "@opendesk/protocol";
 import { Hono } from "hono";
 import { admit } from "../../signaling/admission.ts";
 import type { AppDependencies } from "../dependencies.ts";
@@ -15,6 +15,7 @@ export function signalRoutes({ configuration, database, clock, hub }: AppDepende
         machineId: context.req.param("machineId"),
         role: context.req.query("role"),
         token: readSignalingToken(context.req.header("sec-websocket-protocol")),
+        formFactor: readFormFactor(context.req.header(FORM_FACTOR_HEADER)),
       },
     );
     if (context.req.header("upgrade")?.toLowerCase() !== "websocket") {

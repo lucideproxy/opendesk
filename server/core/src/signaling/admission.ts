@@ -1,5 +1,5 @@
 import { randomId, readIssuer, verifyGrant, verifyHostToken } from "@opendesk/grants";
-import { Id, type SignedInBrowser } from "@opendesk/protocol";
+import { type FormFactor, Id, type SignedInBrowser } from "@opendesk/protocol";
 import * as v from "valibot";
 import type { Database } from "../database/database.ts";
 import { ApiFailure } from "../http/failure.ts";
@@ -14,6 +14,7 @@ export type AdmissionRequest = {
   machineId: string;
   role: string | undefined;
   token: string | null;
+  formFactor?: FormFactor | null;
 };
 export type Vouching = { browser: SignedInBrowser | null };
 type TrustedUser = Vouching & { user: string; accountId: string };
@@ -21,7 +22,7 @@ type AdmissionServices = { database: Database; clock: Clock; publicOrigin: strin
 
 export async function admit(
   services: AdmissionServices,
-  { machineId, role, token }: AdmissionRequest,
+  { machineId, role, token, formFactor }: AdmissionRequest,
 ): Promise<Peer> {
   if (role !== "host" && role !== "viewer") {
     throw new ApiFailure("bad-request", "role must be host or viewer");
@@ -30,7 +31,7 @@ export async function admit(
   const machine = v.is(Id, machineId) ? await findMachine(services.database, machineId) : null;
   if (!machine) throw new ApiFailure("not-found", "no such machine");
   return role === "host"
-    ? admitHost(services, machine, token)
+    ? admitHost(services, machine, token, formFactor)
     : admitViewer(services, machine, token);
 }
 
@@ -38,6 +39,7 @@ async function admitHost(
   { clock, publicOrigin }: AdmissionServices,
   machine: MachineRecord,
   token: string,
+  formFactor: FormFactor | null | undefined,
 ): Promise<HostPeer> {
   const now = clock.now();
   const claims = await verifyHostToken(token, machine.hostKey, publicOrigin, { now });
@@ -49,6 +51,7 @@ async function admitHost(
     ready: false,
     revokedBeforeReady: [],
     disconnectBeforeReady: false,
+    ...(formFactor && { formFactor }),
     pingedAt: now.getTime(),
   };
 }

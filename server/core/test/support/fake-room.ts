@@ -1,4 +1,5 @@
 import { randomId } from "@opendesk/grants";
+import type { FormFactor } from "@opendesk/protocol";
 import type { RateLimiter } from "../../src/limits/limiter.ts";
 import type { HostPeer, Peer, RoomConnection, ViewerPeer } from "../../src/signaling/peers.ts";
 import { type RoomServices, SignalingRoom } from "../../src/signaling/room.ts";
@@ -96,7 +97,7 @@ export function createFakeRoom(
 ) {
   const clock = createTestClock();
   const logs: LogEntry[] = [];
-  const seen: number[] = [];
+  const seen: { at: number; formFactor: FormFactor | undefined }[] = [];
   const journal: string[] = [];
   const wakes: number[] = [];
   const sockets = new Set<FakeSocket>();
@@ -111,8 +112,8 @@ export function createFakeRoom(
     log: (entry) => logs.push(entry),
     confirmGrant: () => Promise.resolve({ browser: BROWSER }),
     machineIssuers: () => Promise.resolve([ISSUER, OTHER_ISSUER]),
-    machineSeen: (_machineId, at) => {
-      seen.push(at);
+    machineSeen: (_machineId, at, formFactor) => {
+      seen.push({ at, formFactor });
       return Promise.resolve();
     },
     ...changes,
@@ -142,7 +143,7 @@ export function createFakeRoom(
     return socket;
   }
 
-  function hostPeer(): HostPeer {
+  function hostPeer(formFactor?: FormFactor): HostPeer {
     const pingedAt = clock.now().getTime();
     const base = { role: "host" as const, id: randomId(), machineId: MACHINE_ID, ready: false };
     const peer: HostPeer = {
@@ -150,6 +151,7 @@ export function createFakeRoom(
       pingedAt,
       revokedBeforeReady: [],
       disconnectBeforeReady: false,
+      ...(formFactor && { formFactor }),
     };
     return peer;
   }
@@ -164,7 +166,7 @@ export function createFakeRoom(
     freshRoom,
     joinHost: () => accept(hostPeer()),
     joinViewer: () => accept(viewerPeer(clock.now().getTime())),
-    connectHost: () => connect(hostPeer()),
+    connectHost: (formFactor?: FormFactor) => connect(hostPeer(formFactor)),
     connectViewer: (issuer?: string) => connect(viewerPeer(clock.now().getTime(), issuer)),
     deliver: (socket: FakeSocket, message: unknown) =>
       freshRoom().receive(

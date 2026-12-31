@@ -1,4 +1,4 @@
-import type { IssuerKind, Platform, Route } from "@opendesk/protocol";
+import type { FormFactor, IssuerKind, Platform, Route } from "@opendesk/protocol";
 import { sql } from "drizzle-orm";
 import { check, index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { user } from "./auth-schema.ts";
@@ -65,6 +65,7 @@ export const machines = sqliteTable(
     claimProof: text("claim_proof").notNull(),
     createdAt: integer("created_at").notNull(),
     lastSeenAt: integer("last_seen_at"),
+    formFactor: text("form_factor").$type<FormFactor>(),
   },
   (table) => [
     index("machines_owner_id").on(table.ownerId),

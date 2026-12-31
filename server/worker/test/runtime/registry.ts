@@ -8,7 +8,7 @@ import {
   signGrant,
   signHostToken,
 } from "@opendesk/grants";
-import { signalingProtocols } from "@opendesk/protocol";
+import { FORM_FACTOR_HEADER, type FormFactor, signalingProtocols } from "@opendesk/protocol";
 import { schema } from "@opendesk/server";
 import { drizzle } from "drizzle-orm/d1";
 
@@ -93,20 +93,29 @@ export class RoomSocket {
   }
 }
 
-async function connect(machineId: string, role: string, token: string): Promise<RoomSocket> {
+async function connect(
+  machineId: string,
+  role: string,
+  token: string,
+  formFactor?: FormFactor,
+): Promise<RoomSocket> {
   const url = `https://opendesk.example/api/signal/${machineId}?role=${role}`;
   const headers = {
     upgrade: "websocket",
     "sec-websocket-protocol": signalingProtocols(token).join(", "),
+    ...(formFactor && { [FORM_FACTOR_HEADER]: formFactor }),
   };
   const response = await exports.default.fetch(url, { headers });
   if (!response.webSocket) throw new Error(`the upgrade failed with ${response.status}`);
   return new RoomSocket(response.webSocket);
 }
 
-export async function connectHost({ machineId, hostKey }: RegisteredMachine) {
+export async function connectHost(
+  { machineId, hostKey }: RegisteredMachine,
+  formFactor?: FormFactor,
+) {
   const claims = { aud: "https://opendesk.example", mid: machineId };
-  return connect(machineId, "host", await signHostToken(hostKey, claims));
+  return connect(machineId, "host", await signHostToken(hostKey, claims), formFactor);
 }
 
 export async function connectViewer({ machineId, deviceKey }: RegisteredMachine) {

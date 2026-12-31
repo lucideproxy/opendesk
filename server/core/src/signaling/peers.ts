@@ -1,3 +1,5 @@
+import type { FormFactor } from "@opendesk/protocol";
+
 export type ViewerSession = { id: string; attempt: number; leaseId: string | null };
 
 type PeerBase = { id: string; machineId: string; ready: boolean; pingedAt: number };
@@ -5,6 +7,7 @@ export type HostPeer = PeerBase & {
   role: "host";
   revokedBeforeReady: string[];
   disconnectBeforeReady: boolean;
+  formFactor?: FormFactor;
 };
 export type ViewerPeer = PeerBase & {
   role: "viewer";

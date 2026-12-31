@@ -1,6 +1,7 @@
 export * from "./base32.ts";
 export * from "./codes.ts";
 export * from "./control.ts";
+export * from "./form-factor.ts";
 export * from "./gamepad.ts";
 export * from "./http.ts";
 export * from "./ids.ts";
