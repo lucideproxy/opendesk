@@ -15,6 +15,7 @@ export type ConnectionOptions = {
   sessionKey: SigningKey;
   grants: GrantSource;
   routes: readonly Route[] | undefined;
+  unstable: Route | null;
   video: VideoRequest;
   timing: Timing;
   handlers: PeerHandlers;
@@ -37,7 +38,13 @@ export class Connection {
     if (!ready.hostOnline) throw new OpenDeskError("host-offline", "The host is offline");
     const triedRoutes: TriedRoute[] = [];
     const remembered = recallRoute(machineId);
-    for (const route of orderRoutes(ready.routes, routes, remembered)) {
+    const ordered = orderRoutes(ready.routes, routes, remembered);
+    const { unstable } = this.options;
+    if (unstable && ordered.includes(unstable)) {
+      ordered.splice(ordered.indexOf(unstable), 1);
+      ordered.push(unstable);
+    }
+    for (const route of ordered) {
       onRoute(route);
       const grant = await grants.get();
       this.lifetime.signal.throwIfAborted();

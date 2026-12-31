@@ -21,6 +21,7 @@ export class FakeHost {
   acceptsSockets = true;
   routes: Route[] = ["cloudflare", "coturn", "direct"];
   routeTimeoutMs = 500;
+  readonly delayControl = new Set<Route>();
   workingRoutes = new Set<Route>(["cloudflare", "coturn", "direct"]);
   permissions: Permission[] = ["view", "control"];
   readonly challenge = randomChallenge();
@@ -143,6 +144,7 @@ export class FakeHost {
     if (!this.workingRoutes.has(this.lastRequest.route)) return;
     const { peer } = this;
     queueMicrotask(() => {
+      if (this.delayControl.has(this.lastRequest.route)) peer.control.readyState = "connecting";
       peer.openChannels();
       peer.become("connected");
     });

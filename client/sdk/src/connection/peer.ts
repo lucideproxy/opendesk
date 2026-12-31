@@ -75,6 +75,9 @@ export class Peer {
   private readonly unsubscribe: () => void;
   private readonly routeTimer: ReturnType<typeof setTimeout>;
   private dropTimer: ReturnType<typeof setTimeout> | undefined;
+  private controlTimer: ReturnType<typeof setTimeout> | undefined;
+  private controlOpen = false;
+  private transportLost = false;
   private connection: RTCPeerConnection | null = null;
   private videoReceiver: RTCRtpReceiver | null = null;
   private isConnected = false;
@@ -89,10 +92,17 @@ export class Peer {
     const { signaling, sessionId, attempt, route, grant, video, handlers } = options;
     this.channels = new Channels(
       {
-        opened: handlers.channelOpened,
+        opened: (channels) => {
+          this.controlOpen = true;
+          handlers.channelOpened(channels);
+          this.establish();
+        },
         message: handlers.control,
         pointer: handlers.pointer,
-        closed: () => this.expectDrop(options.endReasonGraceMs),
+        closed: () => {
+          this.controlOpen = false;
+          this.controlTimer ??= setTimeout(() => this.lose(), options.endReasonGraceMs);
+        },
       },
       this.lifetime.signal,
     );
@@ -113,6 +123,10 @@ export class Peer {
       challenge: this.challenge,
       video,
     });
+  }
+
+  get dropped(): boolean {
+    return this.transportLost;
   }
 
   get receiver(): RTCRtpReceiver | null {
@@ -149,11 +163,14 @@ export class Peer {
     this.unsubscribe();
     clearTimeout(this.routeTimer);
     clearTimeout(this.dropTimer);
+    clearTimeout(this.controlTimer);
     this.connection?.close();
     this.ending.resolve(error);
   }
 
   private lose(): void {
+    if (this.isOver()) return;
+    this.transportLost = this.isConnected;
     this.fail(
       this.isConnected
         ? new OpenDeskError("connection-lost", "The connection to the host dropped")
@@ -161,8 +178,18 @@ export class Peer {
     );
   }
 
-  private expectDrop(graceMs: number): void {
-    this.dropTimer ??= setTimeout(() => this.lose(), graceMs);
+  private establish(): void {
+    if (
+      this.isConnected ||
+      !this.controlOpen ||
+      this.connection?.connectionState !== "connected" ||
+      this.isOver()
+    )
+      return;
+    clearTimeout(this.routeTimer);
+    this.candidateError = undefined;
+    this.isConnected = true;
+    this.established.resolve(undefined);
   }
 
   private receive(message: ToViewer): void {
@@ -285,15 +312,13 @@ export class Peer {
   private follow(state: RTCPeerConnectionState): void {
     switch (state) {
       case "connected":
-        clearTimeout(this.routeTimer);
         clearTimeout(this.dropTimer);
         this.dropTimer = undefined;
-        this.candidateError = undefined;
-        this.isConnected = true;
-        this.established.resolve(undefined);
+        this.establish();
         break;
       case "disconnected":
-        if (this.isConnected) this.expectDrop(this.options.disconnectGraceMs);
+        if (this.isConnected)
+          this.dropTimer ??= setTimeout(() => this.lose(), this.options.disconnectGraceMs);
         break;
       case "failed":
       case "closed":

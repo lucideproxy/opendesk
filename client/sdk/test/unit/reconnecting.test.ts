@@ -248,3 +248,54 @@ test("waits for the host's reason when the control channel closes first", async 
   const { reason } = await viewer.reaches("closed");
   expect(reason).toBe("host-stopped");
 });
+
+test("transport recovery cannot conceal a closed control channel", async () => {
+  const { host, view } = stage;
+  const viewer = view();
+  await viewer.reaches("connected");
+  const peer = host.peer;
+  peer.become("disconnected");
+  peer.control.dispatchEvent(new Event("close"));
+  peer.become("connected");
+  await until(() => host.requests.length === 2, "reconnect after control closed");
+  await viewer.reaches("connected");
+  expect(viewer.errors.map(({ code }) => code)).toEqual(["connection-lost"]);
+});
+
+test.each([true, false])(
+  "demotes a route after two early drops only with an allowed alternative (%p)",
+  async (onlyOne) => {
+    const { host, view } = stage;
+    const viewer = view({ routes: onlyOne ? ["direct"] : ["direct", "cloudflare"] });
+    for (let i = 0; i < 2; i++) {
+      expect((await viewer.reaches("connected")).route).toBe("direct");
+      host.peer.become("failed");
+      await until(() => host.requests.length === i + 2, "the next route attempt");
+    }
+    expect((await viewer.reaches("connected")).route).toBe(onlyOne ? "direct" : "cloudflare");
+  },
+);
+
+test("two socket closures never demote a working media route", async () => {
+  const { host, view } = stage;
+  const viewer = view();
+  for (let i = 0; i < 2; i++) {
+    await viewer.reaches("connected");
+    host.socket.drop(1012);
+    await until(() => host.requests.length === i + 2, "the next connection attempt");
+  }
+  expect((await viewer.reaches("connected")).route).toBe("cloudflare");
+});
+
+test("a stable interval clears early drops on a recovered route", async () => {
+  const { host, view } = stage;
+  const viewer = view({ timing: { stableAfterMs: 150 } });
+  await viewer.reaches("connected");
+  host.peer.become("failed");
+  await until(() => host.requests.length === 2, "first retry");
+  await viewer.reaches("connected");
+  await Bun.sleep(180);
+  host.peer.become("failed");
+  await until(() => host.requests.length === 3, "retry after a stable connection");
+  expect((await viewer.reaches("connected")).route).toBe("cloudflare");
+});

@@ -54,6 +54,8 @@ export class ViewerSession {
   private display: Size | null = null;
   private gamepadMode: GamepadMode | null = null;
   private retry = 0;
+  private lastDrop: Route | null = null;
+  private unstable: Route | null = null;
   private hasConnected = false;
 
   constructor(
@@ -165,6 +167,7 @@ export class ViewerSession {
         sessionKey,
         grants,
         routes,
+        unstable: this.unstable,
         video: toVideoRequest(this.settings, supportedCodecs()),
         timing: this.timing,
         handlers: {
@@ -214,7 +217,13 @@ export class ViewerSession {
     live.setGamepad(this.gamepadMode);
     const failure = await peer.ended();
     this.leaveLive();
-    if (Date.now() - connectedAt >= this.timing.stableAfterMs) this.retry = 0;
+    if (Date.now() - connectedAt >= this.timing.stableAfterMs) {
+      this.retry = 0;
+      this.lastDrop = this.unstable = null;
+    } else if (peer.dropped) {
+      this.unstable = this.lastDrop === route ? route : null;
+      this.lastDrop = route;
+    }
     return toOpenDeskError(failure);
   }
 

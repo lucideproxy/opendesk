@@ -515,3 +515,26 @@ test("throws a typed error for options that cannot work", () => {
     );
   }
 });
+
+test("a transport alone is not ready for input", async () => {
+  const { host, view } = stage;
+  host.delayControl.add("cloudflare");
+  const viewer = view();
+  await until(
+    () => host.answers.length > 0 && host.peer.connectionState === "connected",
+    "the transport",
+  );
+  expect(viewer.session.state.status).toBe("connecting");
+  host.peer.control.readyState = "open";
+  host.peer.control.dispatchEvent(new Event("open"));
+  await viewer.reaches("connected");
+  expect(host.requests).toHaveLength(1);
+});
+
+test("falls back when the transport connects but the control channel never opens", async () => {
+  const { host, view } = stage;
+  host.delayControl.add("cloudflare");
+  const viewer = view();
+  expect((await viewer.reaches("connected")).route).toBe("coturn");
+  expect(host.requests.map(({ route }) => route)).toEqual(["cloudflare", "coturn"]);
+});
