@@ -69,6 +69,8 @@ See [the X11 setup guide](docs/linux.md) for the required FFmpeg and input tools
 
 The artwork on **Machines** reflects the type of computer reported by the host. Hover over the picture or open **Details** to read the type. Older hosts and some virtual machines show a generic computer. Updating the host refreshes the picture when it reconnects.
 
+If you reinstall the host or sign in again after unpairing, choose **Replace offline entry** when approving the computer. The old entry stays until the new host connects. Choose **Keep both** for different computers that share a name. If you renamed the old computer, expand **Reinstalled this computer?** to find it.
+
 - **Ctrl+Alt+Shift+M** moves keyboard focus from the remote desktop to the session controls.
 - **Quality → Auto** adjusts the bitrate, frame rate and resolution limits during a session. Manual choices remain available. **Fit** keeps the full desktop visible. **Fill** crops the edges without stretching the picture.
 - **Stats** shows the network path, round trip, encode and decode time, current loss and frame delivery. See [performance checks](docs/streaming.md) for the limits and benchmarks.

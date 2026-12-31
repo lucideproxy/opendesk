@@ -43,6 +43,36 @@ test("a new user signs up, adds a computer and controls it from the dashboard", 
   await expect.poll(() => host.events()).toContainEqual(expect.objectContaining({ code: "KeyQ" }));
 });
 
+test("a clean reinstall can replace the old offline computer and connect with its new key", async ({
+  lab,
+}) => {
+  const { host, page, server } = await controlFromDashboard(lab);
+  const list = async () => {
+    const response = await page.request.get(server.origin + "/api/machines");
+    expect(response.ok()).toBe(true);
+    return (await response.json()) as { id: string; hostKey: string; online: boolean }[];
+  };
+  const [before] = await list();
+  await page.goto(server.origin + "/machines");
+  await host.stop();
+  await expect.poll(list).toMatchObject([{ online: false }]);
+  const fresh = await lab.host(server);
+  await page.goto(fresh.signInUrl);
+  await expect(page.getByRole("button", { name: "Keep both" })).toBeVisible();
+  await page.getByRole("button", { name: "Replace offline entry" }).click();
+  await fresh.ready();
+  await expect(page.getByText("The old offline entry was removed.")).toBeVisible();
+  const machines = await list();
+  expect(machines).toHaveLength(1);
+  expect(machines[0]?.id).not.toBe(before?.id);
+  expect(machines[0]?.hostKey).not.toBe(before?.hostKey);
+  await page.getByRole("link", { name: "Connect" }).click();
+  await expectMovingPicture(page);
+  await page.mouse.move(640, 2);
+  await page.getByRole("button", { name: "Stats" }).click();
+  await expect(page.getByRole("complementary")).toContainText(/Data received[\d.]+ [kMG]?B/);
+});
+
 test("a phone connects right after signing in, until it is removed", async ({ lab }) => {
   const { page, server, credentials } = await controlFromDashboard(lab);
   const phone = await lab.browserPage(server, devices["Pixel 7"]);

@@ -58,9 +58,10 @@ function PairScreen({
   fragment: string;
   clearLogin: () => void;
 }) {
-  const { reload } = useMachines();
+  const { data, error, reload } = useMachines();
   return (
     <Pair
+      machines={data ?? (error ? [] : undefined)}
       login={login}
       email={email}
       fragment={fragment}

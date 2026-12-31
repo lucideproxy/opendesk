@@ -87,6 +87,12 @@ The host remembers when someone last removed access in its own settings, and ref
 
 Close code 4001 on the host's socket means the machine itself was removed. The host ends every session, forgets all issuers and waits to be paired again. A 404 for its own `machineId` removes nothing, because a broken server can answer the same way. The host says that the server doesn't know it and tries again every few minutes.
 
+### Replacing an offline computer
+
+After approving a fresh installation, a signed-in user can choose to remove an old offline registration. `POST /api/machines/:id/replace` uses the new ID in the path. The body contains `expectedUserId`, the new `hostKey` and a `previous` object with the old `id`, `hostKey`, `name` and `lastSeenAt` from the machine list. Both registrations must belong to that user and run the same operating system. The server checks the old entry against the selection and refuses replacement if it is online or has changed.
+
+The response is 202 with `{"status":"waiting"}` until the new host has connected, or 200 with `{"status":"replaced"}` after removal. The dashboard stops retrying after 12 seconds. Only the selected entry is removed. No access keys, grants or identifiers transfer between installations.
+
 ## Signaling socket
 
 `GET /api/signal/:machineId?role=host|viewer`, upgraded to a WebSocket with the subprotocols `opendesk.v1` and `auth.<token>`. The server answers with `opendesk.v1` only. Hosts send a host token and viewers send a grant. A failed check is a plain HTTP 401, 403 or 404 before the upgrade.

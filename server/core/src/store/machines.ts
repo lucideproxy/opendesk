@@ -1,5 +1,5 @@
 import type { ClaimPairingRequest, FormFactor, Machine } from "@opendesk/protocol";
-import { and, asc, eq, gt, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, exists, gt, isNull, type SQL, sql } from "drizzle-orm";
 import type { Database } from "../database/database.ts";
 import { machines, pairings } from "../database/schema.ts";
 import type { Actor } from "./actor.ts";
@@ -91,18 +91,40 @@ export async function deleteMachine(
   database: Database,
   actor: Actor,
   id: string,
+  replacement?: { previous: MachineRecord; current: MachineRecord },
 ): Promise<boolean> {
+  const guard = and(
+    eq(machines.id, id),
+    ownedBy(actor),
+    replacement && unchangedPair(database, replacement),
+  );
   const [record] = await database
     .select({ pairingId: machines.pairingId })
     .from(machines)
-    .where(and(eq(machines.id, id), ownedBy(actor)));
+    .where(guard);
   if (!record) return false;
   await database.delete(pairings).where(eq(pairings.id, record.pairingId));
-  const deleted = await database
-    .delete(machines)
-    .where(and(eq(machines.id, id), ownedBy(actor)))
-    .returning({ id: machines.id });
+  const deleted = await database.delete(machines).where(guard).returning({ id: machines.id });
   return deleted.length > 0;
+}
+
+function unchangedPair(
+  database: Database,
+  { previous, current }: { previous: MachineRecord; current: MachineRecord },
+) {
+  return and(
+    eq(machines.pairingId, previous.pairingId),
+    eq(machines.name, previous.name),
+    previous.lastSeenAt === null
+      ? isNull(machines.lastSeenAt)
+      : eq(machines.lastSeenAt, previous.lastSeenAt),
+    exists(
+      database
+        .select({ id: machines.id })
+        .from(machines)
+        .where(and(eq(machines.id, current.id), eq(machines.pairingId, current.pairingId))),
+    ),
+  );
 }
 
 export async function recordMachineSeen(

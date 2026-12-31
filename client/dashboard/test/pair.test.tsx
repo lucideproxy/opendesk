@@ -1,7 +1,7 @@
 import { DEVICE_FINGERPRINT, DEVICE_KEY, newLogin, resetSdk } from "./support/fake-sdk.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { proveHost, verifyClaimProof } from "@opendesk/grants";
-import { parseHostLogin } from "@opendesk/protocol";
+import { type Machine, parseHostLogin } from "@opendesk/protocol";
 import { json, refusal, serve } from "./support/fake-server.ts";
 import { button, cleanup, click, render, see, text } from "./support/ui.tsx";
 
@@ -15,11 +15,25 @@ const machine = {
   platform: "macos" as const,
 };
 
-async function pairingServer(claim?: () => Response, userId: string | null = "user-1") {
+const old: Machine = {
+  id: "machine-0000000000",
+  hostKey: "G".repeat(42) + "A",
+  name: machine.name,
+  platform: machine.platform,
+  lastSeenAt: 1000,
+  online: false,
+};
+
+async function pairingServer(
+  claim?: () => Response,
+  userId: string | null = "user-1",
+  replace = () => json({ status: "replaced" }),
+) {
   const code = parseHostLogin(CODE);
   if (!code) throw new Error("test code is invalid");
   const hostProof = await proveHost(code, machine);
   return serve({
+    ["POST /api/machines/" + machine.machineId + "/replace"]: replace,
     "POST /api/pairings/lookup": () =>
       json({ pairingId: "pairing-00000001", ...(userId && { userId }), ...machine, hostProof }),
     "POST /api/devices": () => json({}, 201),
@@ -28,9 +42,10 @@ async function pairingServer(claim?: () => Response, userId: string | null = "us
   });
 }
 
-function show(fragment = CODE) {
+function show(fragment = CODE, machines: Machine[] = []) {
   return render(
     <Pair
+      machines={machines}
       login={newLogin()}
       fragment={fragment}
       email="me@example.com"
@@ -47,6 +62,62 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("host sign-in", () => {
+  test("only replaces the selected offline entry after claiming the new computer", async () => {
+    const calls = await pairingServer();
+    await show(CODE, [old]);
+    await see("An offline computer has this name");
+    expect(calls).toHaveLength(1);
+    await click(button("Replace offline entry"));
+    await see("The old offline entry was removed");
+    expect(calls.slice(-2).map(({ path }) => path)).toEqual([
+      "/api/pairings/pairing-00000001/claim",
+      "/api/machines/" + machine.machineId + "/replace",
+    ]);
+    expect(calls.at(-1)?.body).toEqual({
+      expectedUserId: "user-1",
+      previous: { id: old.id, hostKey: old.hostKey, name: old.name, lastSeenAt: old.lastSeenAt },
+      hostKey: machine.hostKey,
+    });
+  });
+
+  test("offers to keep namesakes and never guesses between multiple matches", async () => {
+    const calls = await pairingServer();
+    await show(CODE, [old, { ...old, id: "another-old-machine" }]);
+    await see("Keep both");
+    expect(button("Replace offline entry").hasAttribute("disabled")).toBe(true);
+    await click(button("Keep both"));
+    await see("Studio Mac is ready");
+    expect(calls.some(({ path }) => path.endsWith("/replace"))).toBe(false);
+  });
+
+  test("excludes active computers and other platforms", async () => {
+    await pairingServer();
+    await show(CODE, [
+      { ...old, online: true },
+      { ...old, platform: "linux" },
+    ]);
+    await see("Add computer");
+    expect(text()).not.toContain("Replace offline entry");
+  });
+
+  test("failed claims leave existing machines alone", async () => {
+    const calls = await pairingServer(() => refusal(410, "expired"));
+    await show(CODE, [old]);
+    await see("Keep both");
+    await click(button("Replace offline entry"));
+    await see("sign-in link has expired");
+    expect(calls.some(({ path }) => path.endsWith("/replace"))).toBe(false);
+  });
+
+  test("explains an uncertain replacement without retrying the successful claim", async () => {
+    const calls = await pairingServer(undefined, "user-1", () => refusal(409, "conflict"));
+    await show(CODE, [old]);
+    await see("Keep both");
+    await click(button("Replace offline entry"));
+    await see("couldn't confirm removal");
+    expect(text()).toContain("Studio Mac is ready");
+    expect(calls.filter(({ path }) => path.endsWith("/claim"))).toHaveLength(1);
+  });
   test("confirms the machine name, then registers this browser and claims", async () => {
     const calls = await pairingServer();
     await show();

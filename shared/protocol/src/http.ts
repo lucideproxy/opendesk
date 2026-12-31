@@ -88,6 +88,17 @@ export const Machine = v.object({
   formFactor: v.optional(FormFactor),
 });
 export const RenameMachineRequest = v.object({ name: MachineName });
+export const ReplaceMachineRequest = v.object({
+  expectedUserId: UserId,
+  previous: v.object({
+    id: Id,
+    hostKey: PublicKey,
+    name: MachineName,
+    lastSeenAt: v.nullable(v.pipe(v.number(), v.safeInteger(), v.minValue(0))),
+  }),
+  hostKey: PublicKey,
+});
+export type ReplaceMachineRequest = v.InferOutput<typeof ReplaceMachineRequest>;
 
 export const Device = v.object({ key: PublicKey, label: Label, createdAt: v.number() });
 export const RegisterDeviceRequest = v.object({

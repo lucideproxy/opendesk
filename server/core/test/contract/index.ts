@@ -10,6 +10,7 @@ import { managementSection } from "./sections/management.ts";
 import { pairingSection } from "./sections/pairing.ts";
 import { relayLimitSection } from "./sections/relay-limit.ts";
 import { removalSection } from "./sections/removal.ts";
+import { replacementSection } from "./sections/replacement.ts";
 import { signalingSection } from "./sections/signaling.ts";
 import {
   type ContractRunner,
@@ -57,6 +58,7 @@ export function runServerContract(runner: ContractRunner, start: StartServer): v
       formFactorSection,
       attemptSection,
       removalSection,
+      replacementSection,
     ]);
   });
   const variants: [string, Record<string, string>, Section][] = [
