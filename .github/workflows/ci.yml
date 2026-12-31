@@ -21,7 +21,6 @@ jobs:
       contents: read
     outputs:
       host: ${{ steps.diff.outputs.host }}
-      ios: ${{ steps.diff.outputs.ios }}
       e2e: ${{ steps.diff.outputs.e2e }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -33,16 +32,15 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          host=true ios=true e2e=true
+          host=true e2e=true
           changed() {
             ! git diff --quiet "$BASE" "$GITHUB_SHA" -- shared .github/workflows/ci.yml .github/actions scripts/check.ts scripts/tools.ts "$@"
           }
           if [[ $EVENT != workflow_dispatch ]] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
             changed host brand client/ui/src/dither tests/e2e .golangci.yml .clang-format || host=false
-            changed client/ios || ios=false
             [[ $host == true ]] || changed client/sdk client/react client/dashboard client/ui server package.json bun.lock || e2e=false
           fi
-          printf 'host=%s\nios=%s\ne2e=%s\n' "$host" "$ios" "$e2e" | tee -a "$GITHUB_OUTPUT"
+          printf 'host=%s\ne2e=%s\n' "$host" "$e2e" | tee -a "$GITHUB_OUTPUT"
 
   static:
     name: Format, lint, typecheck and cross vet
@@ -149,23 +147,6 @@ jobs:
       - run: bun scripts/check.ts format:clang lint:go vet:host test:go test:brand
       - run: bash host/packaging/macos/build-app.sh "$RUNNER_TEMP/app" arm64
 
-  ios:
-    name: iOS app
-    needs: [changes, static]
-    if: needs.changes.outputs.ios == 'true'
-    runs-on: blacksmith-6vcpu-macos-27
-    timeout-minutes: 30
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
-        with:
-          bun-version-file: package.json
-      - run: bun scripts/check.ts format:swift test:ios build:ios
-
   e2e:
     name: End to end on macOS
     needs: [changes, static]
@@ -197,7 +178,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [changes, static, test, windows, installer, host, ios, e2e]
+    needs: [changes, static, test, windows, installer, host, e2e]
     runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 5
     permissions: {}
@@ -215,7 +196,6 @@ jobs:
                   .value.result == "skipped"
                   and (
                     ($changed.host == "false" and (.key | IN("windows", "installer", "host")))
-                    or ($changed.ios == "false" and .key == "ios")
                     or ($changed.e2e == "false" and .key == "e2e")
                   )
                 )

@@ -3,4 +3,3 @@ bun.lock
 **/migrations/**
 **/worker-configuration.d.ts
 shared/fixtures/**
-client/ios/**

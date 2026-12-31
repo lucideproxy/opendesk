@@ -59,6 +59,7 @@ The artwork on **Machines** reflects the type of computer reported by the host. 
 If you reinstall the host or sign in again after unpairing, select the offline entry and choose **Replace** when approving the computer. The old entry stays until the new host connects. Choose **Keep both** for different computers that share a name. If you renamed the old computer, expand **Reinstalled this computer?** to find it.
 
 - **Ctrl+Alt+Shift+M** moves keyboard focus from the remote desktop to the session controls.
+- **On a phone or tablet**, tap to click, swipe to scroll, hold for a right-click, hold and move to drag, and pinch to zoom.
 - **Quality → Auto** adjusts the bitrate, frame rate and resolution limits during a session. Manual choices remain available. **Fit** keeps the full desktop visible. **Fill** crops the edges without stretching the picture.
 - **Stats** shows the network path, round trip, encode and decode time, current loss and frame delivery. See [performance checks](streaming.md) for the limits and benchmarks.
 - **Controller** maps a gamepad to keyboard and mouse input. Windows can also present a virtual controller if a compatible driver is already installed. [Controller setup](gamepad.md) explains the restrictions. **Consoles** offers a local controller test and shortcuts for official Remote Play clients. OpenDesk only pairs computers.
@@ -114,19 +115,3 @@ Deploy [the site Worker](../client/site/wrangler.jsonc) with its built assets. I
 ```
 
 Redeploy the dashboard Worker. Check that `/docs/` opens the guides, `/docs/agents.md` returns Markdown, `/llms.txt` lists your domain and `/machines` still opens the dashboard. For a separate static site, serve the contents of `client/site/dist` from the domain root with extensionless HTML routes. Set `OPENDESK_DASHBOARD_URL` to the full HTTPS address of the dashboard during the site build.
-
-## On your iPhone or iPad
-
-The dashboard works in any phone's browser. The app adds a full screen without browser bars, and support for hardware keyboards and trackpads. It needs iOS 26, a Mac with Xcode 26 or later, and one of the two servers above.
-
-Create `client/ios/Config/Local.xcconfig`, which Git ignores:
-
-```
-DEVELOPMENT_TEAM = ABCDE12345
-OPENDESK_BUNDLE_ID = com.example.opendesk
-OPENDESK_SERVER = https:/$()/desk.example.com
-```
-
-The team ID is on your [Apple developer account page](https://developer.apple.com/account), and the bundle ID can be anything nobody else uses. The server line is optional and saves typing the address in the app. It needs the odd `/$()/`, because these files treat `//` as a comment.
-
-Open `client/ios/OpenDesk.xcodeproj` in Xcode, choose your iPhone and press Run. A free Apple account works, but its apps stop opening after seven days and need another Run.

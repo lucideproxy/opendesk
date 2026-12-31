@@ -38,13 +38,3 @@ async function findClangFormat(): Promise<string[] | null> {
 }
 
 export const clangFormat = await findClangFormat();
-
-const FIRST_SDK_WITH_LIQUID_GLASS = 26;
-
-async function findIosSdk(): Promise<boolean> {
-  if (process.platform !== "darwin") return false;
-  const sdk = await $`xcrun --sdk iphonesimulator --show-sdk-version`.nothrow().quiet();
-  return sdk.exitCode === 0 && Number.parseInt(sdk.text(), 10) >= FIRST_SDK_WITH_LIQUID_GLASS;
-}
-
-export const canBuildIos = await findIosSdk();

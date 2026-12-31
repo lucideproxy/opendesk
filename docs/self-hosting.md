@@ -94,7 +94,7 @@ Links have to start with `https://` and can't contain a username or password. Th
 
 Pictures can be up to 512 KB. They're served from your own domain, and the dashboard's content security policy stays as strict as before, so nothing is fetched from anyone else. An SVG with scripts, or one that loads something from outside the file, is refused. Convert text to paths, since a linked font won't load.
 
-The host and iPhone apps keep the OpenDesk name and icon, and so do the instructions that refer to them.
+The host app keeps the OpenDesk name and icon, and so do the instructions that refer to them.
 
 Without Compose, behind [your own HTTPS proxy](#behind-your-own-reverse-proxy), pass the same settings and mount the folder:
 

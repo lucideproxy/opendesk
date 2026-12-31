@@ -10,7 +10,7 @@ There are two kinds, and they aren't interchangeable:
 | **PlayStation**        | A virtual DualShock 4 controller       | Needs a driver | No  |
 | **Keyboard and mouse** | Key presses, clicks and mouse movement | Yes            | Yes |
 
-With a virtual controller, games and apps see a real one. **Keyboard and mouse** needs nothing installed, but apps don't see a controller, so it doesn't help in an app that only accepts one. The iPhone app doesn't forward controllers.
+With a virtual controller, games and apps see a real one. **Keyboard and mouse** needs nothing installed, but apps don't see a controller, so it doesn't help in an app that only accepts one.
 
 ## Virtual controller on Windows
 

@@ -1,8 +1,8 @@
 # OpenDesk
 
-Control a Mac, Windows PC or Linux desktop from a browser, iPhone or iPad. OpenDesk streams video, audio and input over WebRTC. It connects directly when possible and can fall back to a TURN relay.
+Control a Mac, Windows PC or Linux desktop from a browser, including on a phone or tablet. OpenDesk streams video, audio and input over WebRTC. It connects directly when possible and can fall back to a TURN relay.
 
-**Preview.** Build from source. Linux requires X11. The iOS app has only been tested in the simulator, and OpenDesk has not had an independent security audit.
+**Preview.** Build from source. Linux requires X11. OpenDesk has not had an independent security audit.
 
 ## Quick start
 
@@ -10,7 +10,7 @@ Control a Mac, Windows PC or Linux desktop from a browser, iPhone or iPad. OpenD
 2. [Install the host](docs/setup.md#the-host-app) on the computer you want to control. Choose **Sign In** and approve the computer in your browser.
 3. Open the dashboard on another device, sign in to the same account and choose **Connect**. Only approve computers you recognize.
 
-[Viewer controls](docs/setup.md#using-the-browser-viewer) · [Sound](docs/audio.md) · [Game controllers](docs/gamepad.md) · [iPhone and iPad](docs/setup.md#on-your-iphone-or-ipad)
+[Viewer controls](docs/setup.md#using-the-browser-viewer) · [Sound](docs/audio.md) · [Game controllers](docs/gamepad.md)
 
 ## Add OpenDesk to your app
 
@@ -26,4 +26,4 @@ You can also [customize the dashboard](docs/self-hosting.md#your-own-name-logo-a
 
 ## License
 
-[Apache-2.0](LICENSE). The bundled Geist fonts are under the [SIL Open Font License](client/ui/src/fonts/LICENSE.txt), and the iPhone app uses [WebRTC](https://webrtc.org/support/license) through [prebuilt binaries](https://github.com/stasel/WebRTC).
+[Apache-2.0](LICENSE). The bundled Geist fonts are under the [SIL Open Font License](client/ui/src/fonts/LICENSE.txt).

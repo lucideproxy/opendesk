@@ -76,4 +76,3 @@ A source implements `audio.Source`, which has one method.
 - Protected playback, such as some streaming services, can be silent.
 - Exclusive mode programs on Windows take the device for themselves, so their sound can't be captured.
 - Sound and picture aren't synchronised on purpose, because waiting for each other would delay the picture.
-- The iPhone app has no sound button, and stays silent.

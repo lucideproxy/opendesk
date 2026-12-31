@@ -1,7 +1,6 @@
 import { resolve } from "node:path";
 import {
   actionlint,
-  canBuildIos,
   clangFormat,
   goModules,
   golangciLint,
@@ -21,7 +20,6 @@ type Task = {
 
 const HOST = "host";
 const RELAY = "tests/e2e/turn";
-const IOS = "client/ios";
 
 function goLint(id: string, cwd: string, linter = golangciLint): Task {
   const config = resolve(".golangci.yml");
@@ -36,19 +34,6 @@ function crossVet(id: string, system: "linux" | "windows", architecture: "amd64"
     cwd: HOST,
     env: { GOOS: system, GOARCH: architecture, CGO_ENABLED: "0" },
   };
-}
-
-async function iosTasks(): Promise<Task[]> {
-  const project = ["-project", `${IOS}/OpenDesk.xcodeproj`, "-scheme", "OpenDesk"];
-  const simulator = ["-destination", "generic/platform=iOS Simulator"];
-  return [
-    {
-      id: "format:swift",
-      command: ["xcrun", "swift-format", "lint", "--strict", ...(await projectFiles("*.swift"))],
-    },
-    { id: "test:ios", command: ["swift", "test", "--package-path", `${IOS}/OpenDeskKit`] },
-    { id: "build:ios", command: ["xcodebuild", "build", "-quiet", ...project, ...simulator] },
-  ];
 }
 
 const sources = await nativeSources();
@@ -84,7 +69,6 @@ const tasks: Task[] = [
   crossVet("vet:linux", "linux", "amd64"),
   crossVet("vet:windows", "windows", "amd64"),
   crossVet("vet:windows-arm", "windows", "arm64"),
-  ...(canBuildIos ? await iosTasks() : []),
 ];
 
 function matches(task: Task, selector: string): boolean {
