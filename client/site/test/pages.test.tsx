@@ -89,14 +89,14 @@ test("the preview links to versioned installers and explains where to sign in", 
   expect(page.querySelector("link[rel=canonical]")?.getAttribute("href")).toBe(
     site.origin + "/download",
   );
-  const base = site.githubUrl + "/releases/download/v0.1.0/";
+  const base = site.githubUrl + "/releases/download/v0.1.1/";
   for (const file of [
-    "opendesk-server-0.1.0.zip",
-    "OpenDesk-0.1.0-windows-setup.exe",
-    "OpenDesk-0.1.0-arm64-unsigned.dmg",
-    "OpenDesk-0.1.0-amd64-unsigned.dmg",
-    "opendesk-host-0.1.0-linux-amd64.tar.gz",
-    "opendesk-host-0.1.0-linux-arm64.tar.gz",
+    "opendesk-server-0.1.1.zip",
+    "OpenDesk-0.1.1-windows-setup.exe",
+    "OpenDesk-0.1.1-arm64-unsigned.dmg",
+    "OpenDesk-0.1.1-amd64-unsigned.dmg",
+    "opendesk-host-0.1.1-linux-amd64.tar.gz",
+    "opendesk-host-0.1.1-linux-arm64.tar.gz",
     "SHA256SUMS",
   ]) {
     expect(page.querySelector(`a[href="${base}${file}"]`), file).not.toBeNull();

@@ -5,7 +5,7 @@ import desk from "../../../../brand/desk.png";
 import { SiteHeader } from "../components/site-header.tsx";
 import { SiteFooter } from "../components/site-footer.tsx";
 
-const version = "0.1.0";
+const version = "0.1.1";
 const builds = [
   {
     id: "windows",
