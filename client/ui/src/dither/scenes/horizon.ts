@@ -1,14 +1,31 @@
 import { Field, outside } from "../field";
 import { between } from "../random";
 import { stars } from "../shapes";
-import type { SceneBuilder } from "./types";
+import type { SceneBuilder, SceneFrame, SceneSetup } from "./types";
 
-export const horizon: SceneBuilder = ({ cols, rows, focus, random }) => {
+export const horizon: SceneBuilder = (setup) => {
+  const { cols, rows, focus } = setup;
   const unit = Math.min(rows / 100, cols / 100);
   const center = cols * focus;
   const shore = Math.round(rows * 0.62);
   const half = 27 * unit;
   const screen = { top: shore - 37 * unit, bottom: shore - 3 * unit };
+  return shoreline(setup, { unit, center, shore, half, screen });
+};
+
+type Layout = {
+  unit: number;
+  center: number;
+  shore: number;
+  half: number;
+  screen: { top: number; bottom: number };
+};
+
+export function shoreline(
+  { cols, rows, random }: SceneSetup,
+  { unit, center, shore, half, screen }: Layout,
+  drawComputer?: (field: Field) => void,
+): SceneFrame {
   const phase = random() * 10;
   const above = new Field(cols, rows);
 
@@ -35,13 +52,15 @@ export const horizon: SceneBuilder = ({ cols, rows, focus, random }) => {
     return shore - y < rise * clearing ? 0.02 : light;
   });
   const bezel = Math.max(1, 1.6 * unit);
-  above.box(center - half - bezel, screen.top - bezel, center + half + bezel, shore, 0.02);
+  const base = drawComputer ? screen.bottom + bezel : shore;
+  above.box(center - half - bezel, screen.top - bezel, center + half + bezel, base, 0.02);
   above.shadeBox(center - half, screen.top, center + half, screen.bottom, (_x, y) => {
     return 0.98 - (0.3 * (y - screen.top)) / (screen.bottom - screen.top);
   });
   const door = { left: center + between(random, -13, -5) * unit, top: screen.top + 9 * unit };
   above.box(door.left, door.top, door.left + 20 * unit, door.top + 15 * unit, 0.42);
   above.box(door.left, door.top, door.left + 20 * unit, door.top + 2.6 * unit, 0.12);
+  drawComputer?.(above);
 
   return (field, seconds) => {
     field.copyFrom(above);
@@ -64,4 +83,4 @@ export const horizon: SceneBuilder = ({ cols, rows, focus, random }) => {
       Math.min(1, light + 0.16),
     );
   };
-};
+}

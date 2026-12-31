@@ -1,3 +1,4 @@
+import { computer } from "./computer";
 import { desk } from "./desk";
 import { doorway } from "./doorway";
 import { horizon } from "./horizon";
@@ -11,6 +12,11 @@ export const SCENES = {
   pointer,
   horizon,
   machine,
+  laptop: computer("laptop"),
+  desktop: computer("desktop"),
+  "all-in-one": computer("all-in-one"),
+  mini: computer("mini"),
+  studio: computer("studio"),
 } satisfies Record<string, SceneBuilder>;
 
 export type DitherScene = keyof typeof SCENES;
