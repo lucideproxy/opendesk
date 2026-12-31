@@ -4,7 +4,7 @@ export function element<T extends HTMLElement>(id: string, type: new () => T): T
   return found;
 }
 
-const VIEWS = ["sign-in", "computers", "viewer"] as const;
+const VIEWS = ["sign-in", "add", "computers", "viewer"] as const;
 
 export function show(view: (typeof VIEWS)[number]): void {
   for (const id of VIEWS) element(id, HTMLElement).hidden = id !== view;

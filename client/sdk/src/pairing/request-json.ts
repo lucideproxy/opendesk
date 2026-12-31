@@ -1,9 +1,15 @@
 import { ApiError, type ApiErrorCode } from "@opendesk/protocol";
 import { type GenericSchema, type InferOutput, safeParse } from "valibot";
+import type { Fetch } from "../account/api.ts";
 import { type ErrorCode, OpenDeskError } from "../errors.ts";
 import { serverEndpoint } from "../server-url.ts";
 
-export type Server = { serverUrl: string | URL; authorization: string | undefined };
+export type Server = {
+  serverUrl: string | URL;
+  authorization: string | undefined;
+  fetch?: Fetch | undefined;
+  signal?: AbortSignal | undefined;
+};
 type Call<Schema> = { path: string; body?: object; schema: Schema };
 
 const ALREADY_CLAIMED =
@@ -21,10 +27,10 @@ const ERROR_CODES: Record<ApiErrorCode, ErrorCode> = {
 };
 
 export async function requestJson<const Schema extends GenericSchema>(
-  { serverUrl, authorization }: Server,
+  server: Server,
   { path, body, schema }: Call<Schema>,
 ): Promise<InferOutput<Schema>> {
-  const response = await send(serverEndpoint(serverUrl, path), authorization, body);
+  const response = await send(server, path, body);
   const payload = await readJson(response);
   if (!response.ok) throw describeRefusal(response.status, payload);
   const result = safeParse(schema, payload);
@@ -35,21 +41,25 @@ export async function requestJson<const Schema extends GenericSchema>(
 }
 
 async function send(
-  url: URL,
-  authorization: string | undefined,
+  { serverUrl, authorization, fetch: transport, signal }: Server,
+  path: string,
   body: object | undefined,
 ): Promise<Response> {
+  const url = serverEndpoint(serverUrl, path);
+  signal?.throwIfAborted();
   const headers = {
     ...(body && { "content-type": "application/json" }),
     ...(authorization && { authorization }),
   };
   try {
-    return await fetch(url, {
+    return await (transport ?? fetch)(url, {
       headers,
+      ...(signal && { signal }),
       ...(!authorization && { credentials: "include" }),
       ...(body && { method: "POST", body: JSON.stringify(body) }),
     });
   } catch (cause) {
+    signal?.throwIfAborted();
     throw new OpenDeskError("server-unreachable", "The server could not be reached", { cause });
   }
 }

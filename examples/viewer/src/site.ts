@@ -26,7 +26,9 @@ export function serveSite(serverOrigin: string, assets: WebAssets, port: number)
     fetch(request) {
       const { pathname } = new URL(request.url);
       if (pathname.startsWith("/api/")) return forwardToOpenDesk(request, serverOrigin);
-      const asset = assets.get(pathname === "/" ? "index.html" : pathname.slice(1));
+      const asset = assets.get(
+        pathname === "/" || pathname === "/add" ? "index.html" : pathname.slice(1),
+      );
       return asset ? new Response(asset, { headers }) : new Response(null, { status: 404 });
     },
     error: () => new Response(null, { status: 502 }),

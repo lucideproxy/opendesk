@@ -10,6 +10,8 @@ const list = element("list", HTMLUListElement);
 const viewOnly = element("view-only", HTMLInputElement);
 
 let account: Account | null = null;
+let fragment = location.pathname === "/add" ? location.hash : "";
+if (fragment) history.replaceState(null, "", "/add");
 
 function machineRow(owner: Account, machine: Machine): HTMLLIElement {
   const row = document.createElement("li");
@@ -26,6 +28,32 @@ async function showComputers(owner: Account | null): Promise<void> {
   account = owner;
   if (!owner) {
     show("sign-in");
+    return;
+  }
+  if (fragment) {
+    const pending = await owner.previewComputer(fragment);
+    if (owner !== account) return;
+    const title = element("add-title", HTMLElement);
+    title.textContent = "Add " + pending.machine.name + " to " + owner.user.email + "?";
+    const approve = element("approve", HTMLButtonElement);
+    const cancel = element("cancel", HTMLButtonElement);
+    const choices = new AbortController();
+    const finish = async (confirmed: boolean) => {
+      if (owner !== account || !fragment) return;
+      approve.disabled = cancel.disabled = true;
+      try {
+        if (confirmed) await pending.approve();
+        choices.abort();
+        fragment = "";
+        history.replaceState(null, "", "/");
+        await showComputers(owner);
+      } finally {
+        approve.disabled = cancel.disabled = false;
+      }
+    };
+    approve.addEventListener("click", () => run(() => finish(true)), { signal: choices.signal });
+    cancel.addEventListener("click", () => run(() => finish(false)), { signal: choices.signal });
+    show("add");
     return;
   }
   const machines = await owner.listMachines({ signal: AbortSignal.timeout(10_000) });

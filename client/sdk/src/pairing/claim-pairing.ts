@@ -11,6 +11,7 @@ import {
   type Platform,
 } from "@opendesk/protocol";
 import { array } from "valibot";
+import type { Fetch } from "../account/api.ts";
 import { OpenDeskError } from "../errors.ts";
 import { requestJson, type Server } from "./request-json.ts";
 
@@ -46,11 +47,16 @@ export type HostSignIn = {
 export async function prepareHostSignIn(options: {
   serverUrl: string | URL;
   fragment: string;
+  fetch?: Fetch | undefined;
+  signal?: AbortSignal | undefined;
 }): Promise<HostSignIn> {
   const { serverUrl, fragment } = options;
   const code = parseHostLogin(fragment);
   if (!code) throw new OpenDeskError("invalid-code", "The host sign-in link is invalid");
-  const pending = await preview({ serverUrl, authorization: undefined }, code);
+  const pending = await preview(
+    { serverUrl, authorization: undefined, fetch: options.fetch, signal: options.signal },
+    code,
+  );
   return {
     machine: pending.machine,
     approve: (key) => pending.claim({ kind: "device", key }),
@@ -84,11 +90,11 @@ async function claim(
   issuer: Issuer,
 ): Promise<PairedMachine> {
   const { machineId, hostKey } = machine;
-  const claim = { machineId, hostKey, issuerKey: issuer.key, issuerKind: issuer.kind };
+  const identity = { machineId, hostKey, issuerKey: issuer.key, issuerKind: issuer.kind };
   const body: ClaimPairingRequest = {
     issuerKey: issuer.key,
     issuerKind: issuer.kind,
-    claimProof: await proveClaim(code, claim),
+    claimProof: await proveClaim(code, identity),
   };
   const claimedId = await requestJson(server, {
     path: `api/pairings/${pairingId}/claim`,

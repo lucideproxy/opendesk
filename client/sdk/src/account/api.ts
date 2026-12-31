@@ -53,7 +53,7 @@ const STATUS_CODES = new Map<number, ErrorCode>([
 export class AccountApi {
   constructor(
     readonly serverUrl: URL,
-    private readonly fetch: Fetch,
+    readonly fetch: Fetch,
   ) {}
 
   async request<const Schema extends GenericSchema>(

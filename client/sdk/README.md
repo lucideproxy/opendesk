@@ -233,21 +233,27 @@ const session = connect({
 
 `GET /api/machines` lists the account's computers, each with its `id` and the `hostKey` to connect with. Show `device.fingerprint` to people, so they can compare it with the one the host lists for this browser.
 
-## Pair a computer
+## Add a computer to an account
 
-On the same kind of page, after `POST /api/devices`:
+Serve a page at `/add` on the configured host origin. When the host opens it, remove the private fragment from history immediately and keep it in memory through sign-in. Never log or send the fragment to your backend. Show both the verified computer and account to the user and wait for explicit approval.
 
 ```ts
-import { openDevice } from "@opendesk/client/device";
-import { claimPairing } from "@opendesk/client/pairing";
-
-const device = await openDevice(userId);
-const { machineId, hostKey } = await claimPairing({
-  serverUrl: "https://desk.example.com",
-  code: "ABCDE-01234-56789-FGHJK",
-  issuer: { key: device.publicKey, kind: "device" },
-});
+const fragment = location.hash;
+history.replaceState(null, "", "/add");
+const account = await client.getAccount();
+if (account && fragment) {
+  const request = await account.previewComputer(fragment);
+  if (confirm("Allow " + account.user.email + " to control " + request.machine.name + "?")) {
+    await request.approve();
+  }
+}
 ```
+
+The [custom viewer example](../../examples/viewer) handles signed-out users too. The request expires in five minutes. For integrations managing their own device registration, `prepareHostSignIn({ serverUrl, fragment })` from `@opendesk/client/pairing` returns the verified machine and an `approve(device.publicKey)` function.
+
+## Attach a computer to a project
+
+Project-based integrations use the explicit `opendesk-host pair` CLI command to request a short-lived project code. The installed apps sign into an account.
 
 On a backend with its own project key, `authorization` is sent as the `Authorization` header:
 

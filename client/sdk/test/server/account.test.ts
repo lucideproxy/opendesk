@@ -1,10 +1,12 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "bun:test";
-import { generateSigningKey, verifyGrant } from "@opendesk/grants";
+import { generateSigningKey, proveHost, verifyGrant } from "@opendesk/grants";
 import type { ToHost } from "@opendesk/protocol";
 import { contractEnvironment } from "../../../../server/core/test/contract/index.ts";
 import { ApiClient } from "../../../../server/core/test/contract/support/client.ts";
 import {
   addDevice,
+  createHost,
+  openPairing,
   type Host,
   pairHost,
   PASSWORD,
@@ -95,6 +97,31 @@ async function signUpWithHost() {
   expect(created.status).toBe(200);
   return { credentials, owner, host: await pairHost(server, await addDevice(owner)) };
 }
+
+test("a custom viewer adds only the verified host and only on approval", async () => {
+  const { credentials } = await signUpWithHost();
+  const host = await createHost(server);
+  const code = { lookup: host.code.lookup, secret: "a".repeat(43) };
+  host.pairingRequest.hostProof = await proveHost(code, host.identity);
+  await openPairing(host);
+  const account = await clientWith(cookieFetch()).signIn(credentials);
+  const fragment = "#login=" + code.lookup + "." + code.secret;
+  const request = await account.previewComputer(fragment);
+  expect(request.machine).toEqual(host.identity);
+  expect((await account.listMachines()).some((machine) => machine.id === host.machineId)).toBe(
+    false,
+  );
+  const cancel = new AbortController();
+  const cancelled = await account.previewComputer(fragment, { signal: cancel.signal });
+  cancel.abort();
+  await expect(cancelled.approve()).rejects.toMatchObject({ name: "AbortError" });
+  expect(await request.approve()).toEqual(host.identity);
+  expect((await account.listMachines()).some((machine) => machine.id === host.machineId)).toBe(
+    true,
+  );
+  await account.signOut();
+  await expect(request.approve()).rejects.toMatchObject({ code: "unauthorized" });
+});
 
 function open(account: Account, host: Host, viewOnly?: boolean): Session {
   const session = account.connect(

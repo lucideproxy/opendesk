@@ -59,6 +59,12 @@ describe("the site", () => {
     expect(missing?.status).toBe(404);
   });
 
+  test("serves account setup at the host sign-in path", async () => {
+    const reply = await fetch(new URL("/add", site.url));
+    expect(reply.status).toBe(200);
+    expect(await reply.text()).toContain('id="approve"');
+  });
+
   test("passes account requests on as the server's own origin", async () => {
     const response = await signIn(site.url.origin);
     expect(response.status).toBe(201);

@@ -3,6 +3,7 @@ import { array, type InferOutput, is, object, string, unknown } from "valibot";
 import { connect, type Session } from "../connect.ts";
 import type { Device, openDevice } from "../device/device.ts";
 import { OpenDeskError } from "../errors.ts";
+import { prepareHostSignIn, type PairedMachine } from "../pairing/claim-pairing.ts";
 import type { ConnectOptions } from "../session/options.ts";
 import { type AccountApi, NoContent, type RequestOptions } from "./api.ts";
 
@@ -16,6 +17,11 @@ export type AccountConnectOptions = Omit<
   "serverUrl" | "machineId" | "hostKey" | "getGrant"
 >;
 
+export type PendingComputer = {
+  machine: Readonly<PairedMachine>;
+  approve(): Promise<PairedMachine>;
+};
+
 export interface Account {
   readonly user: AccountUser;
   listMachines(options?: RequestOptions): Promise<Machine[]>;
@@ -23,6 +29,7 @@ export interface Account {
   removeMachine(machineId: string, options?: RequestOptions): Promise<void>;
   endSessions(machineId: string, options?: RequestOptions): Promise<void>;
   registerBrowser(): Promise<Device>;
+  previewComputer(fragment: string, options?: RequestOptions): Promise<PendingComputer>;
   connect(machine: Pick<Machine, "id" | "hostKey">, options: AccountConnectOptions): Session;
   signOut(options?: RequestOptions): Promise<void>;
 }
@@ -74,6 +81,25 @@ export class SignedInAccount implements Account {
 
   async endSessions(machineId: string, options: RequestOptions = {}): Promise<void> {
     await this.delete(`${machinePath(machineId)}/sessions`, options);
+  }
+
+  async previewComputer(fragment: string, options: RequestOptions = {}): Promise<PendingComputer> {
+    this.requireSignedIn();
+    const pending = await prepareHostSignIn({
+      fragment,
+      serverUrl: this.api.serverUrl,
+      fetch: this.api.fetch,
+      signal: options.signal,
+    });
+    return {
+      machine: pending.machine,
+      approve: async () => {
+        options.signal?.throwIfAborted();
+        const device = await this.registerBrowser();
+        this.requireSignedIn();
+        return pending.approve(device.publicKey);
+      },
+    };
   }
 
   async registerBrowser(): Promise<Device> {

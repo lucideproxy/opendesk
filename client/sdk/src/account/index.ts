@@ -2,7 +2,7 @@ export type { Machine, Route, ServerConfig } from "@opendesk/protocol";
 export type { Session } from "../connect.ts";
 export type { Device } from "../device/device.ts";
 export { type ErrorCode, OpenDeskError } from "../errors.ts";
-export type { Account, AccountConnectOptions, AccountUser } from "./account.ts";
+export type { Account, AccountConnectOptions, AccountUser, PendingComputer } from "./account.ts";
 export {
   type AccountClient,
   type AccountClientOptions,
