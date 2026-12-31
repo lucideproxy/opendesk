@@ -87,14 +87,14 @@ On Windows, **Match resolution** uses the primary display. The host converts the
 
 ## Window and menu
 
-- The main window shows what matters now: the status, a code to type in, a new access to review, or a permission that's off. Everything else is in the settings window. The menu bar item, or the icon in the notification area on Windows, only has the status, Disconnect, and ways to open the two windows.
+- The main window shows what matters now: the status, a **Sign In** button, a new browser to review or a permission that needs attention. Everything else is in the settings window. The menu bar item, or the icon in the notification area on Windows, only has the status, Disconnect, and ways to open the two windows.
 - Opening the app shows the main window. Started at login, it stays closed unless the computer still has to be set up. Closing the window leaves the host running, and the Dock icon, the menu or a second start on Windows brings it back.
 - Quitting calls `Stop`, which ends the session and waits up to three seconds for the host to finish. On Windows, `WM_CLOSE` sent to the hidden window of class `OpenDesk.Host` quits the app in the same way, which is how the installer closes it before an update.
 
 - `Access` lists every key the host trusts. Another browser signed in to the account joins the list when it first connects. Removing an entry works while the server is unreachable.
 - `Notice` reports a browser that got in by pairing or by signing in until someone dismisses it. It can't be dismissed while a viewer is connected, because the notice may be about that viewer.
-- The pairing code never shows while a viewer is connected.
-- `Unpair` ends the session, forgets the pairing and shows a new pairing code. The settings window offers it only while the computer is paired and nobody is connected. The server isn't told, so the old entry stays in the dashboard until someone removes it.
+- **Sign In** opens the system browser at the configured server's `/add` page. The user confirms the computer and account before the host accepts access. A headless host prints the single-use `OPENDESK_SIGN_IN_URL`. Keep this link private. The separate CLI `pair` command is for [project integrations](embedding.md#pair-a-computer).
+- `Unpair` forgets the local association and returns to **Sign In**. The settings window offers it only while the computer is paired and nobody is connected. The server isn't told, so the old entry stays in the dashboard until someone removes it.
 - `NeedsServer` makes the main window ask for the server address, because an app started from Finder has no command line. `SetServer` checks the address and returns an error the window shows, without waiting for the network. An address without a scheme gets `https://`, and plain `http` works only for this computer itself.
 - `CanChangeServer` is true only while the computer isn't paired. A paired host never moves to another server.
 - The window and the menu read the system permissions themselves, so `Problem` leaves them out.

@@ -25,7 +25,11 @@ bun install
 
 ### The host app
 
-Install the host on the computer you want to control. On a Mac or PC, enter your dashboard address if prompted, then choose **Sign In**. Your browser opens the pairing page with the code filled in. Check the computer name and choose **Pair**. You can still copy the code to pair from another device. Closing the app window leaves it running in the menu bar or next to the Windows clock. To hear the computer from the dashboard, turn on **Share sound** in its settings. [The sound guide](docs/audio.md) has the details.
+1. Set up [your own server](docs/self-hosting.md) or [the Cloudflare Worker](#hosted-on-cloudflare). When upgrading, deploy the matching API and dashboard together before installing the new host. Reload any open dashboard tabs. Computers already on the account stay registered.
+2. Install the host on the computer you want to control. Enter the dashboard address if prompted, then choose **Sign In**. Sign in or create an account in the browser. Check the computer name and account email, then choose **Add computer**. Only approve sign-ins you started yourself.
+3. On your other device, open the same dashboard, sign in to the same account and select the computer to connect. The host keeps running when you close its window. Look in the Mac menu bar or beside the Windows clock to open it again.
+
+To hear the computer in the browser, turn on **Share sound** in the host's settings before connecting, then select **Sound** in the viewer. [The sound guide](docs/audio.md) covers permissions and muting.
 
 To build apps for a particular server, set `OPENDESK_DEFAULT_SERVER` to its HTTPS origin before running either desktop build below. The release workflow also accepts this as a repository variable. Existing pairings and explicit server choices take precedence. To offer downloads in the dashboard, set `VITE_OPENDESK_MAC_DOWNLOAD` and `VITE_OPENDESK_WINDOWS_DOWNLOAD` to the URLs of the installers you host before building the dashboard. Omit them to hide the buttons. A server can also set them [when it starts](docs/self-hosting.md#your-own-name-logo-and-links), without a build, and that takes precedence. These are public build settings. Keep credentials out of them.
 
@@ -41,7 +45,7 @@ That writes `build/OpenDesk.app`. macOS asks you to allow Screen Recording and A
 
 Turn on **Virtual monitor** in its settings to share a separate screen that fits the device you connect from. It relies on an undocumented part of macOS, so an update could break it, and the app then shares your main screen instead.
 
-The app is unsigned, so macOS treats every new build as a different app. After an update you pair the Mac again and click **Turn On…** for both permissions again. To avoid that on a Mac you build for yourself, sign with your own certificate by setting `OPENDESK_SIGNING_IDENTITY` to its SHA-1 from `security find-identity -v -p codesigning`.
+The app is unsigned, so macOS treats every new build as a different app. After an update you may need to sign in on the Mac again and click **Turn On…** for both permissions again. To avoid that on a Mac you build for yourself, sign with your own certificate by setting `OPENDESK_SIGNING_IDENTITY` to its SHA-1 from `security find-identity -v -p codesigning`.
 
 #### Windows
 
@@ -120,6 +124,10 @@ docker compose up -d --build
 
 Create your account straight away, because the first account is yours and sign-up closes behind it. [The self-hosting guide](docs/self-hosting.md) covers ports, your own name and logo, routes, coturn, adding people and what to do if sign-up is already closed.
 
+### Customize your server or viewer
+
+[Change the dashboard name, logo, colors and installer links](docs/self-hosting.md#your-own-name-logo-and-links) without rebuilding it. For custom routes, email delivery or a replacement dashboard, see the [Bun server example](docs/custom-server.md). You can also [build a viewer with the account SDK](docs/embedding.md#your-own-interface-for-an-opendesk-server) and keep the same sign-in and computer list.
+
 ### Embedded in your app
 
 Your app keeps its own login and subscription check. Your backend pairs computers with a project key and signs a short-lived grant for each session, and the page renders `<RemoteDesktop>` from `@opendesk/react`. It needs one of the two servers above.
@@ -154,7 +162,7 @@ Open `client/ios/OpenDesk.xcodeproj` in Xcode, choose your iPhone and press Run.
 | [`host/`](host)                        | The Go app on the computer being controlled            |
 | [`client/sdk`](client/sdk)             | `@opendesk/client`, the viewer in plain TypeScript     |
 | [`client/react`](client/react)         | `@opendesk/react`                                      |
-| [`client/dashboard`](client/dashboard) | The web app for accounts, pairing and viewing          |
+| [`client/dashboard`](client/dashboard) | The web app for signing in and connecting              |
 | [`client/ios`](client/ios)             | The iPhone and iPad app, in Swift                      |
 | [`client/site`](client/site)           | The project's website                                  |
 | [`client/ui`](client/ui)               | Components and styles the dashboard and website share  |

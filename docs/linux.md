@@ -17,17 +17,17 @@ CGO_ENABLED=0 go build -o opendesk-host ./cmd/opendesk-host
 
 To package both amd64 and arm64, run `bash host/packaging/linux/build-archive.sh build` from the repository root on Linux or macOS. Set `OPENDESK_RELEASE` to label a build. Each archive contains the host, license and this guide. Extract the archive matching your CPU and run the commands below in its directory. Install the runtime dependencies separately.
 
-## Pair and run
+## Sign in and run
 
-Replace the example address with your dashboard's HTTPS origin.
+Replace the example address with your dashboard's HTTPS origin. Start with view-only access.
 
 ```sh
-./opendesk-host pair --server https://desk.example.com
-./opendesk-host status
-./opendesk-host run --headless --input none
+./opendesk-host run --headless --server https://desk.example.com --input none
 ```
 
-Enter the latest `OPENDESK_PAIRING_CODE` in the dashboard. Keep terminal output private. The pairing command exits when the server confirms the pairing. The last command starts a view-only host. To accept mouse and keyboard input from viewers with control access, stop it with Ctrl+C and run `./opendesk-host run --headless --input native`. The terminal reports status, new access and problems. Stop the host before running `./opendesk-host reset` to forget the pairing locally.
+Keep the host running. On first setup open the latest `OPENDESK_SIGN_IN_URL` privately in a browser. Sign in, check the account and computer name and choose **Add computer**. The link expires after five minutes. Keep terminal output out of logs and support tickets.
+
+To allow keyboard and mouse input for viewers with control access, stop the host with Ctrl+C and run `./opendesk-host run --headless --input native`. Check it with `./opendesk-host status`. Stop the host before running `./opendesk-host reset` to forget the account locally.
 
 `--headless` selects terminal output. Screen capture still needs the session's `DISPLAY` and its X authority file. Keep the session's environment, including `XAUTHORITY` if set. The host checks the display and starts capture when a viewer connects. A ready status alone only confirms the signaling connection. Avoid running as root, disabling X authentication, or forwarding the display over TCP.
 

@@ -37,7 +37,16 @@ In your own code, a proof is one call, `signKeyProof(projectKey, serverOrigin, {
 
 ## Pair a computer
 
-The host app shows a single-use code that lasts five minutes. Your user types it into your page, and your backend claims it with a token signed by the project key:
+For a project with its own accounts, build the command-line host. The installed desktop app uses OpenDesk account sign-in. The `pair` command replaces the association in the selected settings directory, so choose a new directory for this project and reuse it when running the host.
+
+```sh
+cd host
+go build -o opendesk-host ./cmd/opendesk-host
+./opendesk-host pair --config-dir "$HOME/.example-desk" --server https://desk.example.com
+./opendesk-host run --config-dir "$HOME/.example-desk"
+```
+
+While the first host command waits, enter its private `OPENDESK_PAIRING_CODE` on your project's page. It expires after five minutes. Once the command succeeds, run the last command. Your backend claims the computer with a token signed by the project key.
 
 ```ts
 async function authorize({ projectKey, openDeskOrigin }: Config, userId: string): Promise<string> {
@@ -301,7 +310,7 @@ export function openDesktop(container: HTMLElement, options: DesktopOptions): Se
 
 ## Your own interface for an OpenDesk server
 
-When you run the server and people have accounts on it, `@opendesk/client/account` gives a page of yours what the dashboard has: signing in, the list of computers and the viewer. [`examples/viewer`](../examples/viewer) is a small one in plain TypeScript, and the samples in this section come from it. Create your account and pair a computer in the dashboard first, then run it against your server:
+The [account SDK](../client/sdk/README.md#your-own-app-for-an-opendesk-account) handles account sign-in, browser keys, computer management and connections. The [plain TypeScript viewer](../examples/viewer) can also approve a new host. To try the viewer, create an account on a matching OpenDesk server and start the example.
 
 ```sh
 bun install
@@ -311,7 +320,9 @@ cp .env.example .env
 
 Set `OPENDESK_URL` in `.env` to your server's address, run `bun run start` and open `http://localhost:3000`. Use Chrome, Edge or Firefox, because Safari refuses the server's secure cookie on `http://localhost`.
 
-It starts with a client:
+To handle host sign-in, serve your viewer at `/add` on the host's configured origin. [The example](../examples/viewer/src/web/main.ts) reads `location.hash` into memory and immediately removes it from the address bar. Never log this fragment or forward it to the server. After sign-in, call `const pending = await account.previewComputer(fragment)`, show the verified computer name and account email and wait for explicit consent. Call `pending.approve()` only on confirmation. Discard the request on cancellation or account change. An expired link requires a new sign-in from the host.
+
+The viewer starts by creating a client.
 
 ```ts
 export const desk = createAccountClient({

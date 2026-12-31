@@ -47,7 +47,8 @@ Both handlers receive a standard `Request` with its full path and return a `Resp
 
 1. OpenDesk owns `/api` and everything under it, including auth, signaling and unknown API paths.
 2. With `application` set, it receives `/app` and `/app/*` for all methods. Return your own 404 for unmatched paths. For methods other than GET, HEAD and OPTIONS, the request's `Origin` must match `PUBLIC_ORIGIN`.
-3. The dashboard receives remaining GET and HEAD requests. Pass a `dashboard` handler to skip loading files from disk, or omit it for the standard file server with its single-page fallback. Other requests get a 404.
+3. Reserve `/branding/*` for the built-in logo and favicon handler. It handles lookups such as `/branding/logo` and returns 404 for unknown asset names.
+4. The dashboard receives remaining GET and HEAD requests. Pass a `dashboard` handler to skip loading files from disk, or omit it for the standard file server with its single-page fallback. Other requests get a 404.
 
 Custom routes are public unless your code authenticates and authorizes them. The origin check alone grants no identity. Use your own access checks and rate limits, a separate cookie name for your sessions and `Cache-Control: no-store` for private data. Both handlers run on the same origin as OpenDesk and can receive session cookies. Only run trusted code there, and avoid forwarding headers or logging credentials. The listener caps request bodies at 1 MiB.
 
@@ -55,7 +56,7 @@ Both handlers keep the dashboard security headers. Serve scripts and styles as s
 
 ### Account mail
 
-Pass a `mailer` to enable email verification and password reset. This makes verification mandatory for new accounts and sets `email` to true in `/api/config`. Without it, the standard self-hosted behavior is unchanged.
+Pass a `mailer` to enable email verification and password reset. This sets `email` to true in `/api/config` and requires verification even for existing accounts with unverified addresses. Test delivery before enabling the mailer. If sign-in returns `EMAIL_NOT_VERIFIED`, let the user request a message with `POST /api/auth/send-verification-email` and a JSON body containing `email`. Without it, the standard self-hosted behavior is unchanged.
 
 ```ts
 import type { Mail, Mailer } from "@opendesk/selfhost";
