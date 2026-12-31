@@ -14,21 +14,28 @@ function bitrate(kbps: number): string {
 }
 
 function rows(stats: SessionStats): [string, string][] {
-  return [
+  const values: [string, string][] = [
     ["Route", ROUTE_NAMES[stats.route]],
     ["Path", stats.relayed ? "Relayed" : "Direct"],
     ["Round trip", milliseconds(stats.roundTripMs)],
-    ...(typeof stats.sentFps !== "number"
-      ? []
-      : [["Host output", `${Math.round(stats.sentFps)} fps`] as [string, string]]),
-    ["Frame rate", `${Math.round(stats.fps)} fps`],
-    ["Bitrate", bitrate(stats.kbps)],
-    ["Lost packets", String(stats.packetsLost)],
+  ];
+  if (typeof stats.sentFps === "number")
+    values.push(["Host output", `${Math.round(stats.sentFps)} fps`]);
+  values.push(["Decoded", `${Math.round(stats.fps)} fps`]);
+  if (typeof stats.renderedFps === "number")
+    values.push(["Rendered", `${Math.round(stats.renderedFps)} fps`]);
+  if (typeof stats.frameDropRate === "number")
+    values.push(["Frame drops", `${(stats.frameDropRate * 100).toFixed(1)}%`]);
+  values.push(["Bitrate", bitrate(stats.kbps)], ["Lost packets", String(stats.packetsLost)]);
+  if (typeof stats.packetLossRate === "number")
+    values.push(["Recent loss", `${(stats.packetLossRate * 100).toFixed(1)}%`]);
+  values.push(
     ["Resolution", `${stats.width} × ${stats.height}`],
     ["Buffer", milliseconds(stats.jitterBufferMs)],
     ["Encode", milliseconds(stats.encodeMs)],
     ["Decode", milliseconds(stats.decodeMs)],
-  ];
+  );
+  return values;
 }
 
 type HistoryProps = { label: string; values: readonly number[]; format: (value: number) => string };

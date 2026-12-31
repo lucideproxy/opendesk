@@ -13,6 +13,7 @@ export type SessionStats = {
   packetLossRate?: number | null;
   frameDropRate?: number | null;
   sentFps?: number | null;
+  renderedFps?: number | null;
   jitterBufferMs: number | null;
   decodeMs: number | null;
   encodeMs: number | null;
@@ -81,21 +82,37 @@ export class StatsMonitor {
     const before = this.previous;
     if (before && totals.at <= before.at) return;
     this.previous = totals;
-    if (!before || totals.bytes < before.bytes || totals.framesDecoded < before.framesDecoded)
+    if (
+      !before ||
+      totals.id !== before.id ||
+      totals.bytes < before.bytes ||
+      totals.framesDecoded < before.framesDecoded
+    )
       return;
     const decoded = totals.framesDecoded - before.framesDecoded;
     const elapsed = totals.at - before.at;
+    const rendered =
+      totals.framesRendered !== null &&
+      before.framesRendered !== null &&
+      totals.framesRendered >= before.framesRendered
+        ? totals.framesRendered - before.framesRendered
+        : null;
+    const dropped =
+      totals.framesDropped !== null && before.framesDropped !== null
+        ? totals.framesDropped - before.framesDropped
+        : null;
     this.options.emit({
       route: this.options.route,
       relayed: isRelayed(report),
       roundTripMs: this.roundTrip.milliseconds,
       fps: totals.fps ?? (decoded * 1000) / elapsed,
       sentFps: this.host?.fps ?? null,
+      renderedFps: rendered === null ? null : (rendered * 1000) / elapsed,
       packetLossRate: fraction(
         totals.packetsLost - before.packetsLost,
         totals.packetsReceived - before.packetsReceived,
       ),
-      frameDropRate: fraction(totals.framesDropped - before.framesDropped, decoded),
+      frameDropRate: dropped === null ? null : fraction(dropped, rendered ?? decoded),
       kbps: ((totals.bytes - before.bytes) * 8) / elapsed,
       packetsLost: totals.packetsLost,
       jitterBufferMs: millisecondsPerFrame(

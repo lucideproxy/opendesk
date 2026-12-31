@@ -472,6 +472,10 @@ describe("viewer", () => {
       relayed: true,
       roundTripMs: 23.4,
       fps: 59.6,
+      sentFps: 60,
+      renderedFps: 58,
+      frameDropRate: 0.033,
+      packetLossRate: 0.004,
       kbps: 8420,
       packetsLost: 3,
       jitterBufferMs: null,
@@ -485,6 +489,9 @@ describe("viewer", () => {
       expect(panel).toContain(part);
     }
     expect(panel).toContain("Lost packets3");
+    expect(panel).toContain("Rendered58 fps");
+    expect(panel).toContain("Frame drops3.3%");
+    expect(panel).toContain("Recent loss0.4%");
     expect(panel).toContain("2560 × 1440");
   });
 

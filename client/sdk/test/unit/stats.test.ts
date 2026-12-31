@@ -36,6 +36,7 @@ test("measures the stream between two samples", async () => {
     timestamp: 1000,
     bytesReceived: 1000,
     framesDecoded: 10,
+    framesRendered: 9,
     packetsReceived: 100,
     framesDropped: 2,
     totalDecodeTime: 0.1,
@@ -48,6 +49,7 @@ test("measures the stream between two samples", async () => {
     timestamp: 2000,
     bytesReceived: 126_000,
     framesDecoded: 60,
+    framesRendered: 57,
     packetsReceived: 397,
     framesDropped: 4,
     totalDecodeTime: 0.2,
@@ -68,7 +70,8 @@ test("measures the stream between two samples", async () => {
     encodeMs: 4.5,
     packetLossRate: 0.01,
     sentFps: 60,
-    frameDropRate: 2 / 52,
+    renderedFps: 48,
+    frameDropRate: 2 / 50,
     width: 1920,
     height: 1080,
   });
@@ -119,5 +122,7 @@ test("derives fps over elapsed time and handles corrected loss counters", async 
   expect(await until(() => viewer.stats[0], "first sample")).toMatchObject({
     fps: 40,
     packetLossRate: null,
+    frameDropRate: null,
+    renderedFps: null,
   });
 });
