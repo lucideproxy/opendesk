@@ -47,6 +47,15 @@ export function createStoredRelayUsage(
         .returning({ seconds: relayUsage.seconds });
       return reserved.length > 0;
     },
+    async recordOverdue(accountHash, seconds, at) {
+      await database
+        .insert(relayUsage)
+        .values({ userHash: accountHash, month: monthOf(at), seconds })
+        .onConflictDoUpdate({
+          target: [relayUsage.userHash, relayUsage.month],
+          set: { seconds: sql`${relayUsage.seconds} + ${seconds}` },
+        });
+    },
     async giveBack(accountHash, seconds, at) {
       await database
         .update(relayUsage)

@@ -28,6 +28,10 @@ export type LeaseRequest = {
 export type IssuedRoute = { iceServers: IceServer[]; leaseId: string | null };
 export type RouteRefusal = Extract<ServerErrorCode, "route-unavailable" | "relay-limit">;
 
+function billedFrom(dueAt: number, now: Date): number {
+  return Math.max(dueAt, Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+}
+
 function committedUntil(lease: RelayLease, provider: IceProvider | undefined): number {
   return provider && !provider.revoke ? lease.startedAt + provider.lifetimeSeconds * 1000 : 0;
 }
@@ -61,7 +65,7 @@ export class RelayLeases {
     }
   }
 
-  async release(leaseId: string): Promise<void> {
+  async release(leaseId: string, orphaned = false): Promise<void> {
     const { clock, relayLeases, relayUsage, iceProviders } = this.#services;
     const now = clock.now();
     const lease = await relayLeases.end(leaseId, now.getTime());
@@ -70,6 +74,11 @@ export class RelayLeases {
     const unused = Math.floor((lease.dueAt - spentUntil) / 1000);
     const revoked = await this.#revoke(lease);
     const lifetime = iceProviders[lease.route]?.lifetimeSeconds ?? 0;
+    const ended = orphaned
+      ? Math.min(now.getTime(), lease.startedAt + lifetime * 1000)
+      : now.getTime();
+    const overdue = Math.floor((ended - billedFrom(lease.dueAt, now)) / 1000);
+    if (relayUsage && overdue > 0) await relayUsage.recordOverdue(lease.accountHash, overdue, now);
     const initial =
       relayUsage?.reserveCredentialLifetime && lease.dueAt === lease.startedAt + lifetime * 1000;
     const paid = initial ? lifetime : PAID_SECONDS;
@@ -85,7 +94,7 @@ export class RelayLeases {
     const exhausted: string[] = [];
     for (const lease of due) {
       if (lease.endedAt !== null) await this.#revoke(lease);
-      else if (!isHeld(lease.id)) await this.release(lease.id);
+      else if (!isHeld(lease.id)) await this.release(lease.id, true);
       else if (!(await this.#extend(lease))) exhausted.push(lease.id);
     }
     return exhausted;
@@ -139,8 +148,9 @@ export class RelayLeases {
       await relayLeases.setDue(id, now.getTime() + UNMETERED_SECONDS * 1000);
       return true;
     }
-    const seconds = Math.ceil((now.getTime() - dueAt) / 1000) + PAID_SECONDS;
-    const nextDueAt = dueAt + seconds * 1000;
+    const start = billedFrom(dueAt, now);
+    const seconds = Math.floor((now.getTime() - start) / 1000) + PAID_SECONDS;
+    const nextDueAt = start + seconds * 1000;
     const reservedAt = new Date(nextDueAt - PAID_SECONDS * 1000);
     if (!(await relayUsage.reserve(accountHash, seconds, reservedAt))) return false;
     await relayLeases.setDue(id, nextDueAt);

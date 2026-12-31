@@ -25,6 +25,7 @@ async function startRelay(
     { iceProviders: { cloudflare: provider }, relayUsage: usage },
     database,
   );
+  room.clock.advance(Date.parse("2026-12-15T12:00:00Z") - room.clock.now().getTime());
   const host = await room.connectHost();
   const viewer = await room.connectViewer();
   const request = sessionRequest(GRANT, "cloudflare");
@@ -231,4 +232,45 @@ test("even ended leases awaiting revocation still count against the machine limi
   }
   expect(await relay.leases()).toHaveLength(4);
   expect(await relay.spent()).toBe(2400);
+});
+
+test("late renewal bills time already elapsed even if another minute is refused", async () => {
+  const { provider } = createRelayProvider();
+  const relay = await startRelay(600, { ...provider, lifetimeSeconds: 600 }, 900);
+  relay.clock.advance(13 * MINUTE_MS);
+  relay.viewer.pongAt = relay.host.pongAt = relay.clock.now().getTime();
+  await relay.freshRoom().wake(MACHINE_ID);
+  expect(await relay.spent()).toBe(780);
+  expect(await relay.leases()).toEqual([]);
+  expect(relay.viewer.take()).toMatchObject([{ code: "relay-limit" }]);
+});
+
+test("cleanup after a restart charges outstanding credentials only through expiry", async () => {
+  const { provider } = createRelayProvider();
+  const relay = await startRelay(1000, { ...provider, lifetimeSeconds: 600 });
+  relay.crash();
+  relay.clock.advance(2 * 60 * MINUTE_MS);
+  await relay.freshRoom().wake(MACHINE_ID);
+  expect(await relay.spent()).toBe(600);
+  expect(await relay.leases()).toEqual([]);
+});
+
+test("a missed wake in the previous month does not spend this month's budget", async () => {
+  const database = createTestDatabase();
+  const usage = createStoredRelayUsage(database, 600);
+  const { provider } = createRelayProvider();
+  const room = createFakeRoom(
+    { iceProviders: { cloudflare: provider }, relayUsage: usage },
+    database,
+  );
+  room.clock.advance(Date.parse("2026-12-31T23:58:00Z") - room.clock.now().getTime());
+  const host = await room.connectHost();
+  const viewer = await room.connectViewer();
+  await room.deliver(viewer, sessionRequest(GRANT, "cloudflare"));
+  room.clock.advance(140_000);
+  viewer.pongAt = host.pongAt = room.clock.now().getTime();
+  await room.freshRoom().wake(MACHINE_ID);
+  await room.leave(viewer);
+  const rows = await database.select().from(relayUsage).orderBy(relayUsage.month);
+  expect(rows.find((row) => row.month === "2027-01")?.seconds).toBe(20);
 });
