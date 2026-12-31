@@ -93,7 +93,9 @@ async function answerRequest(host: Host, socket: SignalingSocket): Promise<Reque
     signature,
   });
   await nextOf(socket, "session.answer");
-  FakePeerConnection.created.at(-1)?.become("connected");
+  const peer = FakePeerConnection.created.at(-1);
+  peer?.become("connected");
+  peer?.openChannels();
   return request;
 }
 
