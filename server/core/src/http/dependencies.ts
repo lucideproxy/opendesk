@@ -11,6 +11,7 @@ export type AppDependencies = RoomDependencies & {
   clientAddress: (request: Request) => string;
   dashboard: (request: Request) => Promise<Response>;
   brandAssets?: BrandAssets;
+  relayProtection?: boolean;
   turnstile?:
     | {
         siteKey: string;

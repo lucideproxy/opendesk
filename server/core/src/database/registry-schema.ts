@@ -98,6 +98,7 @@ export const relayLeases = sqliteTable(
     startedAt: integer("started_at").notNull(),
     endedAt: integer("ended_at"),
     dueAt: integer("due_at").notNull(),
+    guardKeys: text("guard_keys", { mode: "json" }).$type<string[]>(),
   },
   (table) => [index("relay_leases_machine_due").on(table.machineId, table.dueAt)],
 );

@@ -2,7 +2,12 @@ import { expect, test } from "bun:test";
 import { addressBucket } from "../src/limits/address.ts";
 import { RATE_LIMITS } from "../src/limits/limiter.ts";
 import { createMemoryRateLimiter } from "../src/limits/memory-limiter.ts";
-import { createStoredRelayUsage } from "../src/store/relay-usage.ts";
+import { relayUsage } from "../src/database/schema.ts";
+import {
+  createStoredRelayUsage,
+  deletePastUsage,
+  reservedSeconds,
+} from "../src/store/relay-usage.ts";
 import { createTestClock } from "./support/clock.ts";
 import { createTestDatabase } from "./support/database.ts";
 
@@ -72,4 +77,48 @@ test("the shared limit applies to new rows and updates without losing individual
   expect(await usage.reserve("ada", 30, december)).toBe(true);
   expect(await usage.reserve("ada", 90, january)).toBe(true);
   expect(await usage.reserve("cam", 31, january)).toBe(false);
+});
+
+test("daily limits hold for concurrent accounts and start again at midnight UTC", async () => {
+  const database = createTestDatabase();
+  const usage = createStoredRelayUsage(database, 90, 120, "day");
+  const evening = new Date("2026-12-30T23:59:59.999Z");
+  const midnight = new Date("2026-12-31T00:00:00Z");
+  const accounts = ["ada", "bob", "cam", "ada", "bob", "cam"];
+  const reserved = await Promise.all(
+    accounts.map((account) => usage.reserve(account, 30, evening)),
+  );
+  expect(reserved.filter(Boolean)).toHaveLength(4);
+  expect(await usage.reserve("dan", 1, evening)).toBe(false);
+  expect(await usage.reserve("ada", 91, midnight)).toBe(false);
+  expect(await usage.reserve("ada", 90, midnight)).toBe(true);
+  expect(await usage.reserve("ada", 1, midnight)).toBe(false);
+  expect(await usage.reserve("bob", 31, midnight)).toBe(false);
+  await usage.giveBack("ada", 30, evening);
+  expect(await reservedSeconds(database, "ada", "2026-12-31")).toBe(90);
+  expect(await usage.reserve("dan", 30, evening)).toBe(true);
+});
+
+test("daily and monthly usage share a table without counting each other", async () => {
+  const database = createTestDatabase();
+  const at = new Date("2026-12-31T12:00:00Z");
+  const monthly = createStoredRelayUsage(database, 100, 150);
+  const daily = createStoredRelayUsage(database, 60, 90, "day");
+  expect(await monthly.reserve("ada", 100, at)).toBe(true);
+  expect(await daily.reserve("ada", 60, at)).toBe(true);
+  expect(await daily.reserve("bob", 30, at)).toBe(true);
+  expect(await monthly.reserve("bob", 50, at)).toBe(true);
+  expect(await monthly.reserve("cam", 1, at)).toBe(false);
+  expect(await daily.reserve("cam", 1, at)).toBe(false);
+});
+
+test("cleanup drops past days and months and keeps the current ones", async () => {
+  const database = createTestDatabase();
+  const periods = ["2026-11", "2026-11-30", "2026-12", "2026-12-30", "2026-12-31", "2027-01-01"];
+  await database
+    .insert(relayUsage)
+    .values(periods.map((month) => ({ userHash: "ada", month, seconds: 60 })));
+  await deletePastUsage(database, new Date("2026-12-31T00:17:00Z"));
+  const rows = await database.select().from(relayUsage).orderBy(relayUsage.month);
+  expect(rows.map(({ month }) => month)).toEqual(["2026-12", "2026-12-31", "2027-01-01"]);
 });

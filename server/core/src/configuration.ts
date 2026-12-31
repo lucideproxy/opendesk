@@ -8,6 +8,7 @@ import {
   Route,
 } from "@opendesk/protocol";
 import * as v from "valibot";
+import type { RelayPeriod } from "./ice/relay-period.ts";
 import { isContactLink, isPublicLink, resolveLink } from "./public-link.ts";
 import { SIGNUP_MODES, type SignupMode } from "./auth/signup.ts";
 import { SECURITY_EVENT_MODES, type SecurityEventMode } from "./support/security-events.ts";
@@ -77,6 +78,8 @@ const Environment = v.object({
   COTURN_SECRET: v.optional(v.string()),
   STUN_URLS: v.optional(urlList(StunUrl), DEFAULT_STUN_URL),
   RELAY_TTL_SECONDS: v.optional(integerBetween(60, 2 * DAY_SECONDS)),
+  RELAY_MINUTES_PER_DAY: v.optional(integerBetween(1, 1_000_000)),
+  RELAY_TOTAL_MINUTES_PER_DAY: v.optional(integerBetween(1, 1_000_000)),
   RELAY_MINUTES_PER_MONTH: v.optional(integerBetween(1, 1_000_000)),
   RELAY_TOTAL_MINUTES_PER_MONTH: v.optional(integerBetween(1, 1_000_000)),
   SECURITY_EVENTS: v.optional(v.picklist(SECURITY_EVENT_MODES), "off"),
@@ -85,6 +88,11 @@ type Environment = v.InferOutput<typeof Environment>;
 
 export type CloudflareTurn = { keyId: string; apiToken: string };
 export type Coturn = { urls: string[]; secret: string };
+export type RelayBudget = {
+  period: RelayPeriod;
+  accountSeconds: number;
+  totalSeconds: number | null;
+};
 export type Configuration = {
   name: string;
   branding: Omit<Branding, "logo">;
@@ -97,8 +105,7 @@ export type Configuration = {
   coturn: Coturn | null;
   stunUrls: string[];
   relayTtlSeconds: number;
-  relayMinutesPerMonth: number | null;
-  relayTotalMinutesPerMonth: number | null;
+  relayBudget: RelayBudget | null;
   securityEvents: SecurityEventMode;
 };
 
@@ -115,6 +122,28 @@ function readCoturn(environment: Environment): Coturn | null {
   if (!urls && !secret) return null;
   if (!urls || !secret) throw new Error("set both COTURN_URLS and COTURN_SECRET, or neither");
   return { urls, secret };
+}
+
+function readRelayBudget(environment: Environment): RelayBudget | null {
+  const budgets = (["DAY", "MONTH"] as const).flatMap((unit) => {
+    const account = environment[`RELAY_MINUTES_PER_${unit}`];
+    const total = environment[`RELAY_TOTAL_MINUTES_PER_${unit}`];
+    if (account === undefined && total === undefined) return [];
+    if (account === undefined || (total !== undefined && account >= total)) {
+      throw new Error(
+        `RELAY_TOTAL_MINUTES_PER_${unit} requires a smaller RELAY_MINUTES_PER_${unit}`,
+      );
+    }
+    return {
+      period: unit === "DAY" ? ("day" as const) : ("month" as const),
+      accountSeconds: account * 60,
+      totalSeconds: total === undefined ? null : total * 60,
+    };
+  });
+  if (budgets.length > 1) {
+    throw new Error("set relay limits per day (RELAY_*_PER_DAY) or per month, not both");
+  }
+  return budgets[0] ?? null;
 }
 
 function readBranding(environment: Environment): Configuration["branding"] {
@@ -161,11 +190,11 @@ export function readConfiguration(source: Record<string, unknown>): Configuratio
   const environment = parseEnvironment(source);
   const cloudflare = readCloudflare(environment);
   const coturn = readCoturn(environment);
-  const { RELAY_TOTAL_MINUTES_PER_MONTH: total, RELAY_MINUTES_PER_MONTH: account } = environment;
-  if (total !== undefined && (account === undefined || account >= total)) {
-    throw new Error("RELAY_TOTAL_MINUTES_PER_MONTH requires a smaller RELAY_MINUTES_PER_MONTH");
-  }
-  const maxTtl = total === undefined ? 2 * DAY_SECONDS : Math.min(600, (account ?? 0) * 60);
+  const relayBudget = readRelayBudget(environment);
+  const maxTtl =
+    relayBudget && relayBudget.totalSeconds !== null
+      ? Math.min(600, relayBudget.accountSeconds)
+      : 2 * DAY_SECONDS;
   const relayTtlSeconds = environment.RELAY_TTL_SECONDS ?? Math.min(DAY_SECONDS, maxTtl);
   if (relayTtlSeconds > maxTtl) {
     throw new Error(`RELAY_TTL_SECONDS must be at most ${maxTtl} with a shared relay budget`);
@@ -190,8 +219,7 @@ export function readConfiguration(source: Record<string, unknown>): Configuratio
     coturn,
     stunUrls: environment.STUN_URLS,
     relayTtlSeconds,
-    relayMinutesPerMonth: environment.RELAY_MINUTES_PER_MONTH ?? null,
-    relayTotalMinutesPerMonth: environment.RELAY_TOTAL_MINUTES_PER_MONTH ?? null,
+    relayBudget,
     securityEvents: environment.SECURITY_EVENTS,
   };
 }

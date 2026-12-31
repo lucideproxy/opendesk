@@ -274,3 +274,72 @@ test("a missed wake in the previous month does not spend this month's budget", a
   const rows = await database.select().from(relayUsage).orderBy(relayUsage.month);
   expect(rows.find((row) => row.month === "2027-01")?.seconds).toBe(20);
 });
+
+async function startDailyRelay(
+  start: string,
+  provider: IceProvider,
+  limitSeconds: number,
+  total: number | null = null,
+) {
+  const database = createTestDatabase();
+  const usage = createStoredRelayUsage(database, limitSeconds, total, "day");
+  const room = createFakeRoom(
+    { iceProviders: { cloudflare: provider }, relayUsage: usage },
+    database,
+  );
+  room.clock.advance(Date.parse(start) - room.clock.now().getTime());
+  const host = await room.connectHost();
+  const viewer = await room.connectViewer();
+  await room.deliver(viewer, sessionRequest(GRANT, "cloudflare"));
+  const wake = async (milliseconds: number) => {
+    room.clock.advance(milliseconds);
+    viewer.pongAt = host.pongAt = room.clock.now().getTime();
+    await room.freshRoom().wake(MACHINE_ID);
+  };
+  const days = async () => {
+    const rows = await database.select().from(relayUsage).orderBy(relayUsage.month);
+    return Object.fromEntries(rows.map(({ month, seconds }) => [month, seconds]));
+  };
+  return { ...room, usage, viewer, wake, days };
+}
+
+test("a full reservation made before midnight is refunded to the day that paid for it", async () => {
+  const { provider } = createRelayProvider();
+  const short = { ...provider, lifetimeSeconds: 600 };
+  const relay = await startDailyRelay("2026-12-30T23:59:00Z", short, 900, 1800);
+  expect(await relay.days()).toEqual({ "2026-12-30": 600 });
+  relay.clock.advance(3 * MINUTE_MS);
+  await relay.usage.reserve("account-hash", 100, relay.clock.now());
+  await relay.leave(relay.viewer);
+  expect(await relay.days()).toEqual({ "2026-12-30": 180, "2026-12-31": 100 });
+});
+
+test("a failed revocation across midnight keeps the first day's reservation", async () => {
+  const { provider } = createRelayProvider();
+  const stuck = { ...provider, revoke: fail, lifetimeSeconds: 600 };
+  const relay = await startDailyRelay("2026-12-30T23:59:00Z", stuck, 900, 1800);
+  relay.clock.advance(3 * MINUTE_MS);
+  await relay.leave(relay.viewer);
+  expect(await relay.days()).toEqual({ "2026-12-30": 600 });
+});
+
+test("renewals after midnight use the new day and refund only that day", async () => {
+  const { provider } = createRelayProvider();
+  const relay = await startDailyRelay("2026-12-30T23:58:30Z", provider, 120);
+  await relay.wake(MINUTE_MS);
+  expect(await relay.days()).toEqual({ "2026-12-30": 120 });
+  await relay.wake(MINUTE_MS);
+  expect(await relay.days()).toEqual({ "2026-12-30": 120, "2026-12-31": 60 });
+  relay.clock.advance(20_000);
+  await relay.leave(relay.viewer);
+  expect(await relay.days()).toEqual({ "2026-12-30": 120, "2026-12-31": 20 });
+});
+
+test("a wake missed before midnight charges the new day only from midnight", async () => {
+  const { provider } = createRelayProvider();
+  const relay = await startDailyRelay("2026-12-30T23:58:00Z", provider, 600);
+  await relay.wake(140_000);
+  expect(await relay.days()).toEqual({ "2026-12-30": 60, "2026-12-31": 80 });
+  await relay.leave(relay.viewer);
+  expect(await relay.days()).toEqual({ "2026-12-30": 60, "2026-12-31": 20 });
+});

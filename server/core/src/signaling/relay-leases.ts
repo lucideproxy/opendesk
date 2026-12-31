@@ -24,12 +24,13 @@ export type LeaseRequest = {
   machineId: string;
   accountHash: string;
   userHash: string;
+  guardKeys?: string[] | undefined;
 };
 export type IssuedRoute = { iceServers: IceServer[]; leaseId: string | null };
 export type RouteRefusal = Extract<ServerErrorCode, "route-unavailable" | "relay-limit">;
 
-function billedFrom(dueAt: number, now: Date): number {
-  return Math.max(dueAt, Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+function billedFrom(relayUsage: RelayUsage, dueAt: number, now: Date): number {
+  return Math.max(dueAt, relayUsage.periodStart(now));
 }
 
 function committedUntil(lease: RelayLease, provider: IceProvider | undefined): number {
@@ -77,14 +78,17 @@ export class RelayLeases {
     const ended = orphaned
       ? Math.min(now.getTime(), lease.startedAt + lifetime * 1000)
       : now.getTime();
-    const overdue = Math.floor((ended - billedFrom(lease.dueAt, now)) / 1000);
-    if (relayUsage && overdue > 0) await relayUsage.recordOverdue(lease.accountHash, overdue, now);
+    if (relayUsage) {
+      const overdue = Math.floor((ended - billedFrom(relayUsage, lease.dueAt, now)) / 1000);
+      if (overdue > 0)
+        await relayUsage.recordOverdue(lease.accountHash, overdue, now, lease.guardKeys);
+    }
     const initial =
       relayUsage?.reserveCredentialLifetime && lease.dueAt === lease.startedAt + lifetime * 1000;
     const paid = initial ? lifetime : PAID_SECONDS;
     if (revoked && relayUsage && unused > 0 && unused <= paid) {
       const reservedAt = new Date(lease.dueAt - paid * 1000);
-      await relayUsage.giveBack(lease.accountHash, unused, reservedAt);
+      await relayUsage.giveBack(lease.accountHash, unused, reservedAt, lease.guardKeys);
     }
   }
 
@@ -110,7 +114,7 @@ export class RelayLeases {
   }
 
   async #open(
-    { route, machineId, accountHash }: LeaseRequest,
+    { route, machineId, accountHash, guardKeys }: LeaseRequest,
     provider: IceProvider,
   ): Promise<string | null> {
     const { clock, relayLeases, relayUsage } = this.#services;
@@ -122,12 +126,12 @@ export class RelayLeases {
         : Math.max(PAID_SECONDS, provider.lifetimeSeconds);
     const seconds = relayUsage ? paid : UNMETERED_SECONDS;
     const id = randomId();
-    const lease = { id, machineId, accountHash, route, startedAt };
+    const lease = { id, machineId, accountHash, route, startedAt, guardKeys };
     const dueAt = startedAt + seconds * 1000;
     if (!(await relayLeases.open({ ...lease, dueAt }, MAX_RELAY_LEASES_PER_MACHINE))) return null;
     if (relayUsage) {
       const reserved = await relayUsage
-        .reserve(accountHash, seconds, now)
+        .reserve(accountHash, seconds, now, guardKeys)
         .catch(async (error: unknown) => {
           await relayLeases.remove(id);
           throw error;
@@ -141,18 +145,18 @@ export class RelayLeases {
     return id;
   }
 
-  async #extend({ id, accountHash, dueAt }: RelayLease): Promise<boolean> {
+  async #extend({ id, accountHash, dueAt, guardKeys }: RelayLease): Promise<boolean> {
     const { clock, relayLeases, relayUsage } = this.#services;
     const now = clock.now();
     if (!relayUsage) {
       await relayLeases.setDue(id, now.getTime() + UNMETERED_SECONDS * 1000);
       return true;
     }
-    const start = billedFrom(dueAt, now);
+    const start = billedFrom(relayUsage, dueAt, now);
     const seconds = Math.floor((now.getTime() - start) / 1000) + PAID_SECONDS;
     const nextDueAt = start + seconds * 1000;
     const reservedAt = new Date(nextDueAt - PAID_SECONDS * 1000);
-    if (!(await relayUsage.reserve(accountHash, seconds, reservedAt))) return false;
+    if (!(await relayUsage.reserve(accountHash, seconds, reservedAt, guardKeys))) return false;
     await relayLeases.setDue(id, nextDueAt);
     return true;
   }

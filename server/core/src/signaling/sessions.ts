@@ -60,6 +60,15 @@ export class RoomSessions {
   }
 
   async releaseAll(peer: ViewerPeer): Promise<void> {
+    const host = this.#members.liveHost();
+    if (host) {
+      for (const { id, attempt, project } of peer.sessions) {
+        if (!project) continue;
+        const active = this.#members.viewerOf(id);
+        if (active && active.peer.id !== peer.id) continue;
+        send(host.connection, { type: "session.end", sessionId: id, attempt, code: "viewer-left" });
+      }
+    }
     await Promise.all(peer.sessions.map(({ leaseId }) => this.#release(leaseId)));
   }
 
@@ -121,7 +130,13 @@ export class RoomSessions {
     if (!(await this.#mayRequest(machineId, userHash))) return "rate-limited";
     const vouching = await this.#services.confirmGrant(peer, request.grant);
     if (!vouching) return "unauthorized";
-    const issued = await this.#leases.issue({ route, machineId, accountHash, userHash });
+    const issued = await this.#leases.issue({
+      route,
+      machineId,
+      accountHash,
+      userHash,
+      guardKeys: peer.guardKeys,
+    });
     if (issued === "relay-limit") {
       this.#services.events.record({
         event: "session.relay-limit",
@@ -140,7 +155,14 @@ export class RoomSessions {
       await this.#release(leaseId);
       return viewer ? "host-offline" : null;
     }
-    viewer.connection.savePeer(withSession(viewer.peer, { id: sessionId, attempt, leaseId }).peer);
+    viewer.connection.savePeer(
+      withSession(viewer.peer, {
+        id: sessionId,
+        attempt,
+        leaseId,
+        ...(vouching.browser === null && { project: true }),
+      }).peer,
+    );
     const relayOnly = isRelayRoute(route);
     const offered = { sessionId, attempt, route, relayOnly, iceServers };
     send(viewer.connection, { type: "session.ice", ...offered });

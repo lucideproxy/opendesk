@@ -50,6 +50,21 @@ describe("routes", () => {
 });
 
 describe("other settings", () => {
+  test("takes daily or monthly relay limits from the example file's blank settings", () => {
+    const blank = {
+      ...base,
+      RELAY_MINUTES_PER_DAY: "",
+      RELAY_TOTAL_MINUTES_PER_DAY: "",
+      RELAY_MINUTES_PER_MONTH: "",
+      RELAY_TOTAL_MINUTES_PER_MONTH: "",
+    };
+    const budget = (changes: Record<string, string>) =>
+      readSettings({ ...blank, ...changes }).configuration.relayBudget;
+    expect(budget({})).toBeNull();
+    expect(budget({ RELAY_MINUTES_PER_DAY: "30" })?.period).toBe("day");
+    expect(budget({ RELAY_MINUTES_PER_MONTH: "30" })?.period).toBe("month");
+  });
+
   test("names what is missing", () => {
     expect(() => readSettings({})).toThrow("PUBLIC_ORIGIN is missing or invalid");
     expect(() => readSettings({ ...base, AUTH_SECRET: "short" })).toThrow("AUTH_SECRET");

@@ -9,7 +9,11 @@ import { firstSignupSection } from "./sections/first-signup.ts";
 import { formFactorSection } from "./sections/form-factor.ts";
 import { managementSection } from "./sections/management.ts";
 import { pairingSection } from "./sections/pairing.ts";
-import { relayLimitSection, totalRelayLimitSection } from "./sections/relay-limit.ts";
+import {
+  dailyRelayLimitSection,
+  relayLimitSection,
+  totalRelayLimitSection,
+} from "./sections/relay-limit.ts";
 import { removalSection } from "./sections/removal.ts";
 import { replacementSection } from "./sections/replacement.ts";
 import { retirementSection } from "./sections/retirement.ts";
@@ -74,6 +78,11 @@ export function runServerContract(runner: ContractRunner, start: StartServer): v
       "a shared relay limit",
       { RELAY_TOTAL_MINUTES_PER_MONTH: "15", RELAY_MINUTES_PER_MONTH: "10" },
       totalRelayLimitSection,
+    ],
+    [
+      "a daily relay limit",
+      { RELAY_TOTAL_MINUTES_PER_DAY: "15", RELAY_MINUTES_PER_DAY: "10" },
+      dailyRelayLimitSection,
     ],
   ];
   for (const [name, changes, section] of variants) {

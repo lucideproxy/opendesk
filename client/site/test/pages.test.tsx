@@ -103,6 +103,6 @@ test("the preview links to versioned installers and explains where to sign in", 
   }
   expect(page.querySelector("#mac")?.textContent).toContain("Developer ID");
   expect(page.querySelector("#windows")?.textContent).toContain("unsigned");
-  expect(page.body.textContent).toContain("existing accounts");
+  expect(page.body.textContent).toContain("create an account");
   expect(page.querySelector("a[href='/docs/self-hosting']")).not.toBeNull();
 });

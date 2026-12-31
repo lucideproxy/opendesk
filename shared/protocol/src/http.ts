@@ -29,10 +29,13 @@ export const ServerConfig = v.object({
   branding: v.optional(Branding),
   securityEvents: v.optional(v.picklist(["hashed", "ip"])),
   relayMetered: v.optional(v.boolean()),
+  relayProtection: v.optional(v.boolean()),
 });
 
 export const RelayAllowance = v.object({
   month: v.string(),
+  day: v.optional(v.string()),
+  resetsAt: v.optional(v.string()),
   reservedSeconds: v.number(),
   cloudflare: v.optional(
     v.nullable(

@@ -30,7 +30,7 @@ go build -o opendesk-host ./cmd/opendesk-host
 | `system`  | Everything the computer plays                                      |
 | `tone`    | A made up tone, 440 Hz left and 660 Hz right, for tests and set-up |
 
-A **Sound** button then appears in the dashboard's session controls. It starts muted on every new session and keeps its state through automatic reconnects. Anyone who may watch the screen may listen, including people who can't control the computer.
+A **Sound** button then appears in the dashboard's session controls. The dashboard tries to play sound as soon as the host offers it. Muting remembers your choice on this browser for that computer. If the browser blocks automatic playback, select **Sound** to start listening. Anyone who may watch the screen may listen, including people who can't control the computer.
 
 With `--sound system` on a system that can't do it, the host refuses to start instead of staying silent.
 

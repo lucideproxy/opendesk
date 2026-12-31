@@ -243,6 +243,7 @@ function Screens({ config, name }: { config: Resource<ServerConfig>; name: strin
         onConfirmEmail={hostLogin ? () => keepHostLogin(hostLogin) : undefined}
         name={name}
         securityEvents={config.data.securityEvents}
+        relayProtection={config.data.relayProtection}
         turnstileSiteKey={config.data.turnstileSiteKey}
         signInOrigin={config.data.signInOrigin}
         hostLogin={hostLogin}

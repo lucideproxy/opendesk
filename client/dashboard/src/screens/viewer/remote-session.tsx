@@ -67,6 +67,19 @@ export function RemoteSession(props: RemoteSessionProps) {
   const [gamepadReport, setGamepadReport] = useState<GamepadReport | null>(null);
   const [gamepadOpen, setGamepadOpen] = useState(false);
   const [sound, setSound] = useState<SoundState>({ available: false, muted: true });
+  const triedSound = useRef(false);
+  const muteKey = `opendesk.muted.${machine.id}`;
+  function followSound(next: SoundState) {
+    setSound(next);
+    if (!next.available || triedSound.current) return;
+    triedSound.current = true;
+    try {
+      if (localStorage.getItem(muteKey) === "yes") return;
+    } catch {
+      return;
+    }
+    if (next.muted) desktop.current?.setMuted(false);
+  }
   const [keyboard, setKeyboard] = useState<KeyboardState>({ open: false, modifiers: [] });
   const toolbar = useAutoHide(state.status !== "connected" || qualityOpen || gamepadOpen);
   const fullscreen = useFullscreen(stage);
@@ -132,7 +145,7 @@ export function RemoteSession(props: RemoteSessionProps) {
           onError={setProblem}
           onKeyboardChange={setKeyboard}
           onGamepadChange={setGamepadReport}
-          onSoundChange={setSound}
+          onSoundChange={followSound}
           onKeyboardRelease={() => {
             toolbar.reveal();
             exit.current?.querySelector("a")?.focus();
@@ -188,6 +201,12 @@ export function RemoteSession(props: RemoteSessionProps) {
         onMute={(muted) => {
           settle("sound-blocked");
           desktop.current?.setMuted(muted);
+          try {
+            if (muted) localStorage.setItem(muteKey, "yes");
+            else localStorage.removeItem(muteKey);
+          } catch {
+            return;
+          }
         }}
         onStats={setStatsOpen}
         onDone={focusScreen}

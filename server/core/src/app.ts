@@ -6,6 +6,7 @@ import { requireSameOrigin } from "./http/authentication.ts";
 import { limitBody } from "./http/body.ts";
 import type { AppDependencies } from "./http/dependencies.ts";
 import type { AppEnvironment } from "./http/environment.ts";
+import { rememberBrowser } from "./http/relay-protection.ts";
 import { ApiFailure } from "./http/failure.ts";
 import { authRoutes } from "./http/routes/auth.ts";
 import {
@@ -51,18 +52,20 @@ export function createApp(
   app.get("/api/health", (context) => context.json({ status: "ok" }));
   app.get("/api/config", async (context) => {
     const { name, routes } = configuration;
+    if (dependencies.relayProtection && !signInOrigin) rememberBrowser(context);
     const branding = { ...configuration.branding, logo: brandAssetUrl("logo", brandAssets) };
     const signup = await isSignupOpen(database, configuration.signup);
-    const { securityEvents, relayMinutesPerMonth } = configuration;
+    const { securityEvents, relayBudget } = configuration;
     const response: ServerConfig = {
       name,
       routes,
       signup: !signInOrigin && signup,
       ...(signInOrigin ? { signInOrigin } : challenge && { turnstileSiteKey: challenge.siteKey }),
       email: mailer !== null,
+      ...(dependencies.relayProtection && !signInOrigin && { relayProtection: true }),
       branding,
       ...(securityEvents !== "off" && { securityEvents }),
-      ...((relayMinutesPerMonth !== null || dependencies.turnUsage) && { relayMetered: true }),
+      ...((relayBudget || dependencies.turnUsage) && { relayMetered: true }),
     };
     return context.json(response);
   });

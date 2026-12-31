@@ -9,7 +9,10 @@ type Widget = {
       sitekey: string;
       action: Action;
       size: "flexible";
-      theme: "auto";
+      theme: "dark";
+      appearance: "interaction-only";
+      "before-interactive-callback": () => void;
+      "after-interactive-callback": () => void;
       "response-field": false;
       callback: (token: string) => void;
       "expired-callback": () => void;
@@ -62,6 +65,7 @@ function loadWidget() {
 export function Turnstile({ siteKey, action, onChange }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [attempt, retry] = useState(0);
+  const [interactive, setInteractive] = useState(false);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let active = true;
@@ -70,6 +74,7 @@ export function Turnstile({ siteKey, action, onChange }: Props) {
     function fail() {
       if (active) {
         onChange(null);
+        setInteractive(false);
         setFailed(true);
       }
       return true;
@@ -88,10 +93,18 @@ export function Turnstile({ siteKey, action, onChange }: Props) {
           sitekey: siteKey,
           action,
           size: "flexible",
-          theme: "auto",
+          theme: "dark",
+          appearance: "interaction-only",
+          "before-interactive-callback": () => {
+            if (active) setInteractive(true);
+          },
+          "after-interactive-callback": () => {
+            if (active) setInteractive(false);
+          },
           "response-field": false,
           callback(token) {
             if (!active) return;
+            setInteractive(false);
             setFailed(false);
             onChange({ token, action, siteKey, reset });
           },
@@ -107,8 +120,11 @@ export function Turnstile({ siteKey, action, onChange }: Props) {
     };
   }, [siteKey, action, attempt, onChange]);
   return (
-    <div>
-      <div ref={host} />
+    <div className={interactive || failed ? undefined : "contents"}>
+      <div
+        ref={host}
+        className={interactive ? "rounded-xl border border-border bg-muted/40 p-2" : "contents"}
+      />
       {failed ? (
         <div role="alert" className="text-sm">
           Verification failed.{" "}

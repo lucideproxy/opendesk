@@ -146,3 +146,24 @@ test("relay totals cache isolates accounts, keys and viewers and expires", async
   );
   expect(read).toHaveBeenCalledTimes(5);
 });
+
+const fetchConfig = (cookie = "", enabled = true) =>
+  worker.fetch(incoming(primary + "/api/config", { headers: { cookie } }), {
+    ...env,
+    RELAY_ABUSE_PROTECTION: enabled ? "on" : "off",
+  });
+
+test("only protected dashboards issue a short-lived secure relay cookie and keep it across accounts", async () => {
+  const first = await fetchConfig();
+  expect(await first.json()).toMatchObject({ relayProtection: true });
+  const cookie = first.headers.get("set-cookie") ?? "";
+  expect(cookie).toMatch(/^__Host-opendesk-relay=[a-zA-Z0-9_-]{43};/);
+  for (const flag of ["HttpOnly", "Secure", "SameSite=Strict", "Max-Age=86400", "Path=/"])
+    expect(cookie).toContain(flag);
+  const second = await fetchConfig(cookie.split(";")[0]);
+  await second.text();
+  expect(second.headers.get("set-cookie")).toBeNull();
+  const normal = await fetchConfig("", false);
+  expect(await normal.json()).not.toHaveProperty("relayProtection");
+  expect(normal.headers.get("set-cookie")).toBeNull();
+});

@@ -27,6 +27,7 @@ export default {
       ...services,
       turnstile: turnstile(environment),
       turnUsage: turnUsage(environment),
+      relayProtection: environment.RELAY_ABUSE_PROTECTION === "on",
       hub: createDurableHub(environment),
       passwords: scryptPasswords,
       mailer: createMailer(environment, services.configuration, services.log),

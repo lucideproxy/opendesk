@@ -135,22 +135,30 @@ Put `direct` first, with a relay after it for the networks that block it. That h
 
 ## Relay budgets
 
-For a limited trial, these example settings reserve at most 60 minutes per account within a 600-minute shared monthly allowance. Set real limits from your own budget.
+Limits can reset every day or every month, always at midnight UTC. For a limited trial, these example settings reserve at most 30 minutes per account within a 300-minute shared daily allowance. Set real limits from your own budget.
 
 ```dotenv
-RELAY_MINUTES_PER_MONTH=60
-RELAY_TOTAL_MINUTES_PER_MONTH=600
+RELAY_MINUTES_PER_DAY=30
+RELAY_TOTAL_MINUTES_PER_DAY=300
 RELAY_TTL_SECONDS=600
 SECURITY_EVENTS=hashed
 ```
 
-A shared limit requires a smaller per-account limit. Projects charge their owner's allowance. Reservations count against the UTC month in which they were made. Direct connections still work after a relay limit is reached. Only enable [security events](security-events.md) after choosing who can see logs and how long to keep them. The sign-in page discloses logging. Raw IP addresses require `SECURITY_EVENTS=ip`.
+For a monthly allowance use `RELAY_MINUTES_PER_MONTH` and `RELAY_TOTAL_MINUTES_PER_MONTH` instead. The server won't start with both kinds set, so clear one before you switch. Switching needs no migration, but the new allowance doesn't count time already used under the old one. A blank setting is off.
+
+A shared limit requires a smaller per-account limit. Projects charge their owner's allowance. Reservations count against the UTC day or month in which they were made, so a connection that runs past midnight uses what it already reserved before it draws on the new day, and unused time goes back to the day that paid for it. Direct connections still work after a relay limit is reached. Only enable [security events](security-events.md) after choosing who can see logs and how long to keep them. The sign-in page discloses logging. Raw IP addresses require `SECURITY_EVENTS=ip`.
 
 For public access, enable both limits. A per-account limit alone reserves Cloudflare time minute by minute, so an unsuccessful credential revocation can leave uncounted time until expiry.
 
-With both limits on, Cloudflare credentials reserve their full lifetime up front, up to ten minutes or the account limit, whichever is smaller. A successful early revocation returns unused time. A failed revocation keeps the reservation. Coturn always reserves ten minutes because issued credentials cannot be recalled. A smaller remaining allowance cannot start a coturn session. Active connections that outlast the initial reservation need additional minutes. If a renewal runs late, elapsed time in the current month still counts. The panel can show more than the configured limit after an interruption.
+With both limits on, Cloudflare credentials reserve their full lifetime up front, up to ten minutes or the account limit, whichever is smaller. A successful early revocation returns unused time. A failed revocation keeps the reservation. Coturn always reserves ten minutes because issued credentials cannot be recalled. A smaller remaining allowance cannot start a coturn session. Active connections that outlast the initial reservation need additional minutes. If a renewal runs late, elapsed time in the current day or month still counts. The panel can show more than the configured limit after an interruption.
 
-**Settings → Relay usage** shows used and reserved time for the account. **Stats** in the viewer shows the bytes this browser counted in the current session, including direct traffic and reconnects. For provider traffic use [Cloudflare TURN analytics](https://developers.cloudflare.com/realtime/turn/analytics/) grouped by `keyId` and `customIdentifier` with `ingressBytes` and `egressBytes`. Keep analytics credentials on the operator side. For your own relays, measure transfer at each relay and apply [coturn capacity and allocation limits](https://github.com/coturn/coturn/blob/master/examples/etc/turnserver.conf). Time limits cannot guarantee a byte limit or a maximum invoice.
+**Settings → Relay usage** shows used and reserved time for the account, and with a daily limit the UTC day and when it resets. **Stats** in the viewer shows the bytes this browser counted in the current session, including direct traffic and reconnects. For provider traffic use [Cloudflare TURN analytics](https://developers.cloudflare.com/realtime/turn/analytics/) grouped by `keyId` and `customIdentifier` with `ingressBytes` and `egressBytes`. Keep analytics credentials on the operator side. For your own relays, measure transfer at each relay and apply [coturn capacity and allocation limits](https://github.com/coturn/coturn/blob/master/examples/etc/turnserver.conf). Time limits cannot guarantee a byte limit or a maximum invoice.
+
+### Limiting repeat signups and relay use on a public Worker
+
+With a relay budget set, `RELAY_ABUSE_PROTECTION=on` also checks the same allowance against a first-party browser cookie and the viewer’s public IPv4 address or IPv6 /64. People sharing a public address can share a limit. These are extra checks on the same reservation, so the shared total counts the time once. The cookie lasts 24 hours and is independent of the account session. The server stores keyed hashes for the checks. Direct connections do not reserve time.
+
+The protected dashboard loads FingerprintJS locally when submitting a signup. It sends an origin- and day-specific digest to throttle repeat attempts. The fingerprint is optional and never authorizes a connection. Clearing cookies and changing networks can defeat device matching. Keep the server-wide allowance as a backstop.
 
 ### Cloudflare relay traffic
 

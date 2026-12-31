@@ -3,7 +3,9 @@ import type { Database } from "../database/database.ts";
 import { relayLeases } from "../database/schema.ts";
 
 export type RelayLease = typeof relayLeases.$inferSelect;
-export type NewRelayLease = Omit<RelayLease, "revocation" | "endedAt">;
+export type NewRelayLease = Omit<RelayLease, "revocation" | "endedAt" | "guardKeys"> & {
+  guardKeys?: string[] | undefined;
+};
 export type RelayLeaseStore = {
   open(lease: NewRelayLease, machineLimit: number): Promise<boolean>;
   setRevocation(id: string, revocation: string | null): Promise<void>;
@@ -16,11 +18,11 @@ export type RelayLeaseStore = {
 
 export function createRelayLeaseStore(database: Database): RelayLeaseStore {
   return {
-    async open({ id, machineId, accountHash, route, startedAt, dueAt }, machineLimit) {
+    async open({ id, machineId, accountHash, route, startedAt, dueAt, guardKeys }, machineLimit) {
       const opened = await database
         .insert(relayLeases)
         .select(
-          sql`select ${id}, ${machineId}, ${accountHash}, ${route}, null, ${startedAt}, null, ${dueAt}
+          sql`select ${id}, ${machineId}, ${accountHash}, ${route}, null, ${startedAt}, null, ${dueAt}, ${guardKeys?.length ? JSON.stringify(guardKeys) : null}
             where (select count(*) from ${relayLeases}
               where ${relayLeases.machineId} = ${machineId}
                 and (${relayLeases.endedAt} is null or ${relayLeases.route} = ${route})

@@ -89,8 +89,8 @@ export function DownloadPage({ site }: { site: SiteConfig }) {
         <section className="start-host">
           <h2 id="server">Choose your server</h2>
           <p>
-            OpenDesk suggests <strong>opendesk.rip</strong> for existing accounts. To use{" "}
-            <a href="/docs/self-hosting">your own server</a>, enter its HTTPS address before
+            Sign in or <a href="/machines">create an account</a> on <strong>opendesk.rip</strong>.
+            To use <a href="/docs/self-hosting">your own server</a>, enter its HTTPS address before
             connecting. Sign in there and approve the computer. Then open the same server in your
             browser and <a href="/docs/setup#the-host-app">connect</a>.
           </p>

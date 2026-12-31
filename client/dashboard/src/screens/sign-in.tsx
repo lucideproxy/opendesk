@@ -13,6 +13,7 @@ import { TextField } from "../components/text-field.tsx";
 import { Turnstile, type Proof } from "../components/turnstile.tsx";
 import { UserFacingError } from "../lib/errors.ts";
 import { formText } from "../lib/form-text.ts";
+import { signupCheck } from "../lib/signup-check.ts";
 import { useTask } from "../lib/use-task.ts";
 import { CheckEmail } from "./check-email.tsx";
 import { ForgotPassword, requestReset } from "./forgot-password.tsx";
@@ -30,6 +31,7 @@ type SignInProps = {
   turnstileSiteKey?: ServerConfig["turnstileSiteKey"];
   signInOrigin?: ServerConfig["signInOrigin"];
   hostLogin?: string;
+  relayProtection?: boolean | undefined;
   signupAllowed: boolean;
   sendsEmail: boolean;
   onSignupChanged: () => Promise<void>;
@@ -43,6 +45,7 @@ export function SignIn({
   turnstileSiteKey,
   signInOrigin,
   hostLogin,
+  relayProtection,
   signupAllowed,
   sendsEmail,
   onSignupChanged,
@@ -95,7 +98,8 @@ export function SignIn({
 
   async function createAccount(account: { email: string; password: string; name: string }) {
     try {
-      await expectAuth(auth.signUp.email(account, options));
+      const check = relayProtection ? await signupCheck() : {};
+      await expectAuth(auth.signUp.email(account, { headers: { ...options.headers, ...check } }));
     } catch (cause) {
       if ((await getServerConfig()).signup) throw cause;
       setStep({ name: "sign-in" });
@@ -158,6 +162,12 @@ export function SignIn({
             minLength={creating ? MIN_PASSWORD_LENGTH : 1}
             required
           />
+          {relayProtection && creating ? (
+            <p className="text-muted-foreground text-xs leading-relaxed">
+              Relay limits are shared across accounts on this browser or network. To slow repeat
+              signups, we check a daily browser fingerprint on this site.
+            </p>
+          ) : null}
           {securityEvents ? (
             <p className="text-muted-foreground text-sm">
               {securityEvents === "ip"

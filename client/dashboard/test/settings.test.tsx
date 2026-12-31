@@ -218,8 +218,30 @@ test("relay usage shows the account reservation and limit in minutes", async () 
   await render(<RelayUsage userId="owner" />);
   await see("10 min 22 s of 25 min");
   expect(text()).toContain("UTC");
+  expect(text()).not.toContain("Resets");
   expect(calls[0]?.headers.get("x-opendesk-expected-user")).toBe("owner");
   expect(document.querySelector("progress")?.value).toBe(622);
+});
+
+test("a daily relay allowance shows its UTC day and reset time", async () => {
+  const { RelayUsage } = await import("../src/screens/settings/relay-usage.tsx");
+  serve({
+    "GET /api/usage": () =>
+      json({
+        month: "2026-12",
+        day: "2026-12-31",
+        resetsAt: "2027-01-01T00:00:00.000Z",
+        reservedSeconds: 600,
+        limitSeconds: 1800,
+        cloudflare: null,
+      }),
+  });
+  await render(<RelayUsage userId="owner" />);
+  await see("10 min of 30 min");
+  expect(text()).toContain("31");
+  expect(text()).toContain("2026 (UTC)");
+  expect(text()).toMatch(/Resets .*1.*UTC/);
+  expect(text()).toContain("Cloudflare relay data is temporarily unavailable.");
 });
 
 test("relay bytes can be reported without enforcing a time allowance", async () => {

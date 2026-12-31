@@ -103,7 +103,7 @@ session.updateSettings({ maxFps: 120, maxKbps: 50_000 });
 
 ## Sound
 
-A computer sends its sound only when someone allowed it there and the viewer turns it on. Every session starts muted.
+A computer sends its sound only when someone allowed it there and the viewer turns it on. The SDK starts muted. The OpenDesk dashboard requests playback automatically for hosts sharing sound unless you muted that computer.
 
 ```ts
 soundButton.addEventListener("click", () => session.setMuted(!session.sound.muted));

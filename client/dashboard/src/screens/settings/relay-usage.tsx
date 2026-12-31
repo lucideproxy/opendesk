@@ -12,6 +12,17 @@ function duration(seconds: number): string {
   return minutes ? `${minutes} min ${remaining} s` : `${remaining} s`;
 }
 
+function resetTime(resetsAt: string): string {
+  return new Date(resetsAt).toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "UTC",
+    timeZoneName: "short",
+  });
+}
+
 export function RelayUsage({ userId }: { userId: string }) {
   const load = useCallback(
     () => request<RelayAllowance>("GET", "/api/usage", { expectedUserId: userId }),
@@ -25,8 +36,9 @@ export function RelayUsage({ userId }: { userId: string }) {
       </Section>
     );
   if (!data || (data.limitSeconds === null && data.cloudflare === undefined)) return null;
-  const { month, reservedSeconds, limitSeconds } = data;
-  const label = new Date(`${month}-01T00:00:00Z`).toLocaleDateString(undefined, {
+  const { month, day, resetsAt, reservedSeconds, limitSeconds } = data;
+  const label = new Date(`${day ?? `${month}-01`}T00:00:00Z`).toLocaleDateString(undefined, {
+    ...(day !== undefined && { day: "numeric" }),
     month: "long",
     year: "numeric",
     timeZone: "UTC",
@@ -47,6 +59,7 @@ export function RelayUsage({ userId }: { userId: string }) {
             max={limitSeconds}
             value={Math.min(reservedSeconds, limitSeconds)}
           />
+          {resetsAt !== undefined ? <p className="text-sm">Resets {resetTime(resetsAt)}</p> : null}
           <p className="text-muted-foreground text-sm">
             Includes time reserved for relay connections across your account and projects. Direct
             connections use no relay time.

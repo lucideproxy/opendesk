@@ -571,24 +571,39 @@ describe("viewer", () => {
     expect(statsText()).toContain("Data sent346 MB 345,600,000 bytes");
   });
 
-  test("offers sound only when the computer shares it, and starts muted", async () => {
+  test("tries sound when the computer shares it and remembers an explicit mute", async () => {
     const session = await openViewer();
     await emit("state", connected);
     expect(text()).not.toContain("Sound");
     await emit("sound", { available: true, muted: true });
-    expect(button("Sound").getAttribute("aria-pressed")).toBe("false");
-    await pointerClick(button("Sound"));
     expect(session.sound.muted).toBe(false);
     expect(button("Sound").getAttribute("aria-pressed")).toBe("true");
+    await pointerClick(button("Sound"));
     expect(document.activeElement).toBe(surface());
-    await click(button("Sound"));
     expect(session.sound.muted).toBe(true);
+    expect(localStorage.getItem(`opendesk.muted.${studio.id}`)).toBe("yes");
+    await emit("sound", { available: false, muted: true });
+    await emit("sound", { available: true, muted: true });
+    expect(session.sound.muted).toBe(true);
+  });
+
+  test("leaves a previously muted machine silent until manually unmuted", async () => {
+    localStorage.setItem(`opendesk.muted.${studio.id}`, "yes");
+    const session = await openViewer();
+    await emit("state", connected);
+    await emit("sound", { available: true, muted: true });
+    expect(session.sound.muted).toBe(true);
+    await click(button("Sound"));
+    expect(session.sound.muted).toBe(false);
+    expect(localStorage.getItem(`opendesk.muted.${studio.id}`)).toBeNull();
   });
 
   test("says that the browser held the sound back until it is switched again", async () => {
     await openViewer();
     await emit("state", connected);
     await emit("sound", { available: true, muted: true });
+    await emit("sound", { available: true, muted: true });
+    expect(button("Sound").getAttribute("aria-pressed")).toBe("false");
     await emit("error", new OpenDeskError("sound-blocked", "The browser did not start it"));
     await see("The browser held the sound back.");
     await click(button("Sound"));

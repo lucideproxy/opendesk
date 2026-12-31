@@ -1,6 +1,22 @@
 export type RelayUsage = {
   readonly reserveCredentialLifetime?: boolean;
-  reserve(accountHash: string, seconds: number, at: Date): Promise<boolean>;
-  recordOverdue(accountHash: string, seconds: number, at: Date): Promise<void>;
-  giveBack(accountHash: string, seconds: number, at: Date): Promise<void>;
+  periodStart(at: Date): number;
+  reserve(
+    accountHash: string,
+    seconds: number,
+    at: Date,
+    guardKeys?: string[] | null,
+  ): Promise<boolean>;
+  recordOverdue(
+    accountHash: string,
+    seconds: number,
+    at: Date,
+    guardKeys?: string[] | null,
+  ): Promise<void>;
+  giveBack(
+    accountHash: string,
+    seconds: number,
+    at: Date,
+    guardKeys?: string[] | null,
+  ): Promise<void>;
 };

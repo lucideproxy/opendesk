@@ -1,7 +1,8 @@
 import type { RelayAllowance } from "@opendesk/protocol";
 import { Hono } from "hono";
 import type { Auth } from "../../auth/auth.ts";
-import { monthOf, reservedSeconds } from "../../store/relay-usage.ts";
+import { dayOf, monthOf, nextDayStart, periodKey } from "../../ice/relay-period.ts";
+import { reservedSeconds } from "../../store/relay-usage.ts";
 import { identifyUser } from "../../support/security-events.ts";
 import { requireUser } from "../authentication.ts";
 import type { AppDependencies } from "../dependencies.ts";
@@ -14,13 +15,14 @@ export function usageRoutes(dependencies: AppDependencies, auth: Auth) {
   routes.get("/", async (context) => {
     const { accountHash, userHash } = await identifyUser(context.get("userId"));
     const now = clock.now();
-    const month = monthOf(now);
-    const minutes = configuration.relayMinutesPerMonth;
+    const { relayBudget } = configuration;
+    const period = relayBudget?.period ?? "month";
     const allowance: RelayAllowance = {
-      month,
+      month: monthOf(now),
+      ...(period === "day" && { day: dayOf(now), resetsAt: nextDayStart(now).toISOString() }),
       ...(dependencies.turnUsage && { cloudflare: await dependencies.turnUsage(userHash, now) }),
-      reservedSeconds: await reservedSeconds(database, accountHash, month),
-      limitSeconds: minutes === null ? null : minutes * 60,
+      reservedSeconds: await reservedSeconds(database, accountHash, periodKey(period, now)),
+      limitSeconds: relayBudget?.accountSeconds ?? null,
     };
     return context.json(allowance);
   });

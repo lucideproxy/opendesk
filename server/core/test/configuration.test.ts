@@ -32,26 +32,71 @@ describe("configuration", () => {
       coturn: null,
       stunUrls: ["stun:stun.cloudflare.com:3478"],
       relayTtlSeconds: 86_400,
-      relayMinutesPerMonth: null,
-      relayTotalMinutesPerMonth: null,
+      relayBudget: null,
       securityEvents: "off",
     });
   });
 
-  test("a shared budget requires a smaller personal limit and caps the initial reservation", () => {
-    const shared = { ...required, RELAY_TOTAL_MINUTES_PER_MONTH: "100" };
-    expect(() => readConfiguration(shared)).toThrow("RELAY_MINUTES_PER_MONTH");
-    expect(() => readConfiguration({ ...shared, RELAY_MINUTES_PER_MONTH: "100" })).toThrow(
-      "RELAY_MINUTES_PER_MONTH",
-    );
-    const settings = { ...shared, RELAY_MINUTES_PER_MONTH: "20" };
-    expect(readConfiguration(settings).relayTtlSeconds).toBe(600);
-    expect(readConfiguration({ ...shared, RELAY_MINUTES_PER_MONTH: "5" }).relayTtlSeconds).toBe(
-      300,
-    );
-    expect(() => readConfiguration({ ...settings, RELAY_TTL_SECONDS: "601" })).toThrow(
-      "RELAY_TTL_SECONDS",
-    );
+  for (const [unit, period] of [
+    ["DAY", "day"],
+    ["MONTH", "month"],
+  ] as const) {
+    const personal = `RELAY_MINUTES_PER_${unit}`;
+    const total = `RELAY_TOTAL_MINUTES_PER_${unit}`;
+
+    test(`a shared budget per ${period} requires a smaller personal limit and caps the initial reservation`, () => {
+      const shared = { ...required, [total]: "100" };
+      expect(() => readConfiguration(shared)).toThrow(personal);
+      expect(() => readConfiguration({ ...shared, [personal]: "100" })).toThrow(personal);
+      const settings = { ...shared, [personal]: "20" };
+      const configuration = readConfiguration(settings);
+      expect(configuration.relayBudget).toEqual({
+        period,
+        accountSeconds: 1200,
+        totalSeconds: 6000,
+      });
+      expect(configuration.relayTtlSeconds).toBe(600);
+      expect(readConfiguration({ ...shared, [personal]: "5" }).relayTtlSeconds).toBe(300);
+      expect(() => readConfiguration({ ...settings, RELAY_TTL_SECONDS: "601" })).toThrow(
+        "RELAY_TTL_SECONDS",
+      );
+    });
+
+    test(`a personal limit per ${period} works alone and blank settings stay off`, () => {
+      const configuration = readConfiguration({
+        ...required,
+        RELAY_MINUTES_PER_DAY: "",
+        RELAY_TOTAL_MINUTES_PER_DAY: "",
+        RELAY_MINUTES_PER_MONTH: "",
+        RELAY_TOTAL_MINUTES_PER_MONTH: "",
+        [personal]: "15",
+      });
+      expect(configuration.relayBudget).toEqual({
+        period,
+        accountSeconds: 900,
+        totalSeconds: null,
+      });
+      expect(configuration.relayTtlSeconds).toBe(86_400);
+    });
+  }
+
+  test("daily and monthly relay limits cannot be combined", () => {
+    const daily = { RELAY_MINUTES_PER_DAY: "10", RELAY_TOTAL_MINUTES_PER_DAY: "20" };
+    const monthly = { RELAY_MINUTES_PER_MONTH: "10", RELAY_TOTAL_MINUTES_PER_MONTH: "20" };
+    for (const mixed of [
+      { ...daily, ...monthly },
+      { ...daily, RELAY_MINUTES_PER_MONTH: "10" },
+      { RELAY_MINUTES_PER_DAY: "10", ...monthly },
+    ]) {
+      expect(() => readConfiguration({ ...required, ...mixed })).toThrow("not both");
+    }
+    expect(() =>
+      readConfiguration({
+        ...required,
+        RELAY_MINUTES_PER_DAY: "10",
+        RELAY_TOTAL_MINUTES_PER_MONTH: "20",
+      }),
+    ).toThrow("RELAY_MINUTES_PER_MONTH");
   });
 
   test("keeps the listed route order and drops routes without settings", () => {

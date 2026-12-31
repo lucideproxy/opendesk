@@ -1,6 +1,11 @@
 import type { FormFactor } from "@opendesk/protocol";
 
-export type ViewerSession = { id: string; attempt: number; leaseId: string | null };
+export type ViewerSession = {
+  id: string;
+  attempt: number;
+  leaseId: string | null;
+  project?: boolean;
+};
 
 type PeerBase = { id: string; machineId: string; ready: boolean; pingedAt: number };
 export type HostPeer = PeerBase & {
@@ -15,6 +20,7 @@ export type ViewerPeer = PeerBase & {
   userHash: string;
   accountHash: string;
   address?: string;
+  guardKeys?: string[];
   sessions: ViewerSession[];
 };
 export type Peer = HostPeer | ViewerPeer;
