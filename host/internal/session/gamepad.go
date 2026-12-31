@@ -101,10 +101,13 @@ func (g *remoteGamepad) run(ctx context.Context) {
 		case <-g.changed:
 		case <-timer.C:
 		}
+		if ctx.Err() != nil {
+			return
+		}
 		if wish := g.takeWish(); wish != nil {
 			g.choose(ctx, wish.Layout)
 		}
-		timer.Reset(g.apply(g.current()))
+		timer.Reset(g.apply(ctx, g.current()))
 	}
 }
 
@@ -158,12 +161,12 @@ func (g *remoteGamepad) answer(layout protocol.GamepadLayout, status protocol.Ga
 	g.tell(protocol.GamepadStatus{Layout: layout, Status: status})
 }
 
-func (g *remoteGamepad) apply(state gamepad.State) time.Duration {
-	if g.controller == nil {
+func (g *remoteGamepad) apply(ctx context.Context, state gamepad.State) time.Duration {
+	if g.controller == nil || ctx.Err() != nil {
 		return gamepadIdle
 	}
 	if g.applied == nil || *g.applied != state {
-		if err := g.controller.Update(state); err != nil {
+		if err := g.controller.Update(ctx, state); err != nil {
 			return g.retry(err)
 		}
 		g.applied, g.failingSince = &state, time.Time{}

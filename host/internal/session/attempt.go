@@ -61,13 +61,13 @@ type attempt struct {
 	candidates  int
 	inputDenied atomic.Bool
 
-	ctx      context.Context
-	cancel   context.CancelFunc
-	tasks    sync.WaitGroup
-	sounds   sync.WaitGroup
-	previous <-chan struct{}
-	idle     chan struct{}
-	finished chan struct{}
+	ctx         context.Context
+	cancel      context.CancelFunc
+	tasks       sync.WaitGroup
+	peripherals sync.WaitGroup
+	previous    <-chan struct{}
+	idle        chan struct{}
+	finished    chan struct{}
 }
 
 func newAttempt(config Config, request protocol.SessionRequest, viewer viewer) (*attempt, error) {
@@ -330,6 +330,6 @@ func (a *attempt) close() {
 		if err := a.peer.Close(); err != nil {
 			a.log.Debug("could not close the peer connection", "error", err)
 		}
-		a.sounds.Wait()
+		a.peripherals.Wait()
 	}()
 }

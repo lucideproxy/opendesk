@@ -6,6 +6,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
+	"runtime"
 	"sync"
 	"time"
 
@@ -18,6 +20,7 @@ const waitSlice = 10 * time.Millisecond
 
 type bus struct {
 	lock       sync.Mutex
+	retiring   bool
 	device     windows.Handle
 	finished   windows.Handle
 	overlapped windows.Overlapped
@@ -44,11 +47,17 @@ func openBus(path string) (*bus, error) {
 func (b *bus) Send(ctx context.Context, command uint32, request []byte) error {
 	b.lock.Lock()
 	defer b.lock.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if b.retiring {
+		return errors.New("the controller driver is closing")
+	}
 	b.overlapped = windows.Overlapped{HEvent: b.finished}
 	var returned uint32
 	err := windows.DeviceIoControl(b.device, command, &request[0], uint32(len(request)), nil, 0, &returned, &b.overlapped)
 	if errors.Is(err, windows.ERROR_IO_PENDING) {
-		err = b.wait(ctx)
+		err = b.wait(ctx, request)
 	}
 	if errors.Is(err, windows.ERROR_INVALID_PARAMETER) {
 		return fmt.Errorf("%w: %w", vigem.ErrInvalidParameter, err)
@@ -56,7 +65,7 @@ func (b *bus) Send(ctx context.Context, command uint32, request []byte) error {
 	return err
 }
 
-func (b *bus) wait(ctx context.Context) error {
+func (b *bus) wait(ctx context.Context, request []byte) error {
 	var interrupted error
 	for interrupted == nil {
 		event, err := windows.WaitForSingleObject(b.finished, uint32(waitSlice.Milliseconds()))
@@ -69,20 +78,42 @@ func (b *bus) wait(ctx context.Context) error {
 		}
 	}
 	if interrupted != nil {
-		if err := windows.CancelIoEx(b.device, &b.overlapped); err != nil && !errors.Is(err, windows.ERROR_NOT_FOUND) {
-			interrupted = errors.Join(interrupted, fmt.Errorf("cancel a controller request: %w", err))
-		}
-	}
-	var returned uint32
-	err := windows.GetOverlappedResult(b.device, &b.overlapped, &returned, true)
-	if interrupted != nil && err != nil {
+		b.retiring = true
+		go b.retire(request)
 		return interrupted
 	}
+	var returned uint32
+	err := windows.GetOverlappedResult(b.device, &b.overlapped, &returned, false)
+	runtime.KeepAlive(request)
 	return err
+}
+
+func (b *bus) retire(request []byte) {
+	err := windows.CancelIoEx(b.device, &b.overlapped)
+	if err != nil && !errors.Is(err, windows.ERROR_NOT_FOUND) {
+		slog.Warn("could not cancel a controller request", "error", err)
+	}
+	var returned uint32
+	err = windows.GetOverlappedResult(b.device, &b.overlapped, &returned, true)
+	runtime.KeepAlive(request)
+	if err != nil && !errors.Is(err, windows.ERROR_OPERATION_ABORTED) {
+		slog.Debug("the last controller request failed", "error", err)
+	}
+	if err := b.release(); err != nil {
+		slog.Warn("could not close the controller driver", "error", err)
+	}
 }
 
 func (b *bus) Close() error {
 	b.lock.Lock()
 	defer b.lock.Unlock()
+	if b.retiring {
+		return nil
+	}
+	b.retiring = true
+	return b.release()
+}
+
+func (b *bus) release() error {
 	return errors.Join(windows.CloseHandle(b.device), windows.CloseHandle(b.finished))
 }

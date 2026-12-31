@@ -24,7 +24,7 @@ type fakeGamepad struct {
 	closed bool
 }
 
-func (f *fakeGamepad) Update(state gamepad.State) error {
+func (f *fakeGamepad) Update(_ context.Context, state gamepad.State) error {
 	f.lock.Lock()
 	defer f.lock.Unlock()
 	if f.err != nil {

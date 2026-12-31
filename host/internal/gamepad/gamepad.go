@@ -46,7 +46,7 @@ type State struct {
 }
 
 type Controller interface {
-	Update(state State) error
+	Update(ctx context.Context, state State) error
 	Close() error
 }
 

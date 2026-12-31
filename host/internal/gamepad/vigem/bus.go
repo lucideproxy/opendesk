@@ -83,9 +83,12 @@ func (c *controller) takeSlot(ctx context.Context, target uint32) error {
 	return errNoSlot
 }
 
-func (c *controller) Update(state gamepad.State) error {
+func (c *controller) Update(ctx context.Context, state gamepad.State) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	request := append(words(c.slot), c.report(state)...)
-	if err := send(context.Background(), c.bus, commandTimeout, c.command, request); err != nil {
+	if err := send(ctx, c.bus, commandTimeout, c.command, request); err != nil {
 		return fmt.Errorf("update the virtual controller: %w", err)
 	}
 	return nil

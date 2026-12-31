@@ -48,6 +48,23 @@ const (
 	unplugSecond   = "2aa008 0800000002000000"
 )
 
+func TestCancelledSessionCannotSendInput(t *testing.T) {
+	bus := &fakeBus{}
+	controller, err := PlugIn(t.Context(), bus, gamepad.Xbox)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := controller.Update(ctx, gamepad.State{Buttons: gamepad.ButtonSouth}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("unexpected result after cancellation: %v", err)
+	}
+	if err := controller.Close(); err != nil {
+		t.Fatal(err)
+	}
+	bus.expect(t, plugFirstXbox, waitFirst, unplugFirst)
+}
+
 func TestAnXboxControllerTakesTheFirstFreeSlot(t *testing.T) {
 	bus := &fakeBus{refuses: map[string]error{plugFirstXbox: fmt.Errorf("taken: %w", ErrInvalidParameter)}}
 	controller, err := PlugIn(t.Context(), bus, gamepad.Xbox)
@@ -56,7 +73,7 @@ func TestAnXboxControllerTakesTheFirstFreeSlot(t *testing.T) {
 	}
 	bus.expect(t, plugFirstXbox, plugSecondXbox, waitSecond)
 	state := gamepad.State{Buttons: gamepad.ButtonSouth, LeftTrigger: 255, LeftX: 32767, LeftY: -32767}
-	if err := controller.Update(state); err != nil {
+	if err := controller.Update(t.Context(), state); err != nil {
 		t.Fatal(err)
 	}
 	bus.expect(t, "2aa808 14000000020000000010ff00ff7fff7f00000000")
@@ -76,7 +93,7 @@ func TestAPlayStationControllerSendsItsOwnReport(t *testing.T) {
 		t.Fatal(err)
 	}
 	bus.expect(t, "2aa004 10000000010000000200000000000000", waitFirst)
-	if err := controller.Update(gamepad.State{}); err != nil {
+	if err := controller.Update(t.Context(), gamepad.State{}); err != nil {
 		t.Fatal(err)
 	}
 	bus.expect(t, "2aa80c 140000000100000080808080080000000000"+"0000")
