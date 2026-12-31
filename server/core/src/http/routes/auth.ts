@@ -39,6 +39,7 @@ export function authRoutes(dependencies: AppDependencies, auth: Auth, events: Se
   }
   routes.get("/get-session", (context) => auth.handle(context.req.raw));
   routes.use("/sign-out", keepOtherUserSignedIn(auth));
+  routes.use("/change-password", keepOtherUserSignedIn(auth));
   for (const path of [...PASSWORD_PATHS, ...MAIL_PATHS, "/sign-out"]) {
     routes.post(path, (context) => auth.handle(context.req.raw));
   }

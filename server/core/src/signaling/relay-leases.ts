@@ -167,7 +167,9 @@ export class RelayLeases {
         await provider.revoke(revocation);
       } catch (error) {
         this.#report("revoking relay credentials failed", route, error);
-        await relayLeases.setDue(id, now + Math.max(RETRY_MS, now - (lease.endedAt ?? now)));
+        const pause = Math.min(5 * RETRY_MS, Math.max(RETRY_MS, now - (lease.endedAt ?? now)));
+        const expiry = lease.startedAt + provider.lifetimeSeconds * 1000;
+        await relayLeases.setDue(id, Math.min(expiry, now + pause));
         await this.scheduleNext(machineId);
         return false;
       }

@@ -38,6 +38,7 @@ export const expectedUserSection: Section = ({ describe, test }, server) => {
           ["DELETE", `${path}/sessions`, undefined],
           ["DELETE", path, undefined],
           ["GET", "/api/usage", undefined],
+          ["POST", "/api/auth/change-password", {}],
           ["GET", "/api/devices", undefined],
         ] as const) {
           const reply = await owner.client.request(method, target, { headers, body });

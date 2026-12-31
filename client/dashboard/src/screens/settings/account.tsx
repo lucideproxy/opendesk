@@ -10,7 +10,15 @@ import { formText } from "../../lib/form-text.ts";
 import { useTask } from "../../lib/use-task.ts";
 import { Section } from "./section.tsx";
 
-function PasswordDialog({ onClose, onChanged }: { onClose: () => void; onChanged: () => void }) {
+function PasswordDialog({
+  userId,
+  onClose,
+  onChanged,
+}: {
+  userId: string;
+  onClose: () => void;
+  onChanged: () => void;
+}) {
   const task = useTask();
 
   function submit(form: FormData) {
@@ -20,6 +28,7 @@ function PasswordDialog({ onClose, onChanged }: { onClose: () => void; onChanged
           currentPassword: formText(form, "current"),
           newPassword: formText(form, "next"),
           revokeOtherSessions: true,
+          fetchOptions: { headers: { "x-opendesk-expected-user": userId } },
         }),
       );
       onChanged();
@@ -60,7 +69,7 @@ function PasswordDialog({ onClose, onChanged }: { onClose: () => void; onChanged
   );
 }
 
-export function Account({ email }: { email: string }) {
+export function Account({ email, userId }: { email: string; userId: string }) {
   const [changing, setChanging] = useState(false);
   const [changed, setChanged] = useState(false);
 
@@ -76,7 +85,11 @@ export function Account({ email }: { email: string }) {
       <p className="wrap-anywhere text-muted-foreground">{email}</p>
       {changed ? <p role="status">Password changed</p> : null}
       {changing ? (
-        <PasswordDialog onClose={() => setChanging(false)} onChanged={() => setChanged(true)} />
+        <PasswordDialog
+          userId={userId}
+          onClose={() => setChanging(false)}
+          onChanged={() => setChanged(true)}
+        />
       ) : null}
     </Section>
   );

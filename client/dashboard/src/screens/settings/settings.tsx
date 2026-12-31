@@ -15,7 +15,7 @@ type SettingsProps = {
 export function Settings({ relayMetered, login, email, onSignOut }: SettingsProps) {
   return (
     <Page title="Settings">
-      <Account email={email} />
+      <Account userId={login.userId} email={email} />
       {relayMetered ? <RelayUsage userId={login.userId} /> : null}
       <Devices login={login} onSignOut={onSignOut} />
       <Projects userId={login.userId} />

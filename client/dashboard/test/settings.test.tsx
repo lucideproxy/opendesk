@@ -112,7 +112,7 @@ describe("signed-in browsers", () => {
 
 async function changePassword(answer: () => Response | Promise<Response>) {
   const calls = serve({ "POST /api/auth/change-password": answer });
-  await render(<Account email="robin@example.com" />);
+  await render(<Account userId="user-1" email="robin@example.com" />);
   await click(button("Change password"));
   await type(field("Current password"), "old-test-password");
   await type(field("New password"), "new-test-password");
@@ -125,6 +125,9 @@ describe("changing the password", () => {
     const calls = await changePassword(() => json({ token: null }));
     await see("Password changed");
     expect(text()).not.toContain("Current password");
+    expect(
+      calls.find((call) => call.method === "POST")?.headers.get("x-opendesk-expected-user"),
+    ).toBe("user-1");
     expect(calls.find((call) => call.method === "POST")?.body).toEqual({
       currentPassword: "old-test-password",
       newPassword: "new-test-password",

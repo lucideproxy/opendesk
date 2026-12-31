@@ -34,7 +34,7 @@ test("repository section links point at headings in the linked guides", async ()
   ];
   expect(sections).toContain("docs/setup.md#hosted-on-cloudflare");
   for (const section of sections) {
-    const [file = "", anchor] = section.split("#");
+    const [file = "", anchor = ""] = section.split("#");
     const guide = await Bun.file(resolve(repository, file)).text();
     const headings = [...guide.matchAll(/^#+ (.+)$/gm)].map(([, title = ""]) =>
       title.toLowerCase().replaceAll(" ", "-"),

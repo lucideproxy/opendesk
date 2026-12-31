@@ -19,6 +19,17 @@ test("the memory limiter counts per rule and key and resets each minute", async 
   expect(await limiter.consume("sign-in", "a")).toBe(true);
 });
 
+test("a burst spanning the clock minute still counts as one sign-in window", async () => {
+  const clock = createTestClock(59_900);
+  const limiter = createMemoryRateLimiter(clock);
+  for (let i = 0; i < RATE_LIMITS["sign-in"]; i += 1)
+    expect(await limiter.consume("sign-in", "a")).toBe(true);
+  clock.advance(200);
+  expect(await limiter.consume("sign-in", "a")).toBe(false);
+  clock.advance(59_800);
+  expect(await limiter.consume("sign-in", "a")).toBe(true);
+});
+
 test("addresses in one IPv6 network share a bucket", () => {
   expect(addressBucket("2001:db8:1:2:aaaa::1")).toBe("2001:db8:1:2::/64");
   expect(addressBucket("2001:0db8:0001:0002::ffff")).toBe("2001:db8:1:2::/64");
