@@ -1,8 +1,16 @@
 # Self-hosting OpenDesk
 
-You run one server with Docker Compose. It serves the dashboard, the API and signaling behind Caddy, which gets HTTPS certificates for you, and it can run coturn next to them as your own relay. Video and input never pass through the OpenDesk server itself, only through a relay if the route you pick uses one.
+For public access, you can run one server with Docker Compose. It serves the dashboard, the API and signaling behind Caddy, which gets HTTPS certificates for you, and it can run coturn next to them as your own relay. Video and input never pass through the OpenDesk server itself, only through a relay if the route you pick uses one.
 
-## What you need
+## Try a portable server with Bun
+
+Run `bun install` and `bun scripts/build-selfhost.ts` from the repository root. The script prints a fresh folder in `build/` containing the server, dashboard, database migrations, setup utility and guides. You can copy that folder to another computer running Bun 1.4.4. It needs no workspace dependencies.
+
+From that folder, run `bun configure.mjs` once to generate a private secret and local settings, then `bun opendesk.mjs`. Open [the local dashboard](http://127.0.0.1:8080) and create the first account. Running setup again leaves your existing settings intact. Keep `.env` and `data/` private and back them up. Only distribute a fresh build folder.
+
+This starts on loopback with direct connections only. To connect other machines, use [a reverse proxy](#behind-your-own-reverse-proxy) and the external HTTPS origin. The [branding settings](#your-own-name-logo-and-links) also work in the portable folder. For custom routes or a different dashboard, see [the server API](custom-server.md).
+
+## What you need for Docker Compose
 
 - A Linux server with a public IP address, Docker and the Compose plugin. coturn uses host networking, so Docker Desktop isn't a supported place to run it.
 - A domain name, such as `desk.example.com`.
