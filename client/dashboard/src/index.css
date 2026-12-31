@@ -100,7 +100,7 @@
 @layer components {
   .history {
     --line-strong: var(--border);
-    --accent-600: #4421c9;
+    --accent-600: var(--brand-deep, #4421c9);
     --accent-400: var(--brand);
     --accent-50: var(--foreground);
     @apply relative h-9 overflow-hidden;

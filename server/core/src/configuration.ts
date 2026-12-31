@@ -1,11 +1,14 @@
 import {
+  type Branding,
   DEFAULT_ROUTE_TIMEOUT_MS,
   DEFAULT_ROUTES,
+  HexColor,
   MachineName,
   MAX_ICE_URLS,
   Route,
 } from "@opendesk/protocol";
 import * as v from "valibot";
+import { isContactLink, isPublicLink, resolveLink } from "./public-link.ts";
 import { SIGNUP_MODES, type SignupMode } from "./auth/signup.ts";
 
 const DEFAULT_STUN_URL = "stun:stun.cloudflare.com:3478";
@@ -54,8 +57,14 @@ const Origin = v.pipe(
 const TurnUrl = v.pipe(v.string(), v.regex(/^turns?:/, "must start with turn: or turns:"));
 const StunUrl = v.pipe(v.string(), v.regex(/^stuns?:/, "must start with stun: or stuns:"));
 
+const PublicLink = v.pipe(v.string(), v.check(isPublicLink));
+
 const Environment = v.object({
   SERVER_NAME: v.optional(MachineName, "OpenDesk"),
+  ACCENT_COLOR: v.optional(HexColor),
+  HELP_URL: v.optional(v.pipe(v.string(), v.check(isContactLink))),
+  MAC_DOWNLOAD_URL: v.optional(PublicLink),
+  WINDOWS_DOWNLOAD_URL: v.optional(PublicLink),
   PUBLIC_ORIGIN: Origin,
   AUTH_SECRET: v.pipe(v.string(), v.minLength(32)),
   SIGNUP: v.optional(v.picklist(SIGNUP_MODES), "first"),
@@ -75,6 +84,7 @@ export type CloudflareTurn = { keyId: string; apiToken: string };
 export type Coturn = { urls: string[]; secret: string };
 export type Configuration = {
   name: string;
+  branding: Omit<Branding, "logo">;
   publicOrigin: string;
   authSecret: string;
   signup: SignupMode;
@@ -102,10 +112,29 @@ function readCoturn(environment: Environment): Coturn | null {
   return { urls, secret };
 }
 
+function readBranding(environment: Environment): Configuration["branding"] {
+  const link = (text: string | undefined) =>
+    text === undefined ? null : resolveLink(text, environment.PUBLIC_ORIGIN);
+  return {
+    accent: environment.ACCENT_COLOR ?? null,
+    helpUrl: link(environment.HELP_URL),
+    downloads: {
+      mac: link(environment.MAC_DOWNLOAD_URL),
+      windows: link(environment.WINDOWS_DOWNLOAD_URL),
+    },
+  };
+}
+
+const LINK_FORMAT = "must be an https:// address without credentials, or a path such as /files/app";
 const URL_LIMIT = `takes between 1 and ${MAX_URLS_PER_LIST} comma-separated URLs`;
 const EXPECTED: Partial<Record<string, string>> = {
   PUBLIC_ORIGIN:
     "must be only a scheme and host, such as https://desk.example.com, with no path, query or credentials (with Docker Compose, set DOMAIN to the bare host name)",
+  SERVER_NAME: "must be 1 to 64 characters without line breaks",
+  ACCENT_COLOR: "must be a # and six hex digits, such as #2f6bff",
+  HELP_URL: `${LINK_FORMAT}, or a mailto: address`,
+  MAC_DOWNLOAD_URL: LINK_FORMAT,
+  WINDOWS_DOWNLOAD_URL: LINK_FORMAT,
   COTURN_URLS: URL_LIMIT,
   STUN_URLS: URL_LIMIT,
 };
@@ -136,6 +165,7 @@ export function readConfiguration(source: Record<string, unknown>): Configuratio
   if (routes.length === 0) throw new Error("none of the listed ROUTES is configured");
   return {
     name: environment.SERVER_NAME,
+    branding: readBranding(environment),
     publicOrigin: environment.PUBLIC_ORIGIN,
     authSecret: environment.AUTH_SECRET,
     signup: environment.SIGNUP,

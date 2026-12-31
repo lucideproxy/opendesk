@@ -23,6 +23,7 @@ services:
       COTURN_SECRET: ${TURN_DOMAIN:+${COTURN_SECRET}}
     volumes:
       - data:/data
+      - ./branding:/app/branding:ro
     read_only: true
     tmpfs:
       - /tmp

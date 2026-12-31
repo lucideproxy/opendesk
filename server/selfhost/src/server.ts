@@ -1,4 +1,5 @@
 import {
+  type BrandAssets,
   createApp,
   createMemoryRateLimiter,
   createRoomServices,
@@ -9,6 +10,7 @@ import {
 } from "@opendesk/server";
 import { scryptPasswords } from "@opendesk/server/passwords";
 import type { Server } from "bun";
+import { loadBrandAssets } from "./brand-assets.ts";
 import { scheduleCleanup } from "./cleanup-schedule.ts";
 import { createClientAddress } from "./client-address.ts";
 import { loadDashboard } from "./dashboard.ts";
@@ -31,11 +33,15 @@ export async function startServer(
   settings: Settings,
   options: ServerOptions = {},
 ): Promise<RunningServer> {
-  const dashboard = options.dashboard ?? (await loadDashboard(settings.dashboardFolder));
+  const brandAssets = await loadBrandAssets(settings.brandingFolder);
+  const { name } = settings.configuration;
+  const dashboard =
+    options.dashboard ??
+    (await loadDashboard(settings.dashboardFolder, { name, assets: brandAssets }));
   const storage = openDatabase(settings.databasePath, settings.migrationsFolder);
   try {
     const machines = await listMachinesWithLeases(storage.database);
-    return listen(settings, { ...options, dashboard }, storage, machines);
+    return listen(settings, { ...options, dashboard }, storage, machines, brandAssets);
   } catch (error) {
     storage.close();
     throw error;
@@ -47,6 +53,7 @@ function listen(
   { dashboard, application, mailer }: ServerOptions & { dashboard: RequestHandler },
   { database, close }: OpenDatabase,
   machines: string[],
+  brandAssets: BrandAssets,
 ): RunningServer {
   const services = {
     configuration: settings.configuration,
@@ -60,6 +67,7 @@ function listen(
     {
       ...services,
       hub,
+      brandAssets,
       dashboard: (request) => Promise.resolve(dashboard(request)),
       passwords: scryptPasswords,
       mailer: mailer ?? null,

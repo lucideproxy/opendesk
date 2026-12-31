@@ -7,6 +7,7 @@ export { type Configuration, readConfiguration } from "./configuration.ts";
 export type { Database } from "./database/database.ts";
 export * as schema from "./database/schema.ts";
 export type { AppDependencies } from "./http/dependencies.ts";
+export { type BrandAsset, type BrandAssets, brandAssetUrl } from "./http/routes/branding.ts";
 export {
   RATE_LIMIT_PERIOD_SECONDS,
   RATE_LIMITS,

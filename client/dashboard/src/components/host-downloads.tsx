@@ -1,5 +1,6 @@
 import { Download } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import { useBranding } from "../lib/branding.tsx";
 
 export function installerUrl(value: unknown): string | null {
   if (typeof value !== "string" || !value.trim()) return null;
@@ -18,9 +19,16 @@ export function installerUrl(value: unknown): string | null {
 }
 
 export function HostDownloads() {
+  const { downloads: hosted } = useBranding();
   const downloads = [
-    { platform: "Mac", url: installerUrl(import.meta.env.VITE_OPENDESK_MAC_DOWNLOAD) },
-    { platform: "Windows", url: installerUrl(import.meta.env.VITE_OPENDESK_WINDOWS_DOWNLOAD) },
+    {
+      platform: "Mac",
+      url: hosted.mac ?? installerUrl(import.meta.env.VITE_OPENDESK_MAC_DOWNLOAD),
+    },
+    {
+      platform: "Windows",
+      url: hosted.windows ?? installerUrl(import.meta.env.VITE_OPENDESK_WINDOWS_DOWNLOAD),
+    },
   ].flatMap(({ platform, url }) => (url ? [{ platform, url }] : []));
   if (!downloads.length) return null;
   return (

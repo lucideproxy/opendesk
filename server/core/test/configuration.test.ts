@@ -22,6 +22,7 @@ describe("configuration", () => {
   test("only needs an origin and a secret", () => {
     expect(readConfiguration(required)).toEqual({
       name: "OpenDesk",
+      branding: { accent: null, helpUrl: null, downloads: { mac: null, windows: null } },
       publicOrigin: "https://desk.example",
       authSecret: required.AUTH_SECRET,
       signup: "first",
@@ -86,6 +87,59 @@ describe("configuration", () => {
     }
     const local = readConfiguration({ ...required, PUBLIC_ORIGIN: "HTTP://LocalHost:8787" });
     expect(local.publicOrigin).toBe("http://localhost:8787");
+  });
+
+  test("reads branding and resolves paths against its own origin", () => {
+    const { branding } = readConfiguration({
+      ...required,
+      ACCENT_COLOR: "#2F6bff",
+      HELP_URL: "mailto:help@desk.example",
+      MAC_DOWNLOAD_URL: "/files/OpenDesk.zip",
+      WINDOWS_DOWNLOAD_URL: "https://files.example/setup.exe?v=2",
+    });
+    expect(branding).toEqual({
+      accent: "#2F6bff",
+      helpUrl: "mailto:help@desk.example",
+      downloads: {
+        mac: "https://desk.example/files/OpenDesk.zip",
+        windows: "https://files.example/setup.exe?v=2",
+      },
+    });
+  });
+
+  test("refuses unsafe links in every branding setting", () => {
+    const unsafe = [
+      "javascript:alert(1)",
+      "data:text/html,hi",
+      "http://files.example/app",
+      "//files.example/app",
+      "/\\files.example/app",
+      "/\t/files.example/app",
+      "https:files.example/app",
+      "https://ada:hunter2@files.example/app",
+      "files/app",
+      "https://",
+    ];
+    for (const setting of ["HELP_URL", "MAC_DOWNLOAD_URL", "WINDOWS_DOWNLOAD_URL"]) {
+      for (const link of unsafe) {
+        const read = () => readConfiguration({ ...required, [setting]: link });
+        expect(read, `${setting}=${link}`).toThrow(`${setting} must be an https:// address`);
+        expect(read).not.toThrow("hunter2");
+      }
+    }
+    for (const link of ["mailto:", "mailto:help@desk.example?bcc=all@desk.example"]) {
+      expect(() => readConfiguration({ ...required, HELP_URL: link })).toThrow("HELP_URL");
+    }
+    const mailed = { ...required, MAC_DOWNLOAD_URL: "mailto:help@desk.example" };
+    expect(() => readConfiguration(mailed)).toThrow("MAC_DOWNLOAD_URL");
+  });
+
+  test("takes only a six digit accent color", () => {
+    for (const color of ["2f6bff", "#fff", "#2f6bff80", "red", "#2f6bff;color:red"]) {
+      expect(() => readConfiguration({ ...required, ACCENT_COLOR: color })).toThrow(
+        "ACCENT_COLOR must be a # and six hex digits",
+      );
+    }
   });
 
   test("names the setting that is wrong without repeating its value", () => {

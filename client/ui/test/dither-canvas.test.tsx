@@ -127,6 +127,22 @@ function fakeContext() {
 }
 
 describe("dither components", () => {
+  test("art follows the ramp its styles set", () => {
+    const context = fakeContext();
+    spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+      context as unknown as CanvasRenderingContext2D,
+    );
+    const levels = Array.from({ length: 7 }, (_, index) => `--dither-${index + 1}`);
+    const style = Object.fromEntries(levels.map((level) => [level, "#00ff00"]));
+    render(<DitherThumb seed="mch_01" size={44} style={style} />);
+    const image = context.putImageData.mock.lastCall?.[0] as ImageData | undefined;
+    const data = [...(image?.data ?? [])];
+    const painted = Array.from({ length: data.length / 4 }, (_, index) =>
+      [...data.slice(index * 4, index * 4 + 4)].join(),
+    );
+    expect(new Set(painted)).toEqual(new Set(["0,0,0,0", "0,255,0,255"]));
+  });
+
   test("a thumb paints once, never animates and repaints for a new seed", () => {
     const context = fakeContext();
     spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context as never);

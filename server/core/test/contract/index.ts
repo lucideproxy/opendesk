@@ -1,6 +1,7 @@
 import { accountSection } from "./sections/accounts.ts";
 import { admissionSection } from "./sections/admission.ts";
 import { attemptSection } from "./sections/attempts.ts";
+import { brandingEnvironment, brandingSection } from "./sections/branding.ts";
 import { closedSignupSection } from "./sections/closed-signup.ts";
 import { configurationSection } from "./sections/configuration.ts";
 import { firstSignupSection } from "./sections/first-signup.ts";
@@ -57,6 +58,7 @@ export function runServerContract(runner: ContractRunner, start: StartServer): v
     ]);
   });
   const variants: [string, Record<string, string>, Section][] = [
+    ["branding", brandingEnvironment, brandingSection],
     ["closed signup", { SIGNUP: "closed" }, closedSignupSection],
     ["default signup", { SIGNUP: "" }, firstSignupSection],
     ["a relay limit", { RELAY_MINUTES_PER_MONTH: "15" }, relayLimitSection],

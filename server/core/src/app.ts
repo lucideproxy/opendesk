@@ -8,6 +8,12 @@ import type { AppDependencies } from "./http/dependencies.ts";
 import type { AppEnvironment } from "./http/environment.ts";
 import { ApiFailure } from "./http/failure.ts";
 import { authRoutes } from "./http/routes/auth.ts";
+import {
+  brandAssetUrl,
+  BRANDING_PATH,
+  brandingRoutes,
+  NO_BRAND_ASSETS,
+} from "./http/routes/branding.ts";
 import { deviceRoutes } from "./http/routes/devices.ts";
 import { machineRoutes } from "./http/routes/machines.ts";
 import { pairingRoutes } from "./http/routes/pairings.ts";
@@ -22,6 +28,7 @@ export function createApp(
   application?: (request: Request) => Response | Promise<Response>,
 ) {
   const { configuration, database, clientAddress, dashboard, mailer, log } = dependencies;
+  const { brandAssets = NO_BRAND_ASSETS } = dependencies;
   const auth = createAuth(dependencies);
   const app = new Hono<AppEnvironment>();
 
@@ -35,8 +42,9 @@ export function createApp(
   app.get("/api/health", (context) => context.json({ status: "ok" }));
   app.get("/api/config", async (context) => {
     const { name, routes } = configuration;
+    const branding = { ...configuration.branding, logo: brandAssetUrl("logo", brandAssets) };
     const signup = await isSignupOpen(database, configuration.signup);
-    const response: ServerConfig = { name, routes, signup, email: mailer !== null };
+    const response: ServerConfig = { name, routes, signup, email: mailer !== null, branding };
     return context.json(response);
   });
   app.route(AUTH_PATH, authRoutes(dependencies, auth));
@@ -53,6 +61,7 @@ export function createApp(
       application(context.req.raw),
     );
   }
+  app.route(BRANDING_PATH, brandingRoutes(brandAssets));
   app.on(["GET", "HEAD"], "/*", (context) => dashboard(context.req.raw));
 
   app.notFound(() => new ApiFailure("not-found", "not found").toResponse());

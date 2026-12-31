@@ -13,7 +13,20 @@ export const configurationSection: Section = ({ describe, test }, server) => {
         routes: ["coturn", "direct"],
         signup: true,
         email: false,
+        branding: {
+          accent: null,
+          logo: null,
+          helpUrl: null,
+          downloads: { mac: null, windows: null },
+        },
       });
+    });
+
+    test("answers 404 for pictures it was not given", async () => {
+      const client = new ApiClient(server());
+      for (const path of ["/branding/logo", "/branding/favicon", "/branding/other"]) {
+        expectError(await client.get(path), 404, "not-found");
+      }
     });
 
     test("answers unknown endpoints with an api error", async () => {

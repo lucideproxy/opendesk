@@ -62,6 +62,10 @@
   "triggers": { "crons": ["17 * * * *"] },
   "vars": {
     "SERVER_NAME": "OpenDesk",
+    "ACCENT_COLOR": "",
+    "HELP_URL": "",
+    "MAC_DOWNLOAD_URL": "",
+    "WINDOWS_DOWNLOAD_URL": "",
     "PUBLIC_ORIGIN": "",
     "EMAIL_FROM": "",
     "SIGNUP": "first",

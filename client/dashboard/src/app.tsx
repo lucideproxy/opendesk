@@ -9,10 +9,11 @@ import { ErrorNotice, Loading } from "./components/notice.tsx";
 import { CenteredCard, CenteredPage, Standalone } from "./components/page.tsx";
 import { PendingButton } from "./components/pending-button.tsx";
 import { AppShell } from "./components/shell/app-shell.tsx";
+import { BrandingProvider, servedName } from "./lib/branding.tsx";
 import { MachinesProvider, useMachines } from "./lib/machines.tsx";
 import { keepHostLogin, takeHostLogin } from "./lib/pairing-link.ts";
 import { HOME, matchPage, navigate, type Page, usePathname } from "./lib/router.ts";
-import { useResource } from "./lib/use-resource.ts";
+import { type Resource, useResource } from "./lib/use-resource.ts";
 import { useTask } from "./lib/use-task.ts";
 import { Consoles } from "./screens/consoles.tsx";
 import { Machines } from "./screens/machines/machines.tsx";
@@ -138,10 +139,9 @@ function SignedIn({ hostLogin, clearLogin, config, user, sessionId, onSignedOut 
   );
 }
 
-export function App() {
+function Screens({ config, name }: { config: Resource<ServerConfig>; name: string }) {
   const session = auth.useSession();
   const [firstCheck, setFirstCheck] = useState<"waiting" | "failed" | "done">("waiting");
-  const config = useResource(getServerConfig);
   const page = matchPage(usePathname()).name;
   const [hostLogin, setHostLogin] = useState(() => (page === "pair" ? window.location.hash : ""));
   useLayoutEffect(() => {
@@ -154,7 +154,6 @@ export function App() {
       takeHostLogin();
     }
   }, [page]);
-  const name = config.data?.name ?? "OpenDesk";
   const { refetch } = session;
 
   useEffect(() => setSessionCheck(() => refetch()), [refetch]);
@@ -172,7 +171,7 @@ export function App() {
   if (config.error) {
     return (
       <Standalone>
-        <CenteredCard scene="horizon" title="Can't load OpenDesk" description={config.error}>
+        <CenteredCard scene="horizon" title={`Can't load ${name}`} description={config.error}>
           <Button onClick={() => window.location.reload()}>Try again</Button>
         </CenteredCard>
       </Standalone>
@@ -222,7 +221,7 @@ export function App() {
       <Standalone>
         <CenteredCard
           scene="horizon"
-          title="Can't load OpenDesk"
+          title={`Can't load ${name}`}
           description="We couldn't check whether you're signed in. Try again in a moment."
         >
           <PendingButton pending={session.isPending} onClick={() => void refetch()}>
@@ -242,5 +241,14 @@ export function App() {
         onSignupChanged={config.reload}
       />
     </Standalone>
+  );
+}
+
+export function App() {
+  const config = useResource(getServerConfig);
+  return (
+    <BrandingProvider branding={config.data?.branding}>
+      <Screens config={config} name={config.data?.name ?? servedName()} />
+    </BrandingProvider>
   );
 }

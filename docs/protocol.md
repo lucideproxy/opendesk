@@ -13,6 +13,12 @@ This is the contract between the viewer SDK, the server and the host app. The sc
 - HTTP bodies are JSON of at most 16384 bytes. Times in them are Unix milliseconds, and lists are plain arrays.
 - `POST` answers 201 when it creates a pairing, device or project, and 200 otherwise. `DELETE` answers 204.
 
+## Server configuration
+
+`GET /api/config` needs no sign-in and returns what a client has to know before one: `name`, the ordered `routes`, `signup` (whether new accounts are allowed), `email` (whether the server sends mail) and `branding`.
+
+`branding` holds `accent` (`#rrggbb`), `logo` (a path on the server), `helpUrl` (`https:` or `mailto:`) and `downloads` with `mac` and `windows` (`https:` links to installers). Each is `null` when the owner hasn't set it. Clients treat a missing `branding` as all `null`. On a server whose own origin is `http:`, its own links start with that instead.
+
 ## Tokens
 
 | `typ`                  | Signed by                 | Claims                                                                                                                               |

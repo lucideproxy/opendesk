@@ -42,6 +42,64 @@ docker volume rm opendesk_data
 docker compose up -d
 ```
 
+## Your own name, logo and links
+
+The server reads its branding from `.env` and the `deploy/branding` folder when it starts, so the stock image works and there's nothing to fork or rebuild. All of it is optional.
+
+| Setting                | What it changes                                                            | Example                               |
+| ---------------------- | -------------------------------------------------------------------------- | ------------------------------------- |
+| `SERVER_NAME`          | Name in the header, sign-in page and tab titles, up to 64 characters       | `Acme Remote`                         |
+| `ACCENT_COLOR`         | Buttons, highlights and art, as `#` and six hex digits                     | `#0a7d55`                             |
+| `HELP_URL`             | A Help link on the sign-in page and in the account menu                    | `mailto:it@example.com`               |
+| `MAC_DOWNLOAD_URL`     | A Mac download button where people add a computer                          | `https://files.example.com/mac.zip`   |
+| `WINDOWS_DOWNLOAD_URL` | The same for Windows                                                       | `https://files.example.com/setup.exe` |
+| `branding/logo.*`      | The mark in the header and on the sign-in page: `.svg`, `.png`, `.webp`    | `branding/logo.svg`                   |
+| `branding/favicon.*`   | The browser tab icon: `.svg`, `.png`, `.ico`. The logo if you leave it out | `branding/favicon.png`                |
+
+For example, to run it as Acme Remote:
+
+1. **Add the pictures.** From `deploy/`, copy them in and make sure the container's user can read them:
+
+   ```sh
+   cp ~/acme-mark.svg branding/logo.svg
+   chmod 644 branding/logo.svg
+   ```
+
+2. **Edit `.env`.**
+
+   ```sh
+   SERVER_NAME=Acme Remote
+   ACCENT_COLOR=#0a7d55
+   HELP_URL=https://help.example.com/remote
+   WINDOWS_DOWNLOAD_URL=https://files.example.com/opendesk-setup.exe
+   ```
+
+3. **Apply it.** The server reads both only when it starts:
+
+   ```sh
+   docker compose up -d --force-recreate server
+   ```
+
+Use a roughly square logo that reads on a dark background, because it's shown small with the name beside it. A PNG favicon also becomes the icon on iPhone home screens. The dashboard lightens an accent that would be too dark to see, and picks black or white button text to match.
+
+Links have to start with `https://` and can't contain a username or password. They can also be a path on your own domain, such as `/files/setup.exe`, if your proxy serves it, because the OpenDesk server doesn't host files for you. Everything here is visible to anyone who opens the sign-in page, so don't put private links or tokens in it.
+
+Pictures can be up to 512 KB. They're served from your own domain, and the dashboard's content security policy stays as strict as before, so nothing is fetched from anyone else. An SVG with scripts, or one that loads something from outside the file, is refused. Convert text to paths, since a linked font won't load.
+
+The host and iPhone apps keep the OpenDesk name and icon, and so do the instructions that refer to them.
+
+Without Compose, behind [your own HTTPS proxy](#behind-your-own-reverse-proxy), pass the same settings and mount the folder:
+
+```sh
+docker run -d -p 127.0.0.1:8080:8080 -v opendesk_data:/data \
+  -v "$PWD/branding:/app/branding:ro" --env-file opendesk.env \
+  ghcr.io/lucideproxy/opendesk:latest
+```
+
+There `opendesk.env` also needs `PUBLIC_ORIGIN=https://desk.example.com`, `AUTH_SECRET` and your proxy's address in `OPENDESK_TRUSTED_PROXIES`.
+
+On Cloudflare the same settings are `vars` in `wrangler.jsonc`. The Worker has no folder to read, so it keeps the standard logo and favicon.
+
 ## Ports
 
 | Port          | Protocol    | Used by | Needed for                                       |
@@ -142,7 +200,7 @@ With several accounts, add the email of the one to reset. The new password signs
 
 ## Backups
 
-The database is in the `opendesk_data` volume and the secrets are in `.env`, and you need both. The first contains password hashes, so these commands make files only you can read, which Git ignores. Copy them off the server.
+The database is in the `opendesk_data` volume and the secrets are in `.env`, and you need both. The first contains password hashes, so these commands make files only you can read, which Git ignores. Copy them off the server, along with `branding/` if you use it.
 
 ```sh
 docker compose stop server
@@ -167,6 +225,8 @@ Whatever database was there before stays in a `replaced-` folder inside the volu
 ## Troubleshooting
 
 **The server keeps restarting.** `docker compose logs server` ends with a line starting `opendesk:` that names the setting. `DOMAIN` is a bare name such as `desk.example.com`, without `https://` or a path. `coturn, but COTURN_URLS ... is not set` means `TURN_DOMAIN` is empty.
+
+**`cannot use branding file` or `cannot read the branding folder`.** The rest of the line has the reason. `permission denied` means the container's user can't read it: run `chmod 755 branding && chmod 644 branding/logo.*`.
 
 **Startup fails because networks overlap.** Another Docker network already uses `172.30.57.0/24`. Set `OPENDESK_NETWORK_PREFIX` in `.env` to the first three numbers of a free private range, such as `10.213.7`.
 

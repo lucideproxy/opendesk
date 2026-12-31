@@ -11,6 +11,7 @@ export type Settings = {
   port: number;
   databasePath: string;
   dashboardFolder: string;
+  brandingFolder: string | null;
   migrationsFolder: string;
   trustedProxies: Subnet[];
 };
@@ -81,6 +82,9 @@ export function readSettings(environment: Environment): Settings {
     port: readPort(environment.PORT),
     databasePath: resolve(environment.OPENDESK_DATABASE || "data/opendesk.sqlite"),
     dashboardFolder: resolve(environment.OPENDESK_DASHBOARD_DIR || DEFAULT_DASHBOARD),
+    brandingFolder: environment.OPENDESK_BRANDING_DIR
+      ? resolve(environment.OPENDESK_BRANDING_DIR)
+      : null,
     migrationsFolder: resolve(environment.OPENDESK_MIGRATIONS_DIR || migrationsFolder),
     trustedProxies: listOf(environment.OPENDESK_TRUSTED_PROXIES).map(readSubnet),
   };

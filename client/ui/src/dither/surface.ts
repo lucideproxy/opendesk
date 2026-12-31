@@ -1,5 +1,6 @@
 import { createDither } from "./engine";
 import type { DitherOptions } from "./engine";
+import { RAMP } from "./quantize";
 
 export type Grid = { cols: number; rows: number; cell: number };
 
@@ -10,6 +11,13 @@ export function fitGrid(width: number, height: number, cell: number, ratio: numb
     rows: Math.max(1, Math.ceil(height / crisp)),
     cell: crisp,
   };
+}
+
+function readRamp(element: HTMLElement): string[] {
+  const style = getComputedStyle(element);
+  return RAMP.map(
+    (standard, level) => style.getPropertyValue(`--dither-${level}`).trim() || standard,
+  );
 }
 
 export function attachDither(
@@ -24,7 +32,7 @@ export function attachDither(
   canvas.height = rows;
   canvas.style.width = `${cols * cell}px`;
   canvas.style.height = `${rows * cell}px`;
-  const dither = createDither(options);
+  const dither = createDither({ ramp: readRamp(canvas), ...options });
   const image = context.createImageData(cols, rows);
   return (seconds) => {
     const pixels = dither.pixels(seconds);

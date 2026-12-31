@@ -9,7 +9,7 @@ const FALLBACKS: ErrorMessages = {
   "rate-limited": "Too many attempts. Wait a minute, then try again.",
   "storage-unavailable":
     "This browser won't store keys. Leave private browsing, or allow site data for this page.",
-  "unsupported-browser": "This browser is too old for OpenDesk. Update it and try again.",
+  "unsupported-browser": "This browser is too old. Update it and try again.",
 };
 
 export async function withReadableErrors<T>(

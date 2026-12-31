@@ -1,8 +1,8 @@
-import { Logo } from "@opendesk/ui";
 import { MIN_PASSWORD_LENGTH } from "@opendesk/protocol";
 import { type SyntheticEvent, useState } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { auth, requireSuccess } from "../api/auth.ts";
+import { BrandMark } from "../components/brand-mark.tsx";
 import { ErrorNotice } from "../components/notice.tsx";
 import { CenteredCard } from "../components/page.tsx";
 import { PendingButton } from "../components/pending-button.tsx";
@@ -47,7 +47,7 @@ export function ResetPassword() {
 
   return (
     <>
-      <Logo size={32} className="text-brand" />
+      <BrandMark className="h-8" />
       <CenteredCard scene="desk" title="Choose a new password">
         {token ? (
           <form className="grid gap-4" onSubmit={submit}>

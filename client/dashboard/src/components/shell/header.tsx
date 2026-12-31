@@ -1,6 +1,5 @@
-import { Logo } from "@opendesk/ui";
 import { cn } from "cn";
-import { CircleUser, LogOut, Search } from "lucide-react";
+import { CircleHelp, CircleUser, LogOut, Search } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -11,7 +10,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useBranding } from "../../lib/branding.tsx";
 import { HOME } from "../../lib/router.ts";
+import { BrandMark } from "../brand-mark.tsx";
+import { HelpLink } from "../help-link.tsx";
 import { Link } from "../link.tsx";
 import { SECTIONS } from "./sections.ts";
 
@@ -24,6 +26,7 @@ export type HeaderProps = {
 };
 
 function AccountMenu({ email, onSignOut }: Pick<HeaderProps, "email" | "onSignOut">) {
+  const { helpUrl } = useBranding();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Account" />}>
@@ -34,6 +37,12 @@ function AccountMenu({ email, onSignOut }: Pick<HeaderProps, "email" | "onSignOu
           <DropdownMenuLabel className="truncate">{email}</DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
+        {helpUrl ? (
+          <DropdownMenuItem render={<HelpLink />}>
+            <CircleHelp aria-hidden="true" />
+            Help
+          </DropdownMenuItem>
+        ) : null}
         <DropdownMenuItem onClick={onSignOut}>
           <LogOut aria-hidden="true" />
           Sign out
@@ -48,7 +57,7 @@ export function Header({ name, email, pathname, onSignOut, onSearch }: HeaderPro
     <header className="border-b">
       <div className="mx-auto flex h-14 w-full max-w-3xl items-center gap-1 px-4">
         <Link href={HOME} className="mr-4 flex items-center gap-2 font-semibold max-sm:mr-1">
-          <Logo size={20} className="text-brand" />
+          <BrandMark className="h-5" />
           <span className="max-sm:sr-only">{name}</span>
         </Link>
         <nav aria-label="Main" className="flex gap-1">

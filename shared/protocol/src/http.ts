@@ -11,11 +11,19 @@ const Lookup = v.pipe(v.string(), v.regex(/^[0-9A-HJKMNP-TV-Z]{5}$/));
 const PollToken = v.pipe(v.string(), v.regex(/^[A-Za-z0-9_-]{43}$/));
 const Label = MachineName;
 
+export const HexColor = v.pipe(v.string(), v.regex(/^#[0-9a-f]{6}$/i));
+export const Branding = v.object({
+  accent: v.nullable(HexColor),
+  logo: v.nullable(v.string()),
+  helpUrl: v.nullable(v.string()),
+  downloads: v.object({ mac: v.nullable(v.string()), windows: v.nullable(v.string()) }),
+});
 export const ServerConfig = v.object({
   name: v.string(),
   routes: v.array(Route),
   signup: v.boolean(),
   email: v.boolean(),
+  branding: v.optional(Branding),
 });
 
 export const CreatePairingRequest = v.object({
@@ -90,6 +98,7 @@ export const ApiError = v.object({
   error: v.object({ code: ApiErrorCode, message: v.string() }),
 });
 
+export type Branding = v.InferOutput<typeof Branding>;
 export type ServerConfig = v.InferOutput<typeof ServerConfig>;
 export type CreatePairingRequest = v.InferOutput<typeof CreatePairingRequest>;
 export type CreatePairingResponse = v.InferOutput<typeof CreatePairingResponse>;

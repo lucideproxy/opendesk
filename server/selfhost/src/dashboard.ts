@@ -1,4 +1,5 @@
 import { join, sep } from "node:path";
+import { type Brand, brandPage } from "./branded-page.ts";
 
 const INDEX = "/index.html";
 const HASHED_ASSETS = "/assets/";
@@ -20,7 +21,7 @@ function decodePath(url: string): string {
   }
 }
 
-export async function loadDashboard(folder: string) {
+export async function loadDashboard(folder: string, brand: Brand) {
   const files = await listFiles(folder).catch((error: unknown) => {
     throw new Error(`cannot read the dashboard folder ${folder}`, { cause: error });
   });
@@ -30,12 +31,17 @@ export async function loadDashboard(folder: string) {
       `no index.html in ${folder}: build the dashboard or set OPENDESK_DASHBOARD_DIR`,
     );
   }
+  const page = brandPage(await Bun.file(index).text(), brand);
   return (request: Request): Promise<Response> => {
     const path = decodePath(request.url);
     const found = files.get(path);
     const immutable = found !== undefined && path.startsWith(HASHED_ASSETS);
     const cacheControl = immutable ? "public, max-age=31536000, immutable" : "no-cache";
+    if (found === undefined || found === index) {
+      const headers = { "cache-control": cacheControl, "content-type": "text/html;charset=utf-8" };
+      return Promise.resolve(new Response(page, { headers }));
+    }
     const headers = { "cache-control": cacheControl };
-    return Promise.resolve(new Response(Bun.file(found ?? index), { headers }));
+    return Promise.resolve(new Response(Bun.file(found), { headers }));
   };
 }

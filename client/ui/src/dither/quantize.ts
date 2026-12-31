@@ -11,7 +11,7 @@ export const RAMP = [
 
 const SIDE = 8;
 const THRESHOLDS = buildThresholds();
-const COLORS = RAMP.map(toPixel);
+const COLORS = toPixels(RAMP);
 
 function buildThresholds(): Float32Array {
   let order = [0];
@@ -26,6 +26,10 @@ function buildThresholds(): Float32Array {
     });
   }
   return Float32Array.from(order, (rank) => (rank + 0.5) / (SIDE * SIDE));
+}
+
+export function toPixels(ramp: readonly string[]): number[] {
+  return ramp.map(toPixel);
 }
 
 function toPixel(hex: string, level: number): number {
@@ -47,8 +51,8 @@ export function quantize(light: Float32Array, cols: number, levels: Uint8Array):
   }
 }
 
-export function colorize(levels: Uint8Array, pixels: Uint32Array): void {
+export function colorize(levels: Uint8Array, pixels: Uint32Array, colors = COLORS): void {
   for (let index = 0; index < levels.length; index += 1) {
-    pixels[index] = COLORS[levels[index] ?? 0] ?? 0;
+    pixels[index] = colors[levels[index] ?? 0] ?? 0;
   }
 }

@@ -1,4 +1,5 @@
 import type { MiddlewareHandler } from "hono";
+import { BRANDING_PATH } from "./routes/branding.ts";
 
 const COMMON = {
   "x-content-type-options": "nosniff",
@@ -39,6 +40,16 @@ function apiHeaders(publicOrigin: string): Record<string, string> {
   };
 }
 
+function brandAssetHeaders(publicOrigin: string): Record<string, string> {
+  return {
+    ...COMMON,
+    ...transportHeaders(publicOrigin),
+    "content-security-policy":
+      "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'; sandbox",
+    "referrer-policy": "no-referrer",
+  };
+}
+
 function dashboardHeaders(publicOrigin: string): Record<string, string> {
   return {
     ...COMMON,
@@ -51,11 +62,16 @@ function dashboardHeaders(publicOrigin: string): Record<string, string> {
 
 export function securityHeaders(publicOrigin: string): MiddlewareHandler {
   const api = apiHeaders(publicOrigin);
+  const brandAsset = brandAssetHeaders(publicOrigin);
   const dashboard = dashboardHeaders(publicOrigin);
+  const headersFor = (path: string) => {
+    if (path.startsWith("/api/")) return api;
+    return path.startsWith(`${BRANDING_PATH}/`) ? brandAsset : dashboard;
+  };
   return async (context, next) => {
     await next();
     if (context.res.status === 101) return;
-    const headers = context.req.path.startsWith("/api/") ? api : dashboard;
-    for (const [name, value] of Object.entries(headers)) context.header(name, value);
+    for (const [name, value] of Object.entries(headersFor(context.req.path)))
+      context.header(name, value);
   };
 }

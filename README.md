@@ -27,7 +27,7 @@ bun install
 
 Install the host on the computer you want to control. On a Mac or PC, enter your dashboard address if prompted, then choose **Sign In**. Your browser opens the pairing page with the code filled in. Check the computer name and choose **Pair**. You can still copy the code to pair from another device. Closing the app window leaves it running in the menu bar or next to the Windows clock.
 
-To build apps for a particular server, set `OPENDESK_DEFAULT_SERVER` to its HTTPS origin before running either desktop build below. The release workflow also accepts this as a repository variable. Existing pairings and explicit server choices take precedence. To offer downloads in the dashboard, set `VITE_OPENDESK_MAC_DOWNLOAD` and `VITE_OPENDESK_WINDOWS_DOWNLOAD` to the URLs of the installers you host before building the dashboard. Omit them to hide the buttons. These are public build settings. Keep credentials out of them.
+To build apps for a particular server, set `OPENDESK_DEFAULT_SERVER` to its HTTPS origin before running either desktop build below. The release workflow also accepts this as a repository variable. Existing pairings and explicit server choices take precedence. To offer downloads in the dashboard, set `VITE_OPENDESK_MAC_DOWNLOAD` and `VITE_OPENDESK_WINDOWS_DOWNLOAD` to the URLs of the installers you host before building the dashboard. Omit them to hide the buttons. A server can also set them [when it starts](docs/self-hosting.md#your-own-name-logo-and-links), without a build, and that takes precedence. These are public build settings. Keep credentials out of them.
 
 #### Mac
 
@@ -118,7 +118,7 @@ Set `DOMAIN` in the new `.env`, then start it:
 docker compose up -d --build
 ```
 
-Create your account straight away, because the first account is yours and sign-up closes behind it. [The self-hosting guide](docs/self-hosting.md) covers ports, routes, coturn, adding people and what to do if sign-up is already closed.
+Create your account straight away, because the first account is yours and sign-up closes behind it. [The self-hosting guide](docs/self-hosting.md) covers ports, your own name and logo, routes, coturn, adding people and what to do if sign-up is already closed.
 
 ### Embedded in your app
 

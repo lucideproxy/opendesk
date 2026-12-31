@@ -1,5 +1,5 @@
 import { Field } from "./field";
-import { colorize, quantize } from "./quantize";
+import { colorize, quantize, toPixels } from "./quantize";
 import { createRandom } from "./random";
 import type { Seed } from "./random";
 import { SCENES } from "./scenes";
@@ -11,6 +11,7 @@ export type DitherOptions = {
   cols: number;
   rows: number;
   focus?: number | undefined;
+  ramp?: readonly string[] | undefined;
 };
 
 export type Dither = {
@@ -18,7 +19,15 @@ export type Dither = {
   pixels: (seconds: number) => Uint32Array<ArrayBuffer>;
 };
 
-export function createDither({ scene, seed, cols, rows, focus = 0.5 }: DitherOptions): Dither {
+export function createDither({
+  scene,
+  seed,
+  cols,
+  rows,
+  focus = 0.5,
+  ramp,
+}: DitherOptions): Dither {
+  const colors = ramp && toPixels(ramp);
   const field = new Field(cols, rows);
   const levels = new Uint8Array(cols * rows);
   const pixels = new Uint32Array(cols * rows);
@@ -33,7 +42,7 @@ export function createDither({ scene, seed, cols, rows, focus = 0.5 }: DitherOpt
   return {
     levels: draw,
     pixels: (seconds) => {
-      colorize(draw(seconds), pixels);
+      colorize(draw(seconds), pixels, colors);
       return pixels;
     },
   };

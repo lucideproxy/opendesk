@@ -1,9 +1,11 @@
-import { Logo } from "@opendesk/ui";
 import { MIN_PASSWORD_LENGTH } from "@opendesk/protocol";
+import { cn } from "cn";
 import { type SyntheticEvent, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { auth, expectAuth, requireSuccess } from "../api/auth.ts";
 import { getServerConfig } from "../api/config.ts";
+import { BrandMark } from "../components/brand-mark.tsx";
+import { HelpLink } from "../components/help-link.tsx";
 import { ErrorNotice } from "../components/notice.tsx";
 import { CenteredCard } from "../components/page.tsx";
 import { PendingButton } from "../components/pending-button.tsx";
@@ -106,7 +108,7 @@ export function SignIn({
 
   return (
     <>
-      <Logo size={32} className="text-brand" />
+      <BrandMark className="h-8" />
       <CenteredCard scene="desk" title={creating ? "Create an account" : `Sign in to ${name}`}>
         <form className="grid gap-4" onSubmit={submit}>
           {creating ? <TextField label="Name" name="name" autoComplete="name" required /> : null}
@@ -146,6 +148,7 @@ export function SignIn({
             {creating ? "Sign in instead" : "Create an account"}
           </Button>
         ) : null}
+        <HelpLink className={cn(buttonVariants({ variant: "link" }), "text-muted-foreground")} />
       </div>
     </>
   );
