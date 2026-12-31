@@ -14,6 +14,10 @@ async function signInAnywhere(server: ContractServer, email: string): Promise<nu
   return (await new ApiClient(server).post(SIGN_IN, attempt)).status;
 }
 
+function currentMinute(): number {
+  return Math.floor(Date.now() / 60_000);
+}
+
 export const accountSection: Section = ({ describe, test }, server) => {
   describe("accounts", () => {
     test("signs up, signs out and signs in again", async () => {
@@ -60,11 +64,17 @@ export const accountSection: Section = ({ describe, test }, server) => {
     });
 
     test("limits sign-in attempts for one email from many addresses", async () => {
-      const email = randomEmail();
-      const attempts = Array.from({ length: 70 }, () => signInAnywhere(server(), email));
-      const statuses = new Set(await Promise.all(attempts));
-      assert.deepEqual(statuses, new Set([401, 429]));
-      assert.equal(await signInAnywhere(server(), email.toUpperCase()), 429);
+      let startedIn: number;
+      let next: number;
+      do {
+        startedIn = currentMinute();
+        const email = randomEmail();
+        const attempts = Array.from({ length: 70 }, () => signInAnywhere(server(), email));
+        const statuses = new Set(await Promise.all(attempts));
+        assert.deepEqual(statuses, new Set([401, 429]));
+        next = await signInAnywhere(server(), email.toUpperCase());
+      } while (next !== 429 && currentMinute() !== startedIn);
+      assert.equal(next, 429);
       assert.equal(await signInAnywhere(server(), randomEmail()), 401);
     });
 
