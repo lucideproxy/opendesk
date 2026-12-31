@@ -213,12 +213,14 @@ func TestAPictureLostWithItsAdapterIsNotRetried(t *testing.T) {
 			}}, nil
 		})
 		time.Sleep(5 * time.Second)
+		synctest.Wait()
 		before := recorded.Count()
 		lost = true
 		for range 3 {
 			source.RequestKeyframe()
 			time.Sleep(RecoveryWindow)
 		}
+		synctest.Wait()
 		mediatest.AssertNoFailure(t, source)
 		lost = false
 		screen.show()
