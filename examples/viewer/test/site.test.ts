@@ -2,7 +2,13 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { serveSite } from "../src/site.ts";
 import { buildWebAssets } from "../src/web-assets.ts";
 
-type Forwarded = { path: string; origin: string | null; cookie: string | null; body: string };
+type Forwarded = {
+  path: string;
+  origin: string | null;
+  cookie: string | null;
+  expected: string | null;
+  body: string;
+};
 
 let forwarded: Forwarded[];
 let openDesk: ReturnType<typeof Bun.serve>;
@@ -19,10 +25,11 @@ beforeAll(async () => {
         path: `${pathname}${search}`,
         origin: request.headers.get("origin"),
         cookie: request.headers.get("cookie"),
+        expected: request.headers.get("x-opendesk-expected-user"),
         body: await request.text(),
       });
       const headers = new Headers();
-      headers.append("set-cookie", "session=1; HttpOnly");
+      headers.append("set-cookie", "better-auth.session_token=1; HttpOnly");
       headers.append("set-cookie", "cache=2; HttpOnly");
       return Response.json({ user: null }, { status: 201, headers });
     },
@@ -36,10 +43,15 @@ afterAll(async () => {
   await openDesk.stop(true);
 });
 
-function signIn(origin: string): Promise<Response> {
+function signIn(origin: string, saved = ""): Promise<Response> {
   return fetch(new URL("/api/auth/sign-in/email", site.url), {
     method: "POST",
-    headers: { origin, cookie: "session=0", "content-type": "application/json" },
+    headers: {
+      origin,
+      cookie: `embed=0; better-auth.session_token=unrelated; ${saved}`,
+      "x-opendesk-expected-user": "alice",
+      "content-type": "application/json",
+    },
     body: "{}",
   });
 }
@@ -68,13 +80,20 @@ describe("the site", () => {
   test("passes account requests on as the server's own origin", async () => {
     const response = await signIn(site.url.origin);
     expect(response.status).toBe(201);
-    expect(response.headers.getSetCookie()).toHaveLength(2);
+    const cookies = response.headers.getSetCookie();
+    expect(cookies).toHaveLength(1);
+    expect(cookies[0]).toMatch(/^opendesk-[a-f0-9]+-better-auth\.session_token=1; HttpOnly$/);
     expect(forwarded.at(-1)).toEqual({
       path: "/api/auth/sign-in/email",
       origin: openDesk.url.origin,
-      cookie: "session=0",
+      cookie: null,
+      expected: "alice",
       body: "{}",
     });
+    await signIn(site.url.origin, cookies[0]?.split(";")[0]);
+    expect(forwarded.at(-1)?.cookie).toBe("better-auth.session_token=1");
+    await signIn(site.url.origin, "opendesk-another-better-auth.session_token=elsewhere");
+    expect(forwarded.at(-1)?.cookie).toBeNull();
   });
 
   test("refuses to pass on what another site asks for", async () => {
