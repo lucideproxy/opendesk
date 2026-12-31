@@ -69,8 +69,12 @@ export class RelayLeases {
     const spentUntil = Math.max(now.getTime(), committedUntil(lease, iceProviders[lease.route]));
     const unused = Math.floor((lease.dueAt - spentUntil) / 1000);
     const revoked = await this.#revoke(lease);
-    if (revoked && relayUsage && unused > 0 && unused <= PAID_SECONDS) {
-      const reservedAt = new Date(lease.dueAt - PAID_SECONDS * 1000);
+    const lifetime = iceProviders[lease.route]?.lifetimeSeconds ?? 0;
+    const initial =
+      relayUsage?.reserveCredentialLifetime && lease.dueAt === lease.startedAt + lifetime * 1000;
+    const paid = initial ? lifetime : PAID_SECONDS;
+    if (revoked && relayUsage && unused > 0 && unused <= paid) {
+      const reservedAt = new Date(lease.dueAt - paid * 1000);
       await relayUsage.giveBack(lease.accountHash, unused, reservedAt);
     }
   }
@@ -103,7 +107,10 @@ export class RelayLeases {
     const { clock, relayLeases, relayUsage } = this.#services;
     const now = clock.now();
     const startedAt = now.getTime();
-    const paid = provider.revoke ? PAID_SECONDS : Math.max(PAID_SECONDS, provider.lifetimeSeconds);
+    const paid =
+      provider.revoke && !relayUsage?.reserveCredentialLifetime
+        ? PAID_SECONDS
+        : Math.max(PAID_SECONDS, provider.lifetimeSeconds);
     const seconds = relayUsage ? paid : UNMETERED_SECONDS;
     const id = randomId();
     const lease = { id, machineId, accountHash, route, startedAt };

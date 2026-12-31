@@ -20,7 +20,8 @@ export type Identity = { userHash: string; accountHash: string };
 type Occurrence =
   | ({ event: AuthEventName; outcome: AuthOutcome } & Partial<Identity>)
   | ({ event: "viewer.admitted" } & Identity)
-  | ({ event: "session.route-issued"; route: Route } & Identity);
+  | ({ event: "session.route-issued"; route: Route } & Identity)
+  | ({ event: "session.relay-limit"; route?: Route } & Identity);
 export type SecurityEvent = Occurrence & { source: string; address?: string | undefined };
 
 export type SecurityEvents = {

@@ -38,6 +38,22 @@ describe("configuration", () => {
     });
   });
 
+  test("a shared budget requires a smaller personal limit and caps the initial reservation", () => {
+    const shared = { ...required, RELAY_TOTAL_MINUTES_PER_MONTH: "100" };
+    expect(() => readConfiguration(shared)).toThrow("RELAY_MINUTES_PER_MONTH");
+    expect(() => readConfiguration({ ...shared, RELAY_MINUTES_PER_MONTH: "100" })).toThrow(
+      "RELAY_MINUTES_PER_MONTH",
+    );
+    const settings = { ...shared, RELAY_MINUTES_PER_MONTH: "20" };
+    expect(readConfiguration(settings).relayTtlSeconds).toBe(600);
+    expect(readConfiguration({ ...shared, RELAY_MINUTES_PER_MONTH: "5" }).relayTtlSeconds).toBe(
+      300,
+    );
+    expect(() => readConfiguration({ ...settings, RELAY_TTL_SECONDS: "601" })).toThrow(
+      "RELAY_TTL_SECONDS",
+    );
+  });
+
   test("keeps the listed route order and drops routes without settings", () => {
     expect(routesFor({ ...cloudflare, ...coturn })).toEqual(["direct", "cloudflare", "coturn"]);
     expect(routesFor({ ...coturn, ROUTES: "cloudflare,coturn,direct" })).toEqual([

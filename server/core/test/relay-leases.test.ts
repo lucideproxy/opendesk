@@ -13,9 +13,14 @@ const MINUTE_MS = 60_000;
 const succeed = () => Promise.resolve();
 const fail = () => Promise.reject(new Error("not reachable"));
 
-async function startRelay(limitSeconds: number | null, provider: IceProvider) {
+async function startRelay(
+  limitSeconds: number | null,
+  provider: IceProvider,
+  total: number | null = null,
+) {
   const database = createTestDatabase();
-  const usage = limitSeconds === null ? null : createStoredRelayUsage(database, limitSeconds);
+  const usage =
+    limitSeconds === null ? null : createStoredRelayUsage(database, limitSeconds, total);
   const room = createFakeRoom(
     { iceProviders: { cloudflare: provider }, relayUsage: usage },
     database,
@@ -195,4 +200,35 @@ test("unused time returns to the same month that paid for it", async () => {
   await room.leave(viewer);
   const rows = await database.select().from(relayUsage).orderBy(relayUsage.month);
   expect(rows.map(({ seconds }) => seconds)).toEqual([20, 100]);
+});
+
+test("a shared budget covers a live credential until the provider revokes it", async () => {
+  const { provider } = createRelayProvider();
+  const short = { ...provider, lifetimeSeconds: 600 };
+  const normal = await startRelay(900, short, 1800);
+  expect(await normal.spent()).toBe(600);
+  normal.clock.advance(22_000);
+  await normal.leave(normal.viewer);
+  expect(await normal.spent()).toBe(22);
+  const failed = await startRelay(900, { ...short, revoke: fail }, 1800);
+  failed.clock.advance(22_000);
+  await failed.leave(failed.viewer);
+  expect(await failed.spent()).toBe(600);
+  expect(await failed.leases()).toHaveLength(1);
+});
+
+test("even ended leases awaiting revocation still count against the machine limit", async () => {
+  const { provider } = createRelayProvider();
+  const relay = await startRelay(3600, { ...provider, lifetimeSeconds: 600, revoke: fail }, 7200);
+  await relay.leave(relay.viewer);
+  for (let i = 1; i <= 4; i += 1) {
+    const viewer = await relay.connectViewer();
+    await relay.deliver(viewer, sessionRequest(GRANT, "cloudflare"));
+    const [, reply] = viewer.take();
+    if (i < 4) expect(reply?.["type"]).toBe("session.ice");
+    else expect(reply?.["code"]).toBe("relay-limit");
+    await relay.leave(viewer);
+  }
+  expect(await relay.leases()).toHaveLength(4);
+  expect(await relay.spent()).toBe(2400);
 });

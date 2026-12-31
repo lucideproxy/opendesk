@@ -25,6 +25,7 @@ export function createStoredRelayUsage(
   totalSeconds: number | null = null,
 ): RelayUsage {
   return {
+    reserveCredentialLifetime: totalSeconds !== null,
     async reserve(accountHash, seconds, at) {
       const month = monthOf(at);
       const withinTotal =

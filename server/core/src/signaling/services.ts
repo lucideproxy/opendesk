@@ -23,7 +23,7 @@ export type RoomDependencies = {
 export function createRoomServices(dependencies: RoomDependencies): RoomServices {
   const { configuration, database, limiter, clock, log } = dependencies;
   const { routes, routeTimeoutMs, relayMinutesPerMonth, relayTotalMinutesPerMonth } = configuration;
-  const accountLimit = relayMinutesPerMonth ?? relayTotalMinutesPerMonth;
+  const accountLimit = relayMinutesPerMonth;
   return {
     routes,
     routeTimeoutMs,

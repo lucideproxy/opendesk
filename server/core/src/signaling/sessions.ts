@@ -122,6 +122,15 @@ export class RoomSessions {
     const vouching = await this.#services.confirmGrant(peer, request.grant);
     if (!vouching) return "unauthorized";
     const issued = await this.#leases.issue({ route, machineId, accountHash, userHash });
+    if (issued === "relay-limit") {
+      this.#services.events.record({
+        event: "session.relay-limit",
+        route,
+        userHash,
+        accountHash,
+        source: userHash,
+      });
+    }
     if (typeof issued === "string") return issued;
 
     const { iceServers, leaseId } = issued;
@@ -164,6 +173,13 @@ export class RoomSessions {
     if (viewer && session) {
       const { id: sessionId, attempt } = session;
       viewer.connection.savePeer(withoutSession(viewer.peer, sessionId));
+      const { userHash, accountHash } = viewer.peer;
+      this.#services.events.record({
+        event: "session.relay-limit",
+        userHash,
+        accountHash,
+        source: userHash,
+      });
       sendError(viewer.connection, "relay-limit", { sessionId, attempt });
       const host = this.#members.liveHost();
       const end = { type: "session.end", sessionId, attempt, code: "route-failed" } as const;

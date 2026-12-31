@@ -68,7 +68,11 @@ export function runServerContract(runner: ContractRunner, start: StartServer): v
     ["closed signup", { SIGNUP: "closed" }, closedSignupSection],
     ["default signup", { SIGNUP: "" }, firstSignupSection],
     ["a relay limit", { RELAY_MINUTES_PER_MONTH: "15" }, relayLimitSection],
-    ["a shared relay limit", { RELAY_TOTAL_MINUTES_PER_MONTH: "15" }, totalRelayLimitSection],
+    [
+      "a shared relay limit",
+      { RELAY_TOTAL_MINUTES_PER_MONTH: "15", RELAY_MINUTES_PER_MONTH: "10" },
+      totalRelayLimitSection,
+    ],
   ];
   for (const [name, changes, section] of variants) {
     runner.describe(`server contract with ${name}`, () => {

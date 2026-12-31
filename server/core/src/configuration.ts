@@ -76,7 +76,7 @@ const Environment = v.object({
   COTURN_URLS: v.optional(urlList(TurnUrl)),
   COTURN_SECRET: v.optional(v.string()),
   STUN_URLS: v.optional(urlList(StunUrl), DEFAULT_STUN_URL),
-  RELAY_TTL_SECONDS: v.optional(integerBetween(60, 2 * DAY_SECONDS), String(DAY_SECONDS)),
+  RELAY_TTL_SECONDS: v.optional(integerBetween(60, 2 * DAY_SECONDS)),
   RELAY_MINUTES_PER_MONTH: v.optional(integerBetween(1, 1_000_000)),
   RELAY_TOTAL_MINUTES_PER_MONTH: v.optional(integerBetween(1, 1_000_000)),
   SECURITY_EVENTS: v.optional(v.picklist(SECURITY_EVENT_MODES), "off"),
@@ -161,6 +161,15 @@ export function readConfiguration(source: Record<string, unknown>): Configuratio
   const environment = parseEnvironment(source);
   const cloudflare = readCloudflare(environment);
   const coturn = readCoturn(environment);
+  const { RELAY_TOTAL_MINUTES_PER_MONTH: total, RELAY_MINUTES_PER_MONTH: account } = environment;
+  if (total !== undefined && (account === undefined || account >= total)) {
+    throw new Error("RELAY_TOTAL_MINUTES_PER_MONTH requires a smaller RELAY_MINUTES_PER_MONTH");
+  }
+  const maxTtl = total === undefined ? 2 * DAY_SECONDS : Math.min(600, (account ?? 0) * 60);
+  const relayTtlSeconds = environment.RELAY_TTL_SECONDS ?? Math.min(DAY_SECONDS, maxTtl);
+  if (relayTtlSeconds > maxTtl) {
+    throw new Error(`RELAY_TTL_SECONDS must be at most ${maxTtl} with a shared relay budget`);
+  }
   const available: Record<Route, boolean> = {
     cloudflare: cloudflare !== null,
     coturn: coturn !== null,
@@ -180,7 +189,7 @@ export function readConfiguration(source: Record<string, unknown>): Configuratio
     cloudflare,
     coturn,
     stunUrls: environment.STUN_URLS,
-    relayTtlSeconds: environment.RELAY_TTL_SECONDS,
+    relayTtlSeconds,
     relayMinutesPerMonth: environment.RELAY_MINUTES_PER_MONTH ?? null,
     relayTotalMinutesPerMonth: environment.RELAY_TOTAL_MINUTES_PER_MONTH ?? null,
     securityEvents: environment.SECURITY_EVENTS,

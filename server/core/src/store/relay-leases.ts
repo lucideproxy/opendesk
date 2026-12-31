@@ -22,7 +22,7 @@ export function createRelayLeaseStore(database: Database): RelayLeaseStore {
         .select(
           sql`select ${id}, ${machineId}, ${accountHash}, ${route}, null, ${startedAt}, null, ${dueAt}
             where (select count(*) from ${relayLeases}
-              where ${relayLeases.machineId} = ${machineId} and ${relayLeases.endedAt} is null
+              where ${relayLeases.machineId} = ${machineId}
             ) < ${machineLimit}`,
         )
         .returning({ id: relayLeases.id });
