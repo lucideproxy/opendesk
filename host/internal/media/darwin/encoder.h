@@ -24,6 +24,7 @@ typedef struct {
 } od_access_unit;
 
 OSStatus od_encoder_create(od_encoder_settings settings, od_encoder **created);
+int od_encoder_acceleration(od_encoder *encoder);
 OSStatus od_encoder_set_rate(od_encoder *encoder, int kbps, int fps);
 OSStatus od_encoder_encode(od_encoder *encoder, CVPixelBufferRef surface, bool force_keyframe,
                            od_access_unit *unit);

@@ -91,6 +91,18 @@ OSStatus od_encoder_create(od_encoder_settings settings, od_encoder **created) {
   }
 }
 
+int od_encoder_acceleration(od_encoder *encoder) {
+  CFTypeRef value = NULL;
+  OSStatus status = VTSessionCopyProperty(
+      encoder->session, kVTCompressionPropertyKey_UsingHardwareAcceleratedVideoEncoder,
+      kCFAllocatorDefault, &value);
+  if (status || !value)
+    return -1;
+  int accelerated = CFEqual(value, kCFBooleanTrue);
+  CFRelease(value);
+  return accelerated;
+}
+
 OSStatus od_encoder_set_rate(od_encoder *encoder, int kbps, int fps) {
   @autoreleasepool {
     int64_t bits_per_second = (int64_t)kbps * 1000;

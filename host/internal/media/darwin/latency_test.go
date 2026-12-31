@@ -10,11 +10,11 @@ import (
 	"github.com/lucideproxy/opendesk/host/internal/media"
 )
 
-func measureLatency(b *testing.B, profile media.Profile) {
+func measureLatency(b *testing.B, profile media.Profile, fps int) {
 	const warmup = 30
 	frames := make(chan [2]time.Duration, 1)
 	source := NewPatternSource()
-	config := media.Config{FPS: 60, BitrateKbps: 8000, Profile: profile}
+	config := media.Config{FPS: fps, BitrateKbps: 8000, Profile: profile}
 	err := source.Start(b.Context(), config, func(frame media.Frame) {
 		select {
 		case frames <- [2]time.Duration{frame.EncodeTime, time.Since(frame.CapturedAt)}:
@@ -24,24 +24,41 @@ func measureLatency(b *testing.B, profile media.Profile) {
 	if err != nil {
 		b.Fatal(err)
 	}
-	for range warmup {
-		<-frames
+	b.Cleanup(func() {
+		go func() {
+			for range frames {
+			}
+		}()
+		if err := source.Close(); err != nil {
+			b.Error(err)
+		}
+		close(frames)
+	})
+	next := func() [2]time.Duration {
+		select {
+		case sample := <-frames:
+			return sample
+		case failure := <-source.Failed():
+			b.Fatal(failure)
+		case <-time.After(5 * time.Second):
+			b.Fatal("no frame in five seconds")
+		}
+		return [2]time.Duration{}
 	}
-	var encode, total []time.Duration
+	for range warmup {
+		next()
+	}
+	encode, total := make([]time.Duration, 0, b.N), make([]time.Duration, 0, b.N)
+	b.ResetTimer()
+	started := time.Now()
 	for range b.N {
-		sample := <-frames
+		sample := next()
 		encode = append(encode, sample[0])
 		total = append(total, sample[1])
 	}
+	elapsed := time.Since(started)
 	b.StopTimer()
-	go func() {
-		for range frames {
-		}
-	}()
-	if err := source.Close(); err != nil {
-		b.Fatal(err)
-	}
-	close(frames)
+	b.ReportMetric(float64(b.N)/elapsed.Seconds(), "delivered-fps")
 	report(b, "encode", encode)
 	report(b, "capture-to-deliver", total)
 }

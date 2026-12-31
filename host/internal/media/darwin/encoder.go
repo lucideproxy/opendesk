@@ -45,6 +45,15 @@ func newCompressionSession(settings pipeline.EncoderSettings, lowLatency bool) (
 	if err := encoderError("create encoder", status); err != nil {
 		return nil, err
 	}
+	kind := "unknown"
+	switch C.od_encoder_acceleration(session.handle) {
+	case 0:
+		kind = "software"
+	case 1:
+		kind = "hardware"
+	}
+	slog.Info("encoding video", "encoder", "VideoToolbox", "acceleration", kind, "low latency", lowLatency,
+		"width", settings.Size.Width, "height", settings.Size.Height, "fps", pipeline.AllowedFrameRate(settings.Size, settings.FPS))
 	return session, nil
 }
 

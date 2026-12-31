@@ -272,8 +272,12 @@ func TestSlowConsumerSkipsPictures(t *testing.T) {
 
 func BenchmarkEncodeLatency(b *testing.B) {
 	for name, profile := range map[string]media.Profile{"high": media.ProfileHigh, "baseline": media.ProfileBaseline} {
-		b.Run(name, func(b *testing.B) { measureLatency(b, profile) })
+		b.Run(name, func(b *testing.B) { measureLatency(b, profile, 60) })
 	}
+}
+
+func BenchmarkHighRefreshLatency(b *testing.B) {
+	measureLatency(b, media.ProfileHigh, 120)
 }
 
 func TestPatternIsSilentAfterCloseAndCancellation(t *testing.T) {

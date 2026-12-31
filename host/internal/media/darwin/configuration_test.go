@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/lucideproxy/opendesk/host/internal/media"
+	"github.com/lucideproxy/opendesk/host/internal/media/pipeline"
 )
 
 func TestStreamConfigurationFollowsTheConfig(t *testing.T) {
@@ -15,5 +16,14 @@ func TestStreamConfigurationFollowsTheConfig(t *testing.T) {
 		if got := appliedConfiguration(size, want); got != want {
 			t.Errorf("ScreenCaptureKit was given %+v, want %+v", got, want)
 		}
+	}
+}
+
+func TestAnUnchangedOutputSkipsScreenCaptureKit(t *testing.T) {
+	size := media.Size{Width: 1920, Height: 1080}
+	capture := screenCapture{display: size, applied: nativeSettings(size, 120, true)}
+	wanted := pipeline.Demand{Limit: retina, Area: pipeline.LargestArea, FPS: 120}
+	if err := capture.reconfigure(t.Context(), wanted); err != nil {
+		t.Fatal(err)
 	}
 }

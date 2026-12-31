@@ -45,7 +45,7 @@ type screenCapture struct {
 	handle   cgo.Handle
 	receiver *captureReceiver
 	display  media.Size
-	config   media.Config
+	applied  C.od_capture_settings
 	pixels   media.Size
 	calls    sync.WaitGroup
 }
@@ -82,11 +82,10 @@ func startScreenCapture(
 		handle:   cgo.NewHandle(receiver),
 		receiver: receiver,
 		display:  media.Size{Width: int(display.width), Height: int(display.height)},
-		config:   config,
 	}
 	capture.pixels = pipeline.Fit(capture.display, wanted.Limit, wanted.Area)
-	settings := nativeSettings(capture.pixels, wanted.FPS, config.HideCursor)
-	failure := C.od_capture_start(display, settings, C.uintptr_t(capture.handle), &capture.native)
+	capture.applied = nativeSettings(capture.pixels, wanted.FPS, config.HideCursor)
+	failure := C.od_capture_start(display, capture.applied, C.uintptr_t(capture.handle), &capture.native)
 	if err := captureError(failure); err != nil {
 		capture.handle.Delete()
 		return nil, fmt.Errorf("start screen capture: %w", err)
@@ -101,12 +100,19 @@ func (s *screenCapture) stopped() <-chan error { return s.receiver.stopped }
 func (s *screenCapture) change() displayChange { return s.receiver.watch.change() }
 
 func (s *screenCapture) reconfigure(ctx context.Context, wanted pipeline.Demand) error {
-	settings := nativeSettings(pipeline.Fit(s.display, wanted.Limit, wanted.Area), wanted.FPS, s.config.HideCursor)
+	settings := nativeSettings(pipeline.Fit(s.display, wanted.Limit, wanted.Area), wanted.FPS, bool(s.applied.hide_cursor))
+	if settings == s.applied {
+		return nil
+	}
 	s.calls.Add(1)
-	return pipeline.AwaitDone(ctx, func() error {
+	err := pipeline.AwaitDone(ctx, func() error {
 		defer s.calls.Done()
 		return captureError(C.od_capture_reconfigure(s.native, settings))
 	})
+	if err == nil {
+		s.applied = settings
+	}
+	return err
 }
 
 func (s *screenCapture) detach() {
