@@ -60,6 +60,7 @@ type attempt struct {
 	early       []webrtc.ICECandidateInit
 	candidates  int
 	inputDenied atomic.Bool
+	gamepadRuns sync.Once
 
 	ctx         context.Context
 	cancel      context.CancelFunc
@@ -308,9 +309,20 @@ func (a *attempt) readFeedback() {
 	}
 }
 
+func (a *attempt) allowControl() {
+	a.input.allow()
+	a.gamepad.release()
+	a.runGamepad()
+}
+
 func (a *attempt) withholdControl() {
 	a.gamepad.withhold()
+	a.runGamepad()
 	a.stopInput()
+}
+
+func (a *attempt) runGamepad() {
+	a.gamepadRuns.Do(func() { a.peripherals.Go(func() { a.gamepad.run(a.ctx) }) })
 }
 
 func (a *attempt) stopInput() {
@@ -323,6 +335,7 @@ func (a *attempt) close() {
 	a.deadline.Stop()
 	a.cancel()
 	a.stopInput()
+	a.gamepad.awaitUnplugged()
 	go func() {
 		defer close(a.finished)
 		if err := a.capture.stop(); err != nil {

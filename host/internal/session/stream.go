@@ -16,7 +16,6 @@ func (a *attempt) stream(failed func(error)) {
 	a.tasks.Go(func() { a.pipeline.run(a.ctx) })
 	a.tasks.Go(func() { a.keyframes.run(a.ctx, a.capture.requestKeyframe) })
 	a.tasks.Go(a.sendStats)
-	a.peripherals.Go(func() { a.gamepad.run(a.ctx) })
 	if a.sound != nil {
 		a.peripherals.Go(func() {
 			if err := a.sound.run(a.ctx); err != nil {
@@ -88,6 +87,7 @@ func (a *attempt) captureScreen() error {
 		return a.explainCapture(err)
 	}
 	a.config.OnProblem(ProblemScreen, nil)
+	a.allowControl()
 	if feed != nil {
 		a.tasks.Go(func() { feed.run(a.ctx) })
 		select {

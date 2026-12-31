@@ -17,6 +17,7 @@ type remoteInput struct {
 
 	lock     sync.Mutex
 	injector input.Injector
+	allowed  bool
 	stopped  bool
 	keys     []string
 	buttons  []input.Button
@@ -59,6 +60,12 @@ func (r *remoteInput) attach(injector input.Injector) error {
 		context.AfterFunc(r.ctx, typist.Interrupt)
 	}
 	return nil
+}
+
+func (r *remoteInput) allow() {
+	r.lock.Lock()
+	defer r.lock.Unlock()
+	r.allowed = true
 }
 
 func (r *remoteInput) handleControl(message protocol.Message) {
@@ -124,7 +131,7 @@ func (r *remoteInput) stop() error {
 
 func (r *remoteInput) inject(action func(input.Injector) error) {
 	r.lock.Lock()
-	if r.injector == nil || r.ctx.Err() != nil {
+	if r.injector == nil || !r.allowed || r.ctx.Err() != nil {
 		r.lock.Unlock()
 		return
 	}

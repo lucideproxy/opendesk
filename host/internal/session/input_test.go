@@ -17,6 +17,7 @@ func attached(t *testing.T) (*remoteInput, *fakeInjector, *[]error) {
 	if err := remote.attach(injector); err != nil {
 		t.Fatal(err)
 	}
+	remote.allow()
 	return remote, injector, &reports
 }
 

@@ -26,12 +26,13 @@ type remoteGamepad struct {
 	log     *slog.Logger
 	changed chan struct{}
 
-	lock     sync.Mutex
-	wish     *protocol.Gamepad
-	sequence uint32
-	state    gamepad.State
-	heardAt  time.Time
-	withheld bool
+	lock      sync.Mutex
+	wish      *protocol.Gamepad
+	sequence  uint32
+	state     gamepad.State
+	heardAt   time.Time
+	withheld  bool
+	unplugged chan struct{}
 
 	layout       protocol.GamepadLayout
 	controller   gamepad.Controller
@@ -80,6 +81,37 @@ func (g *remoteGamepad) isWithheld() bool {
 	g.lock.Lock()
 	defer g.lock.Unlock()
 	return g.withheld
+}
+
+func (g *remoteGamepad) admit(ctx context.Context) error {
+	g.lock.Lock()
+	defer g.lock.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if g.withheld {
+		return errGamepadWithheld
+	}
+	g.unplugged = make(chan struct{})
+	return nil
+}
+
+func (g *remoteGamepad) awaitUnplugged() {
+	g.lock.Lock()
+	unplugged := g.unplugged
+	g.lock.Unlock()
+	if unplugged != nil {
+		<-unplugged
+	}
+}
+
+func (g *remoteGamepad) noteUnplugged() {
+	g.lock.Lock()
+	defer g.lock.Unlock()
+	if g.unplugged != nil {
+		close(g.unplugged)
+		g.unplugged = nil
+	}
 }
 
 func (g *remoteGamepad) wake() {
@@ -161,6 +193,10 @@ func (g *remoteGamepad) plugIn(ctx context.Context, layout protocol.GamepadLayou
 		return err
 	}
 	g.controller, g.layout = controller, layout
+	if err := g.admit(ctx); err != nil {
+		g.unplug()
+		return err
+	}
 	g.log.Info("plugged in a virtual controller", "layout", layout)
 	return nil
 }
@@ -222,4 +258,5 @@ func (g *remoteGamepad) unplug() {
 		g.log.Warn("could not unplug the virtual controller cleanly", "error", err)
 	}
 	g.controller, g.layout, g.applied, g.failingSince = nil, protocol.GamepadOff, nil, time.Time{}
+	g.noteUnplugged()
 }
