@@ -89,10 +89,11 @@ test.each([
   expect(send).toHaveBeenCalledTimes(2);
   const call = send.mock.calls[0];
   expect(call?.[0]).toBe("https://challenges.cloudflare.com/turnstile/v0/siteverify");
-  const request = new Request(String(call?.[0]), call?.[1]);
+  if (!call) throw new Error("expected a request");
+  const request = new Request(...call);
   expect(request.method).toBe("POST");
   expect(request.redirect).toBe("manual");
-  const body = call?.[1]?.body;
+  const body = call[1]?.body;
   expect(body instanceof URLSearchParams && body.toString()).toBe(
     "secret=example-secret&response=signed&remoteip=192.0.2.4",
   );

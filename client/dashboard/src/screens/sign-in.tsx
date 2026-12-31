@@ -1,4 +1,4 @@
-import { MIN_PASSWORD_LENGTH, type ServerConfig } from "@opendesk/protocol";
+import { MIN_PASSWORD_LENGTH, parseHostLogin, type ServerConfig } from "@opendesk/protocol";
 import { cn } from "cn";
 import { type SyntheticEvent, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -29,6 +29,7 @@ type SignInProps = {
   securityEvents?: ServerConfig["securityEvents"];
   turnstileSiteKey?: ServerConfig["turnstileSiteKey"];
   signInOrigin?: ServerConfig["signInOrigin"];
+  hostLogin?: string;
   signupAllowed: boolean;
   sendsEmail: boolean;
   onSignupChanged: () => Promise<void>;
@@ -41,6 +42,7 @@ export function SignIn({
   securityEvents,
   turnstileSiteKey,
   signInOrigin,
+  hostLogin,
   signupAllowed,
   sendsEmail,
   onSignupChanged,
@@ -121,10 +123,14 @@ export function SignIn({
   }
 
   if (signInOrigin) {
+    const destination = new URL(
+      hostLogin && parseHostLogin(hostLogin) ? `/add${hostLogin}` : "/machines",
+      signInOrigin,
+    );
     return (
       <CenteredCard scene="desk" title="Sign-in has moved">
-        <a className={buttonVariants()} href={new URL("/machines", signInOrigin).href}>
-          Continue to {new URL(signInOrigin).host}
+        <a className={buttonVariants()} href={destination.href}>
+          Continue to {destination.host}
         </a>
       </CenteredCard>
     );

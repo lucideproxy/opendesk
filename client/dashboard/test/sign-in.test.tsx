@@ -210,3 +210,22 @@ test("the previous origin links to the designated site without showing a passwor
   expect(document.querySelector("a")?.href).toBe("https://desk.example/machines");
   expect(document.querySelector("input")).toBeNull();
 });
+
+test("sign-in on the new domain preserves only valid add-computer fragments", async () => {
+  const code = "#login=7KQ2M.ABCDE" + "a".repeat(38);
+  for (const hostLogin of [code, "#access_token=invalid", code + "&next=example"]) {
+    await render(
+      <SignIn
+        name="Desk"
+        signupAllowed={false}
+        sendsEmail={false}
+        signInOrigin="https://desk.example"
+        hostLogin={hostLogin}
+        onSignupChanged={async () => {}}
+      />,
+    );
+    expect(document.querySelector("a")?.href).toBe(
+      hostLogin === code ? "https://desk.example/add" + code : "https://desk.example/machines",
+    );
+  }
+});

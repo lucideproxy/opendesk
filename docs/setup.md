@@ -104,7 +104,7 @@ To let more people in later, set `SIGNUP` in `wrangler.jsonc` to `open` and depl
 
 ### Optional Turnstile on a public Worker
 
-Self-hosted servers skip this check by default. For a public Worker, create a managed [Turnstile widget](https://developers.cloudflare.com/turnstile/) for the HTTPS hostname of `PUBLIC_ORIGIN`. Set `TURNSTILE_SITE_KEY` in the Worker's variables and store `TURNSTILE_SECRET` as a Worker secret. Keep both together. With only one value configured, password sign-in and sign-up are blocked.
+Self-hosted servers skip this check by default. For a public Worker, create a managed [Turnstile widget](https://developers.cloudflare.com/turnstile/) for the HTTPS hostname of `PUBLIC_ORIGIN`. Set `TURNSTILE_SITE_KEY` under `vars` in the deployed `wrangler.jsonc` and store `TURNSTILE_SECRET` as a Worker secret. Keep both together. With only one value configured, password sign-in and sign-up are blocked.
 
 The dashboard requests a fresh token for each attempt. The Worker checks the hostname and the `login` or `signup` action with Cloudflare before processing the password. Users visiting `PREVIOUS_ORIGIN` are directed to the current domain to sign in. Test sign-in before setting `SIGNUP=open`. Keep email verification and [relay budgets](self-hosting.md#relay-budgets) enabled on public servers.
 

@@ -245,6 +245,7 @@ function Screens({ config, name }: { config: Resource<ServerConfig>; name: strin
         securityEvents={config.data.securityEvents}
         turnstileSiteKey={config.data.turnstileSiteKey}
         signInOrigin={config.data.signInOrigin}
+        hostLogin={hostLogin}
         signupAllowed={config.data.signup}
         sendsEmail={config.data.email}
         onSignupChanged={config.reload}
