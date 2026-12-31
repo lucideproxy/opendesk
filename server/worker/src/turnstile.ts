@@ -32,7 +32,7 @@ export function turnstile(
         if (address && address !== "unknown") body.set("remoteip", address);
         const response = await send(siteverify, {
           method: "POST",
-          redirect: "error",
+          redirect: "manual",
           body,
           signal: AbortSignal.timeout(10000),
         });
