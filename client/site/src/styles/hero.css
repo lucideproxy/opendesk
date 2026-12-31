@@ -1,8 +1,8 @@
 .hero {
-  --window-width: min(100vw - 32px, 460px);
-  --window-height: 432px;
-  --desk-above: 120px;
-  --desk-below: 147px;
+  --window-width: min(100vw - 32px, 366px);
+  --window-height: calc(var(--window-width) * 432 / 366);
+  --desk-above: calc(var(--window-width) * 120 / 366);
+  --desk-below: calc(var(--window-width) * 147 / 366);
 }
 
 .hero-words {
@@ -16,7 +16,7 @@
 
 .hero h1 {
   font-family: var(--font-pixel);
-  font-size: min(10.9vw, 72px);
+  font-size: min(10.9vw, 64px);
   font-weight: 400;
   letter-spacing: -0.03em;
   line-height: 1;
@@ -57,6 +57,8 @@
 .hero-desk img {
   position: absolute;
   left: 50%;
+  width: auto;
+  height: 100%;
   max-width: none;
   transform: translateX(-50%);
 }

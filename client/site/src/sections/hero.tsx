@@ -35,9 +35,9 @@ export function Hero({ site }: { site: SiteConfig }) {
           <source media="(min-width: 768px)" srcSet={dashboardMedium} width={1440} height={1008} />
           <img
             src={dashboardPhone}
-            width={702}
-            height={1260}
-            alt="The OpenDesk dashboard with two paired Macs, one of them online"
+            width={800}
+            height={1440}
+            alt="The OpenDesk dashboard shows online computers with pixel art matching each laptop or desktop"
           />
         </picture>
       </div>

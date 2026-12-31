@@ -17,8 +17,8 @@ export function Phone() {
         <img
           className="phone"
           src={dashboardPhone}
-          width={702}
-          height={1260}
+          width={800}
+          height={1440}
           loading="lazy"
           alt="The OpenDesk dashboard on a phone"
         />
