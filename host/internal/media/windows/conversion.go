@@ -39,6 +39,9 @@ func (b *bestConversion) take(desktop *graphics.Texture, size media.Size) (*surf
 		return taken, err
 	}
 	if errors.Is(err, errPicturesInUse) {
+		if b.spare == nil {
+			slog.Warn("converting single pictures in memory while encoders read all the others", "error", err)
+		}
 		return b.takeSpare(desktop, size)
 	}
 	slog.Warn("converting pictures without the graphics adapter", "error", err)
@@ -49,7 +52,6 @@ func (b *bestConversion) take(desktop *graphics.Texture, size media.Size) (*surf
 
 func (b *bestConversion) takeSpare(desktop *graphics.Texture, size media.Size) (*surface.Surface, error) {
 	if b.spare == nil {
-		slog.Warn("converting single pictures in memory while the encoder reads all the others")
 		b.spare = newMemoryConversion(b.device, b.turns)
 	}
 	taken, err := b.spare.take(desktop, size)

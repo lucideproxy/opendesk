@@ -26,6 +26,7 @@ var (
 	createAttributes    = library.NewProc("MFCreateAttributes")
 	createMediaType     = library.NewProc("MFCreateMediaType")
 	createSample        = library.NewProc("MFCreateSample")
+	createTrackedSample = library.NewProc("MFCreateTrackedSample")
 	createMemoryBuffer  = library.NewProc("MFCreateAlignedMemoryBuffer")
 	createSurfaceBuffer = library.NewProc("MFCreateDXGISurfaceBuffer")
 	createDeviceManager = library.NewProc("MFCreateDXGIDeviceManager")

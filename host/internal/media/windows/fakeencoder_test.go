@@ -435,7 +435,8 @@ func (f *fakeEncoder) take(_ uint32, picture *win32.Object, _ uint32) uintptr {
 	}
 	f.inputs = append(f.inputs, input)
 	if f.keepsSamples {
-		f.kept = append(f.kept, sample.Keep())
+		picture.Value(keep)
+		f.kept = append(f.kept, sample)
 	}
 	if err := f.encode(at); err != nil {
 		return f.fault("encode: %v", err)

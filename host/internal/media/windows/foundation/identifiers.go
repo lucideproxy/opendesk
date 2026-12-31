@@ -27,6 +27,9 @@ var (
 	keyFriendlyName = win32.Identifier("314ffbae-5b41-4c95-9c19-4e7d586face3")
 	keyAdapter      = win32.Identifier("1d39518c-e220-4da8-a07f-ba172552d6b1")
 
+	interfaceUnknown        = win32.Identifier("00000000-0000-0000-c000-000000000046")
+	interfaceCallback       = win32.Identifier("a27003cf-2354-4f2a-8d6a-ab7cff15437e")
+	interfaceSample         = win32.Identifier("c40a00f2-b93a-4d80-ae8c-5a1c634f58e4")
 	interfaceTransform      = win32.Identifier("bf94c121-5b05-4e6f-8000-ba598961414d")
 	interfaceEventGenerator = win32.Identifier("2cd0bd52-bcd5-4b89-b62c-eadc0c031e7d")
 	interfaceCodec          = win32.Identifier("901db4c7-31ce-41a2-85dc-8fa0bf41b8da")

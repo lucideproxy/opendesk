@@ -25,20 +25,10 @@ type encoderTransform struct {
 	events     foundation.Events
 	manager    foundation.DeviceManager
 	device     *graphics.Device
-	loans      []loan
+	lent       []*videoPicture
 	size       int
 	alignment  int
 	streaming  bool
-}
-
-type loan struct {
-	picture *videoPicture
-	sample  foundation.Sample
-}
-
-func (l loan) end() {
-	l.sample.Release()
-	l.picture.returned()
 }
 
 func (e *encoderTransform) prepare(vendor uint32, device *graphics.Device, settings pipeline.EncoderSettings) error {
@@ -143,23 +133,13 @@ func (e *encoderTransform) nextEvent() (encoding.Event, error) {
 func (e *encoderTransform) Ready() (input, output bool, err error) { return true, true, nil }
 
 func (e *encoderTransform) Put(shown *surface.Surface, at, duration time.Duration) error {
-	e.settle()
-	held := e.readable(shown)
-	content, err := e.bufferFor(shown, held)
-	if err != nil {
-		return err
-	}
-	defer content.Release()
-	sample, err := foundation.NewSample(content)
+	sample, err := e.sampleOf(shown)
 	if err != nil {
 		return err
 	}
 	defer sample.Release()
 	if err := sample.Schedule(at, duration); err != nil {
 		return err
-	}
-	if held != nil {
-		e.lend(held, sample)
 	}
 	err = e.Transform.Put(sample)
 	if errors.Is(err, foundation.ErrNotAccepting) {
@@ -168,47 +148,41 @@ func (e *encoderTransform) Put(shown *surface.Surface, at, duration time.Duratio
 	return err
 }
 
-func (e *encoderTransform) readable(shown *surface.Surface) *videoPicture {
-	held, onDevice := shown.Hardware().(*videoPicture)
-	if !onDevice || e.device == nil {
-		return nil
-	}
-	return held
-}
-
-func (e *encoderTransform) lend(picture *videoPicture, sample foundation.Sample) {
-	picture.lent()
-	e.loans = append(e.loans, loan{picture: picture, sample: sample.Keep()})
-}
-
-func (e *encoderTransform) settle() {
-	const onlyThisLoan = 1
-	e.loans = slices.DeleteFunc(e.loans, func(open loan) bool {
-		if open.sample.Users() > onlyThisLoan {
-			return false
-		}
-		open.end()
-		return true
-	})
-}
-
-func (e *encoderTransform) bufferFor(shown *surface.Surface, held *videoPicture) (foundation.Buffer, error) {
-	if held != nil {
-		return foundation.NewTextureBuffer(held.texture.Object)
+func (e *encoderTransform) sampleOf(shown *surface.Surface) (foundation.Sample, error) {
+	if picture, onDevice := shown.Hardware().(*videoPicture); onDevice && e.device != nil {
+		return e.lend(picture)
 	}
 	image, err := shown.Image()
 	if err != nil {
-		return foundation.Buffer{}, err
+		return foundation.Sample{}, err
 	}
 	content, err := foundation.NewBuffer(e.size, e.alignment)
 	if err != nil {
-		return foundation.Buffer{}, err
+		return foundation.Sample{}, err
 	}
+	defer content.Release()
 	if err := content.Write(image.Data); err != nil {
-		content.Release()
-		return foundation.Buffer{}, err
+		return foundation.Sample{}, err
 	}
-	return content, nil
+	return foundation.NewSample(content)
+}
+
+func (e *encoderTransform) lend(picture *videoPicture) (foundation.Sample, error) {
+	content, err := foundation.NewTextureBuffer(picture.texture.Object)
+	if err != nil {
+		return foundation.Sample{}, err
+	}
+	defer content.Release()
+	e.remember(picture)
+	picture.lent()
+	return foundation.NewTrackedSample(content, picture.returned)
+}
+
+func (e *encoderTransform) remember(picture *videoPicture) {
+	e.lent = slices.DeleteFunc(e.lent, (*videoPicture).unread)
+	if !slices.Contains(e.lent, picture) {
+		e.lent = append(e.lent, picture)
+	}
 }
 
 func (e *encoderTransform) Take() (encoding.Encoded, error) {
@@ -229,7 +203,6 @@ func (e *encoderTransform) Take() (encoding.Encoded, error) {
 		return encoding.Encoded{}, encoding.ErrNothingYet
 	}
 	defer sample.Release()
-	e.settle()
 	data, err := sample.Bytes()
 	if err != nil {
 		return encoding.Encoded{}, err
@@ -259,10 +232,10 @@ func (e *encoderTransform) Close() {
 	e.events.Release()
 	failures = errors.Join(failures, e.activation.Shutdown())
 	e.Release()
-	for _, open := range e.loans {
-		open.end()
+	for _, picture := range e.lent {
+		picture.orphan()
 	}
-	e.loans = nil
+	e.lent = nil
 	if e.device != nil {
 		e.device.Close()
 	}

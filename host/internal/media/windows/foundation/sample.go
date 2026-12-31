@@ -12,8 +12,6 @@ import (
 )
 
 const (
-	methodKeep              = 1
-	methodRelease           = 2
 	methodGetSampleTime     = 35
 	methodSetSampleTime     = 36
 	methodSetSampleDuration = 38
@@ -31,21 +29,18 @@ func NewSample(content Buffer) (Sample, error) {
 		return Sample{}, err
 	}
 	sample := Sample{Attributes{created}}
-	if err := sample.Call(methodAddBuffer, uintptr(unsafe.Pointer(content.Object))); err != nil {
+	if err := sample.fill(content); err != nil {
 		sample.Release()
-		return Sample{}, fmt.Errorf("fill a sample: %w", err)
+		return Sample{}, err
 	}
 	return sample, nil
 }
 
-func (s Sample) Keep() Sample {
-	s.Value(methodKeep)
-	return s
-}
-
-func (s Sample) Users() int {
-	s.Value(methodKeep)
-	return int(uint32(s.Value(methodRelease)))
+func (s Sample) fill(content Buffer) error {
+	if err := s.Call(methodAddBuffer, uintptr(unsafe.Pointer(content.Object))); err != nil {
+		return fmt.Errorf("fill a sample: %w", err)
+	}
+	return nil
 }
 
 func (s Sample) Schedule(at, duration time.Duration) error {

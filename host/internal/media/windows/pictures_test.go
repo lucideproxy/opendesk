@@ -4,7 +4,9 @@ package windows
 
 import (
 	"errors"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/lucideproxy/opendesk/host/internal/media/bgra"
 	"github.com/lucideproxy/opendesk/host/internal/media/encoding"
@@ -22,6 +24,15 @@ func shaded(shade int) bgra.Bitmap {
 		}
 	}
 	return made
+}
+
+func eventually(t *testing.T, reached func() bool, missing string) {
+	t.Helper()
+	for deadline := time.Now().Add(time.Second); !reached(); time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal(missing)
+		}
+	}
 }
 
 type shadedScreen struct {
@@ -127,6 +138,7 @@ func TestAnEncoderMayKeepEveryPicture(t *testing.T) {
 		}
 
 		fake.returnSamples(1)
+		eventually(t, kept[0].unread, "the returned picture still counts as read")
 		mustEncode(t, session, spare)
 		spare.Release()
 		if got := fake.inputs[mostPictures]; got.texture != nil || got.bytes != nv12.Length(fullHD.Size) {
@@ -162,12 +174,173 @@ func TestPicturesOutliveTheirPoolUntilTheEncoderReturnsThem(t *testing.T) {
 	users := texture.Users()
 
 	session.Close()
-	if left := fake.kept[0].Users(); left != 1 {
-		t.Fatalf("%d users of the sample are left, want only the encoder", left)
+	if picture.unread() {
+		t.Fatal("a closed encoder lost the picture that it still reads")
 	}
 	fake.returnSamples(1)
-	if left := texture.Users(); left >= users || left > picture.users {
-		t.Fatalf("%d users of the texture are left of %d", left, users)
+	eventually(t, picture.unread, "the returned picture still counts as read")
+	eventually(t, func() bool {
+		left := texture.Users()
+		return left < users && left <= picture.users
+	}, "the returned sample still holds the texture")
+}
+
+func (s *shadedScreen) closeKeepingEvery(
+	t *testing.T, asynchronous bool, shadeOf func(index int) int,
+) (*fakeEncoder, []*videoPicture) {
+	t.Helper()
+	fake := newDeviceEncoder(t, asynchronous)
+	fake.keepsSamples = true
+	session, err := fake.open(vendorNone, s.device, fullHD)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close()
+	kept := make([]*videoPicture, mostPictures)
+	for index := range kept {
+		kept[index] = s.encodeOnDevice(t, session, shadeOf(index))
+	}
+	return fake, kept
+}
+
+func assertStillRead(t *testing.T, kept []*videoPicture, shadeOf func(index int) int) {
+	t.Helper()
+	for index, picture := range kept {
+		if picture.unread() {
+			t.Fatalf("picture %d counts as returned while a closed encoder reads it", index)
+		}
+		assertShows(t, surface.OnDevice(fullHD.Size, picture, func() {}), shaded(shadeOf(index)))
+	}
+}
+
+func TestReplacedEncodersMayKeepEveryPicture(t *testing.T) {
+	both(t, func(t *testing.T, asynchronous bool) {
+		screen := newShadedScreen(t, openVideoDevice(t))
+		defer screen.conversion.close()
+		rising := func(index int) int { return index }
+		falling := func(index int) int { return mostPictures - 1 - index }
+
+		first, before := screen.closeKeepingEvery(t, asynchronous, rising)
+		pool := screen.pool()
+		assertStillRead(t, before, rising)
+		_, after := screen.closeKeepingEvery(t, asynchronous, falling)
+		if screen.pool() != pool {
+			t.Fatal("the pictures come from another pool")
+		}
+		assertStillRead(t, before, rising)
+		assertStillRead(t, after, falling)
+
+		spare := screen.take(t, mostPictures)
+		if _, inMemory := spare.Hardware().(*memoryPicture); !inMemory {
+			t.Fatal("closed encoders make the pool grow without end")
+		}
+		spare.Release()
+
+		first.returnSamples(1)
+		eventually(t, before[0].unread, "the returned picture still counts as read")
+		fresh := screen.take(t, mostPictures)
+		defer fresh.Release()
+		if _, onDevice := fresh.Hardware().(*videoPicture); !onDevice {
+			t.Fatal("pictures still go through memory after the encoder returned one")
+		}
+		assertShows(t, fresh, shaded(mostPictures))
+		assertStillRead(t, before[1:], func(index int) int { return rising(index + 1) })
+		assertStillRead(t, after, falling)
+	})
+}
+
+func TestPicturesOfClosedEncodersAreUsedAgainAfterTheirReturn(t *testing.T) {
+	both(t, func(t *testing.T, asynchronous bool) {
+		screen := newShadedScreen(t, openVideoDevice(t))
+		defer screen.conversion.close()
+		fake, kept := screen.closeKeepingEvery(t, asynchronous, func(index int) int { return index })
+		fake.returnSamples(len(kept))
+		for _, picture := range kept {
+			eventually(t, picture.unread, "a returned picture still counts as read")
+		}
+		next := newDeviceEncoder(t, asynchronous)
+		session := next.mustOpen(t, vendorNone, screen.device)
+		for index := range 2 * mostPictures {
+			picture := screen.encodeOnDevice(t, session, index%mostPictures)
+			if !slices.Contains(kept, picture) {
+				t.Fatal("a returned picture was replaced")
+			}
+			eventually(t, picture.unread, "a returned picture still counts as read")
+		}
+	})
+}
+
+func TestRefusedPicturesComeBack(t *testing.T) {
+	both(t, func(t *testing.T, asynchronous bool) {
+		screen := newShadedScreen(t, openVideoDevice(t))
+		defer screen.conversion.close()
+		fake := newDeviceEncoder(t, asynchronous)
+		fake.refusals = 3
+		picture := screen.encodeOnDevice(t, fake.mustOpen(t, vendorNone, screen.device), 0)
+		eventually(t, picture.unread, "a refused picture counts as read")
+	})
+}
+
+func orphanEvery(t *testing.T, pool *picturePool, scaler *graphics.Scaler) []*videoPicture {
+	t.Helper()
+	taken := takeEvery(t, pool, scaler)
+	for _, picture := range taken {
+		picture.lent()
+		pool.giveBack(picture)
+		picture.orphan()
+	}
+	return taken
+}
+
+func TestOnlyAFewPicturesOfClosedEncodersAreReplaced(t *testing.T) {
+	pool, scaler := videoPool(t)
+	defer pool.close()
+	first := orphanEvery(t, pool, scaler)
+	second := orphanEvery(t, pool, scaler)
+	for _, picture := range second {
+		if slices.Contains(first, picture) {
+			t.Fatal("got a picture that a closed encoder still reads")
+		}
+	}
+	for range 2 {
+		if _, err := pool.take(scaler); !errors.Is(err, errPicturesInUse) {
+			t.Fatalf("got one picture too many: %v", err)
+		}
+	}
+
+	first[2].returned()
+	fresh, err := pool.take(scaler)
+	if err != nil || slices.Contains(first, fresh) || slices.Contains(second, fresh) {
+		t.Fatalf("got no new picture: %v", err)
+	}
+	second[5].returned()
+	again, err := pool.take(scaler)
+	if err != nil || again != second[5] {
+		t.Fatalf("got another picture than the returned one: %v", err)
+	}
+	if len(pool.made) != mostPictures || len(pool.replaced) != mostReplaced {
+		t.Fatalf("there are %d pictures and %d replaced ones", len(pool.made), len(pool.replaced))
+	}
+	pool.giveBack(fresh)
+	pool.giveBack(again)
+}
+
+func TestRunningEncodersKeepTheirPicturesInThePool(t *testing.T) {
+	pool, scaler := videoPool(t)
+	defer pool.close()
+	orphans := orphanEvery(t, pool, scaler)
+	for _, picture := range orphans {
+		picture.returned()
+	}
+	for _, picture := range takeEvery(t, pool, scaler) {
+		picture.lent()
+		pool.giveBack(picture)
+	}
+	if _, err := pool.take(scaler); !errors.Is(err, errPicturesInUse) {
+		t.Fatalf("replaced a picture of a running encoder: %v", err)
+	}
+	if len(pool.replaced) != 0 {
+		t.Fatalf("%d pictures were replaced", len(pool.replaced))
 	}
 }
 

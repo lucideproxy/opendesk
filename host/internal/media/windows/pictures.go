@@ -4,8 +4,10 @@ package windows
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"sync"
+	"sync/atomic"
 
 	"github.com/lucideproxy/opendesk/host/internal/media"
 	"github.com/lucideproxy/opendesk/host/internal/media/nv12"
@@ -14,17 +16,21 @@ import (
 	"github.com/lucideproxy/opendesk/host/internal/win32"
 )
 
-const mostPictures = 8
+const (
+	mostPictures = 8
+	mostReplaced = mostPictures
+)
 
 var errPicturesInUse = errors.New("every video picture is still in use")
 
 type videoPicture struct {
-	pool    *picturePool
-	texture *graphics.Texture
-	view    *win32.Object
-	users   int
-	loans   int
-	image   *nv12.Image
+	pool     *picturePool
+	texture  *graphics.Texture
+	view     *win32.Object
+	users    int
+	loans    atomic.Int32
+	orphaned bool
+	image    *nv12.Image
 }
 
 type memoryPicture struct {
@@ -33,14 +39,15 @@ type memoryPicture struct {
 }
 
 type picturePool struct {
-	device *graphics.Device
-	size   media.Size
-	lock   sync.Mutex
-	made   []*videoPicture
-	idle   []*videoPicture
-	reader *graphics.Texture
-	taken  int
-	closed bool
+	device   *graphics.Device
+	size     media.Size
+	lock     sync.Mutex
+	made     []*videoPicture
+	idle     []*videoPicture
+	replaced []*videoPicture
+	reader   *graphics.Texture
+	taken    int
+	closed   bool
 }
 
 func newPicturePool(device *graphics.Device, size media.Size) *picturePool {
@@ -63,12 +70,34 @@ func (p *picturePool) take(scaler *graphics.Scaler) (*videoPicture, error) {
 		next = slices.IndexFunc(p.idle, (*videoPicture).unread)
 	}
 	if next < 0 {
-		return nil, errPicturesInUse
+		replaced, err := p.replaceOrphan(scaler)
+		if err != nil {
+			return nil, err
+		}
+		next = replaced
 	}
 	taken := p.idle[next]
+	taken.orphaned = false
 	p.idle = slices.Delete(p.idle, next, next+1)
 	p.taken++
 	return taken, nil
+}
+
+func (p *picturePool) replaceOrphan(scaler *graphics.Scaler) (int, error) {
+	p.replaced = slices.DeleteFunc(p.replaced, (*videoPicture).unread)
+	orphan := slices.IndexFunc(p.idle, func(picture *videoPicture) bool { return picture.orphaned })
+	if orphan < 0 || len(p.replaced) >= mostReplaced {
+		return 0, errPicturesInUse
+	}
+	fresh, err := p.create(scaler)
+	if err != nil {
+		return 0, fmt.Errorf("%w: %w", errPicturesInUse, err)
+	}
+	old := p.idle[orphan]
+	p.idle[orphan], p.made[slices.Index(p.made, old)] = fresh, fresh
+	p.replaced = append(p.replaced, old)
+	old.release()
+	return orphan, nil
 }
 
 func (p *picturePool) create(scaler *graphics.Scaler) (*videoPicture, error) {
@@ -104,13 +133,12 @@ func (p *picturePool) releaseWhenUnused() {
 		return
 	}
 	for _, picture := range p.made {
-		picture.view.Release()
-		picture.texture.Release()
+		picture.release()
 	}
 	if p.reader != nil {
 		p.reader.Release()
 	}
-	p.made, p.idle, p.reader = nil, nil, nil
+	p.made, p.idle, p.replaced, p.reader = nil, nil, nil, nil
 	p.device.Close()
 }
 
@@ -118,19 +146,22 @@ func (v *videoPicture) surface() *surface.Surface {
 	return surface.OnDevice(v.pool.size, v, func() { v.pool.giveBack(v) })
 }
 
-func (v *videoPicture) lent() {
-	v.pool.lock.Lock()
-	defer v.pool.lock.Unlock()
-	v.loans++
+func (v *videoPicture) release() {
+	v.view.Release()
+	v.texture.Release()
 }
 
-func (v *videoPicture) returned() {
+func (v *videoPicture) lent() { v.loans.Add(1) }
+
+func (v *videoPicture) returned() { v.loans.Add(-1) }
+
+func (v *videoPicture) orphan() {
 	v.pool.lock.Lock()
 	defer v.pool.lock.Unlock()
-	v.loans--
+	v.orphaned = true
 }
 
-func (v *videoPicture) unread() bool { return v.loans == 0 }
+func (v *videoPicture) unread() bool { return v.loans.Load() == 0 }
 
 func (v *videoPicture) forgotten() bool { return v.unread() && v.texture.Users() <= v.users }
 
