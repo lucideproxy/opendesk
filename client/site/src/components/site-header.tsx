@@ -1,7 +1,7 @@
 import { Wordmark } from "@opendesk/ui";
 import type { SiteConfig } from "../../site.config.ts";
 
-export function SiteHeader({ site }: { site: SiteConfig }) {
+export function SiteHeader({ site, current }: { site: SiteConfig; current?: "download" }) {
   return (
     <header className="site-header shell">
       <a href="/" className="site-home" aria-label={`${site.name} home`}>
@@ -16,7 +16,9 @@ export function SiteHeader({ site }: { site: SiteConfig }) {
             <a href="/#embed">Embed</a>
           </li>
           <li>
-            <a href="/download">Download</a>
+            <a href="/download" aria-current={current === "download" ? "page" : undefined}>
+              Download
+            </a>
           </li>
           <li>
             <a href="/docs/">Docs</a>

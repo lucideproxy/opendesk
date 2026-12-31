@@ -90,19 +90,37 @@ test("the preview links to versioned installers and explains where to sign in", 
     site.origin + "/download",
   );
   const base = site.githubUrl + "/releases/download/v0.1.1/";
-  for (const file of [
-    "opendesk-server-0.1.1.zip",
-    "OpenDesk-0.1.1-windows-setup.exe",
-    "OpenDesk-0.1.1-arm64-unsigned.dmg",
-    "OpenDesk-0.1.1-amd64-unsigned.dmg",
-    "opendesk-host-0.1.1-linux-amd64.tar.gz",
-    "opendesk-host-0.1.1-linux-arm64.tar.gz",
-    "SHA256SUMS",
-  ]) {
-    expect(page.querySelector(`a[href="${base}${file}"]`), file).not.toBeNull();
-  }
+  expect(page.querySelector(`a[href="${base}SHA256SUMS"]`)).not.toBeNull();
   expect(page.querySelector("#mac")?.textContent).toContain("Developer ID");
+  expect(page.querySelector("#mac")?.textContent).toContain("Copy to Applications");
   expect(page.querySelector("#windows")?.textContent).toContain("unsigned");
   expect(page.body.textContent).toContain("create an account");
   expect(page.querySelector("a[href='/docs/self-hosting']")).not.toBeNull();
+});
+
+test("each download target offers the right package without scripts or expanding help", () => {
+  const page = open("download");
+  expect(page.querySelector('nav a[aria-current="page"]')?.getAttribute("href")).toBe("/download");
+  const base = site.githubUrl + "/releases/download/v0.1.1/";
+  for (const [id, label, file] of [
+    ["windows", "Windows installer", "OpenDesk-0.1.1-windows-setup.exe"],
+    ["mac", "Apple silicon", "OpenDesk-0.1.1-arm64-unsigned.dmg"],
+    ["mac", "Intel", "OpenDesk-0.1.1-amd64-unsigned.dmg"],
+    ["linux", "x64", "opendesk-host-0.1.1-linux-amd64.tar.gz"],
+    ["linux", "ARM64", "opendesk-host-0.1.1-linux-arm64.tar.gz"],
+    ["server", "Server ZIP", "opendesk-server-0.1.1.zip"],
+  ] as const) {
+    const link = page.querySelector(`#${id} a[href="${base}${file}"]`);
+    expect(link?.textContent.trim()).toBe(label);
+    expect(link?.getAttribute("aria-label")).toContain(label);
+    expect(link?.closest("details")).toBeNull();
+  }
+});
+
+test("the connection guide uses the configured dashboard", () => {
+  const dashboardUrl = "https://mydesk.example/machines";
+  window.document.body.innerHTML = renderPage("download", { ...site, dashboardUrl }).body;
+  const guide = window.document.querySelector("main details");
+  expect(guide?.textContent).toContain("https://mydesk.example");
+  expect(guide?.querySelector("a")?.getAttribute("href")).toBe(dashboardUrl);
 });

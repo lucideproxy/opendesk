@@ -42,6 +42,7 @@
   text-decoration: none;
 }
 
+.site-header a[aria-current="page"],
 .site-header li a:hover,
 .site-footer li a:hover {
   color: var(--ink);
