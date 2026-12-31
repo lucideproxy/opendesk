@@ -17,11 +17,11 @@
     "@opendesk/protocol": "workspace:*",
     "@opendesk/react": "workspace:*",
     "@opendesk/ui": "workspace:*",
-    "better-auth": "1.7.31",
+    "better-auth": "1.7.32",
     "class-variance-authority": "0.7.1",
     "cmdk": "1.1.1",
     "cn": "0.5.2",
-    "lucide-react": "1.95.0",
+    "lucide-react": "1.96.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "valibot": "1.6.0"
@@ -34,6 +34,6 @@
     "happy-dom": "21.0.4",
     "tailwindcss": "4.3.5",
     "tw-animate-css": "1.5.0",
-    "vite": "8.4.5"
+    "vite": "8.4.6"
   }
 }

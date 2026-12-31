@@ -18,9 +18,9 @@
   "dependencies": {
     "@opendesk/grants": "workspace:*",
     "@opendesk/protocol": "workspace:*",
-    "better-auth": "1.7.31",
+    "better-auth": "1.7.32",
     "drizzle-orm": "0.45.4",
-    "hono": "5.0.5",
+    "hono": "5.0.6",
     "valibot": "1.6.0"
   },
   "devDependencies": {
