@@ -4,28 +4,82 @@ import worker from "../../src/index.ts";
 import { incoming } from "./registry.ts";
 
 const ORIGIN = "https://opendesk.example";
-const SITE = { fetch: () => Promise.resolve(new Response("landing page")) } as unknown as Fetcher;
+const SITE = {
+  fetch: (request: Request) => Promise.resolve(new Response(request.url)),
+} as unknown as Fetcher;
+const DOCS_PATHS = [
+  "/docs",
+  "/docs/",
+  "/docs/getting-started",
+  "/docs/getting-started/",
+  "/docs/getting-started.md",
+  "/docs/index.md",
+  "/docs/search.json",
+  "/llms.txt",
+  "/llms-full.txt",
+];
 
 async function open(url: string, bindings: { SITE?: Fetcher }) {
   const response = await worker.fetch(incoming(url), { ...env, ...bindings });
   return { response, body: await response.text() };
 }
 
-test("the landing page gets the front page and its files, the dashboard everything else", async () => {
-  const ofSite = ["/", "/?from=chat", "/favicon.svg", "/og.png", "/site/index.css", "/robots.txt"];
-  for (const path of ofSite) {
-    expect((await open(`${ORIGIN}${path}`, { SITE })).body, path).toBe("landing page");
+test("the site receives the homepage, assets and documentation with their queries intact", async () => {
+  for (const path of [
+    "/",
+    "/?from=chat",
+    "/favicon.svg",
+    "/og.png",
+    "/site/index.css",
+    "/robots.txt",
+    "/sitemap.xml",
+    ...DOCS_PATHS,
+    "/docs/ipv6?from=search",
+  ]) {
+    const url = `${ORIGIN}${path}`;
+    expect((await open(url, { SITE })).body, path).toBe(url);
   }
-  for (const path of ["/machines", "/pair", "/settings", "/reset-password"]) {
+});
+
+test("the dashboard keeps its pages, assets and paths outside the docs routes", async () => {
+  for (const path of [
+    "/machines",
+    "/pair",
+    "/settings",
+    "/reset-password",
+    "/docs-other",
+    "/docs//",
+    "/docs/.md",
+    "/docs/-guide",
+    "/docs/getting--started",
+    "/docs/Guide",
+    "/docs/guide/install",
+    "/docs/guide%2Finstall",
+    "/docs/guide.html",
+    "/docs/guide.md/",
+    "/docs/other.json",
+    "/docs/search.json/",
+    "/llms.txt/",
+    "/llms-other.txt",
+  ]) {
     const { response, body } = await open(`${ORIGIN}${path}`, { SITE });
     expect(body, path).toMatch(/<!doctype html>/i);
     expect(response.headers.get("content-security-policy")).toContain("default-src 'none'");
   }
-  expect((await open(`${ORIGIN}/api/health`, { SITE })).body).toContain("ok");
+  const asset = await open(`${ORIGIN}/assets/app-1a2b.js`, { SITE });
+  expect(asset.response.headers.get("content-type")).toContain("javascript");
 });
 
-test("without a landing page the dashboard answers at the front page", async () => {
-  expect((await open(`${ORIGIN}/`, {})).body).toMatch(/<!doctype html>/i);
+test("without a site the dashboard answers at the homepage and documentation paths", async () => {
+  for (const path of ["/", ...DOCS_PATHS]) {
+    expect((await open(`${ORIGIN}${path}`, {})).body, path).toMatch(/<!doctype html>/i);
+  }
+});
+
+test("the API answers with or without the site", async () => {
+  for (const bindings of [{ SITE }, {}]) {
+    expect((await open(`${ORIGIN}/api/health`, bindings)).body).toContain("ok");
+  }
 });
 
 test("the workers.dev address sends people to the real one and leaves the api alone", async () => {
@@ -37,7 +91,7 @@ test("the workers.dev address sends people to the real one and leaves the api al
 });
 
 test("plain http moves to https before anything is served", async () => {
-  for (const path of ["/", "/machines", "/api/config"]) {
+  for (const path of ["/", "/docs/guide.md", "/machines", "/api/config"]) {
     const { response } = await open(`http://opendesk.example${path}`, { SITE });
     expect(response.status, path).toBe(308);
     expect(response.headers.get("location")).toBe(`${ORIGIN}${path}`);

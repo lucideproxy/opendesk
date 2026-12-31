@@ -1,7 +1,19 @@
-const SITE_FILES = new Set(["/", "/favicon.svg", "/og.png", "/robots.txt", "/sitemap.xml"]);
+const SITE_PATHS = new Set([
+  "/",
+  "/favicon.svg",
+  "/og.png",
+  "/robots.txt",
+  "/sitemap.xml",
+  "/docs",
+  "/docs/",
+  "/docs/search.json",
+  "/llms.txt",
+  "/llms-full.txt",
+]);
+const DOC_PAGE = /^\/docs\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\/|\.md)?$/;
 
 export function belongsToSite(pathname: string): boolean {
-  return SITE_FILES.has(pathname) || pathname.startsWith("/site/");
+  return SITE_PATHS.has(pathname) || pathname.startsWith("/site/") || DOC_PAGE.test(pathname);
 }
 
 export function redirectToPublicOrigin(url: URL, publicOrigin: string): Response | null {
