@@ -123,6 +123,39 @@ test("a custom viewer adds only the verified host and only on approval", async (
   await expect(request.approve()).rejects.toMatchObject({ code: "unauthorized" });
 });
 
+test("switching accounts in another tab cannot redirect a computer approval", async () => {
+  const first = await signUpWithHost();
+  const second = await signUpWithHost();
+  const host = await createHost(server);
+  const code = { lookup: host.code.lookup, secret: "b".repeat(43) };
+  host.pairingRequest.hostProof = await proveHost(code, host.identity);
+  await openPairing(host);
+  const fragment = "#login=" + code.lookup + "." + code.secret;
+  const firstTab = cookieFetch();
+  const secondTab = cookieFetch();
+  let current = firstTab;
+  const client = clientWith((url, init) => current(url, init));
+  const account = await client.signIn(first.credentials);
+  const pending = await account.previewComputer(fragment);
+  const before = (await second.owner.get("/api/devices")).body;
+  current = secondTab;
+  const other = await client.signIn(second.credentials);
+  expect(other.user.id).not.toBe(account.user.id);
+  await expect(account.previewComputer(fragment)).rejects.toMatchObject({ code: "unauthorized" });
+  await expect(pending.approve()).rejects.toMatchObject({ code: "unauthorized" });
+  expect((await second.owner.get("/api/devices")).body).toEqual(before);
+
+  current = firstTab;
+  const device = await account.registerBrowser();
+  const proof = await device.proveKey(PUBLIC_ORIGIN);
+  expect((await second.owner.post("/api/devices", { proof, label: LABEL })).status).toBe(201);
+  current = secondTab;
+  await expect(pending.approve()).rejects.toMatchObject({ code: "unauthorized" });
+  expect((await other.listMachines()).map(({ id }) => id)).toEqual([second.host.machineId]);
+  current = firstTab;
+  expect(await pending.approve()).toEqual(host.identity);
+});
+
 function open(account: Account, host: Host, viewOnly?: boolean): Session {
   const session = account.connect(
     { id: host.machineId, hostKey: host.key.publicKey },

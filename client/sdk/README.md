@@ -249,7 +249,7 @@ if (account && fragment) {
 }
 ```
 
-The [custom viewer example](../../examples/viewer) handles signed-out users too. The request expires in five minutes. For integrations managing their own device registration, `prepareHostSignIn({ serverUrl, fragment })` from `@opendesk/client/pairing` returns the verified machine and an `approve(device.publicKey)` function.
+The [custom viewer example](../../examples/viewer) handles signed-out users too. The request expires in five minutes. For integrations managing their own device registration, `prepareHostSignIn({ serverUrl, fragment, userId: device.userId })` from `@opendesk/client/pairing` returns the verified machine and an `approve(device.publicKey)` function.
 
 ## Attach a computer to a project
 

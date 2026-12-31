@@ -87,6 +87,7 @@ export class SignedInAccount implements Account {
     this.requireSignedIn();
     const pending = await prepareHostSignIn({
       fragment,
+      userId: this.user.id,
       serverUrl: this.api.serverUrl,
       fetch: this.api.fetch,
       signal: options.signal,
@@ -151,7 +152,11 @@ export class SignedInAccount implements Account {
     await this.api.request({
       method: "POST",
       path: "api/devices",
-      body: { proof: await device.proveKey(this.api.serverUrl), label: this.label },
+      body: {
+        expectedUserId: this.user.id,
+        proof: await device.proveKey(this.api.serverUrl),
+        label: this.label,
+      },
       schema: RegisteredDevice,
       options: { signal: AbortSignal.timeout(REGISTRATION_TIMEOUT_MS) },
     });

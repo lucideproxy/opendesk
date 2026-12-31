@@ -21,7 +21,7 @@ async function pairingServer(claim?: () => Response) {
   const hostProof = await proveHost(code, machine);
   return serve({
     "POST /api/pairings/lookup": () =>
-      json({ pairingId: "pairing-00000001", ...machine, hostProof }),
+      json({ pairingId: "pairing-00000001", userId: "user-1", ...machine, hostProof }),
     "POST /api/devices": () => json({}, 201),
     "POST /api/pairings/pairing-00000001/claim": () =>
       claim ? claim() : json({ machineId: machine.machineId }),
@@ -54,7 +54,7 @@ describe("host sign-in", () => {
     expect(text()).toContain("me@example.com");
     expect(text()).not.toContain("Pairing code");
     expect(calls.map((call) => call.path)).toEqual(["/api/pairings/lookup"]);
-    expect(calls[0]?.body).toEqual({ lookup: "7KQ2M" });
+    expect(calls[0]?.body).toEqual({ lookup: "7KQ2M", expectedUserId: "user-1" });
 
     await click(button("Add computer"));
     await see("Studio Mac is ready");
@@ -67,6 +67,7 @@ describe("host sign-in", () => {
       "/api/devices",
       "/api/pairings/pairing-00000001/claim",
     ]);
+    for (const call of calls) expect(call.body).toMatchObject({ expectedUserId: "user-1" });
     const registered = calls[1];
     expect(registered?.body).toMatchObject({ proof: "proof-for:https://desk.example.com" });
     const claimed = calls.at(-1);

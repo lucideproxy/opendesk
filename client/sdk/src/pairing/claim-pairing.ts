@@ -47,15 +47,18 @@ export type HostSignIn = {
 export async function prepareHostSignIn(options: {
   serverUrl: string | URL;
   fragment: string;
+  userId: string;
   fetch?: Fetch | undefined;
   signal?: AbortSignal | undefined;
 }): Promise<HostSignIn> {
-  const { serverUrl, fragment } = options;
+  const { serverUrl, fragment, userId } = options;
+  if (!userId) throw new OpenDeskError("invalid-options", "A signed-in user is required");
   const code = parseHostLogin(fragment);
   if (!code) throw new OpenDeskError("invalid-code", "The host sign-in link is invalid");
   const pending = await preview(
     { serverUrl, authorization: undefined, fetch: options.fetch, signal: options.signal },
     code,
+    userId,
   );
   return {
     machine: pending.machine,
@@ -63,12 +66,15 @@ export async function prepareHostSignIn(options: {
   };
 }
 
-async function preview(server: Server, code: PairingCode) {
-  const { pairingId, hostProof, ...machine } = await requestJson(server, {
+async function preview(server: Server, code: PairingCode, expectedUserId?: string) {
+  const { pairingId, hostProof, userId, ...machine } = await requestJson(server, {
     path: "api/pairings/lookup",
-    body: { lookup: code.lookup },
+    body: { lookup: code.lookup, expectedUserId },
     schema: LookupPairingResponse,
   });
+  if (expectedUserId !== undefined && userId !== expectedUserId) {
+    throw new OpenDeskError("unauthorized", "The server could not confirm the signed-in account");
+  }
   if (!(await verifyHostProof(code, machine, hostProof))) {
     throw new OpenDeskError(
       "proof-failed",
@@ -78,7 +84,7 @@ async function preview(server: Server, code: PairingCode) {
   Object.freeze(machine);
   return {
     machine,
-    claim: (issuer: Issuer) => claim(server, code, pairingId, machine, issuer),
+    claim: (issuer: Issuer) => claim(server, code, pairingId, machine, issuer, expectedUserId),
   };
 }
 
@@ -88,10 +94,12 @@ async function claim(
   pairingId: string,
   machine: PairedMachine,
   issuer: Issuer,
+  expectedUserId?: string,
 ): Promise<PairedMachine> {
   const { machineId, hostKey } = machine;
   const identity = { machineId, hostKey, issuerKey: issuer.key, issuerKind: issuer.kind };
   const body: ClaimPairingRequest = {
+    expectedUserId,
     issuerKey: issuer.key,
     issuerKind: issuer.kind,
     claimProof: await proveClaim(code, identity),

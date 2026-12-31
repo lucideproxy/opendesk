@@ -58,7 +58,11 @@ window.opendeskViewer = {
   },
   prove: () => current().proveKey(location.origin),
   async claim(fragment) {
-    const pending = await prepareHostSignIn({ serverUrl: location.origin, fragment });
+    const pending = await prepareHostSignIn({
+      serverUrl: location.origin,
+      fragment,
+      userId: current().userId,
+    });
     return pending.approve(current().publicKey);
   },
   connect({ machineId, hostKey, permissions }) {

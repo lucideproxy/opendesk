@@ -40,8 +40,11 @@ export const CreatePairingResponse = v.object({
   expiresAt: v.number(),
 });
 
-export const LookupPairingRequest = v.object({ lookup: Lookup });
+const ExpectedUser = v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(256)));
+
+export const LookupPairingRequest = v.object({ lookup: Lookup, expectedUserId: ExpectedUser });
 export const LookupPairingResponse = v.object({
+  userId: ExpectedUser,
   pairingId: Id,
   machineId: Id,
   hostKey: PublicKey,
@@ -51,6 +54,7 @@ export const LookupPairingResponse = v.object({
 });
 
 export const ClaimPairingRequest = v.object({
+  expectedUserId: ExpectedUser,
   issuerKey: PublicKey,
   issuerKind: IssuerKind,
   claimProof: Digest,
@@ -79,7 +83,11 @@ export const Machine = v.object({
 export const RenameMachineRequest = v.object({ name: MachineName });
 
 export const Device = v.object({ key: PublicKey, label: Label, createdAt: v.number() });
-export const RegisterDeviceRequest = v.object({ proof: Token, label: Label });
+export const RegisterDeviceRequest = v.object({
+  proof: Token,
+  label: Label,
+  expectedUserId: ExpectedUser,
+});
 
 export const Project = v.object({ key: PublicKey, name: Label, createdAt: v.number() });
 export const RegisterProjectRequest = v.object({ proof: Token, name: Label });

@@ -300,7 +300,7 @@ describe("opening a host sign-in link while signed out", () => {
       "GET /api/machines": () => json([]),
       "POST /api/devices": () => json({}, 201),
       "POST /api/pairings/lookup": () =>
-        json({ pairingId: "pairing-00000001", ...machine, hostProof }),
+        json({ pairingId: "pairing-00000001", userId: user.id, ...machine, hostProof }),
     });
   }
 

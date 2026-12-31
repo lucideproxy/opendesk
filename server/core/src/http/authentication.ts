@@ -11,6 +11,15 @@ import { ApiFailure } from "./failure.ts";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
+export function requireExpectedUser(
+  expected: string | undefined,
+  actual: string | undefined,
+): void {
+  if (expected !== undefined && expected !== actual) {
+    throw new ApiFailure("unauthorized", "The signed-in account changed. Reload and try again.");
+  }
+}
+
 export function readBearer(context: Context): string | null {
   return /^Bearer ([^\s]+)$/i.exec(context.req.header("authorization") ?? "")?.[1] ?? null;
 }

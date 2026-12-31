@@ -35,7 +35,7 @@ const registrations = new Map<string, Promise<Device>>();
 async function register(userId: string): Promise<Device> {
   const device = await withReadableErrors(() => openDevice(userId), {});
   const proof = await device.proveKey(window.location.origin);
-  await registerDevice(proof, browserLabel(navigator.userAgent, navigator.maxTouchPoints));
+  await registerDevice(proof, browserLabel(navigator.userAgent, navigator.maxTouchPoints), userId);
   return device;
 }
 
@@ -60,10 +60,14 @@ async function authorize<T>(work: () => Promise<T>): Promise<T> {
   }, PAIRING_MESSAGES);
 }
 
-export function previewHost(fragment: string, retryable: () => void): Promise<HostSignIn> {
+export function previewHost(
+  userId: string,
+  fragment: string,
+  retryable: () => void,
+): Promise<HostSignIn> {
   return authorize(async () => {
     try {
-      return await prepareHostSignIn({ serverUrl: window.location.origin, fragment });
+      return await prepareHostSignIn({ serverUrl: window.location.origin, fragment, userId });
     } catch (error) {
       if (
         error instanceof OpenDeskError &&

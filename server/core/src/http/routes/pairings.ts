@@ -17,7 +17,12 @@ import { findSignedInBrowser } from "../../store/devices.ts";
 import { claimMachine, findMachine } from "../../store/machines.ts";
 import { findOpenPairing, findPairing, insertPairing } from "../../store/pairings.ts";
 import { matchesDigest, randomBase64Url, sha256 } from "../../support/secrets.ts";
-import { readBearer, requireActor, requireHostToken } from "../authentication.ts";
+import {
+  readBearer,
+  requireActor,
+  requireExpectedUser,
+  requireHostToken,
+} from "../authentication.ts";
 import { readBody } from "../body.ts";
 import type { AppDependencies } from "../dependencies.ts";
 import type { ActorEnvironment } from "../environment.ts";
@@ -83,11 +88,15 @@ export function pairingRoutes(dependencies: AppDependencies, auth: Auth) {
     authenticated,
     limitByActor(limiter, "pairing-lookup"),
     async (context) => {
-      const { lookup } = await readBody(context, LookupPairingRequest);
+      const { lookup, expectedUserId } = await readBody(context, LookupPairingRequest);
+      const actor = context.get("actor");
+      const userId = actor.kind === "user" ? actor.userId : undefined;
+      requireExpectedUser(expectedUserId, userId);
       const pairing = await findOpenPairing(database, lookup, clock.now().getTime());
       if (!pairing) throw new ApiFailure("not-found", "no computer is waiting with this code");
       const { id: pairingId, machineId, hostKey, name, platform, hostProof } = pairing;
       const response: LookupPairingResponse = {
+        ...(expectedUserId && { userId }),
         pairingId,
         machineId,
         hostKey,
@@ -103,6 +112,7 @@ export function pairingRoutes(dependencies: AppDependencies, auth: Auth) {
     const actor = context.get("actor");
     const pairingId = context.req.param("id");
     const request = await readBody(context, ClaimPairingSchema);
+    requireExpectedUser(request.expectedUserId, actor.kind === "user" ? actor.userId : undefined);
     await checkIssuer(database, actor, request, clock.now());
     const now = clock.now().getTime();
     const machineId = await claimMachine(database, { pairingId, actor, request, now });

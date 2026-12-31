@@ -60,7 +60,7 @@ export class ServerAccountClient implements AccountClient {
   }
 
   private accountOf(user: AccountUser): Account {
-    return new SignedInAccount(user, this.api, this.label, this.open);
+    return new SignedInAccount(Object.freeze(user), this.api, this.label, this.open);
   }
 }
 

@@ -32,7 +32,7 @@ export function Pair({ login, email, fragment, clearLogin, onPaired }: Props) {
     if (!fragment) return;
     void task.run(async () => {
       setCanRetry(false);
-      setPending(await previewHost(fragment, () => setCanRetry(true)));
+      setPending(await previewHost(login.userId, fragment, () => setCanRetry(true)));
     });
   }
   const preview = useEffectEvent(loadComputer);

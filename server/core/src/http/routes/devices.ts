@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import type { Auth } from "../../auth/auth.ts";
 import { signOutBrowser } from "../../auth/browser-access.ts";
 import { listDevices, MAX_DEVICES_PER_USER, saveDevice } from "../../store/devices.ts";
-import { requireKeyProof, requireUser } from "../authentication.ts";
+import { requireExpectedUser, requireKeyProof, requireUser } from "../authentication.ts";
 import { readBody } from "../body.ts";
 import type { AppDependencies } from "../dependencies.ts";
 import type { UserEnvironment } from "../environment.ts";
@@ -20,7 +20,8 @@ export function deviceRoutes(dependencies: AppDependencies, auth: Auth) {
   });
 
   routes.post("/", async (context) => {
-    const { proof, label } = await readBody(context, RegisterDeviceRequest);
+    const { proof, label, expectedUserId } = await readBody(context, RegisterDeviceRequest);
+    requireExpectedUser(expectedUserId, context.get("userId"));
     const key = await requireKeyProof(dependencies, proof);
     const createdAt = clock.now().getTime();
     const sessionId = context.get("sessionId");
