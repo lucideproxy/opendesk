@@ -110,6 +110,7 @@ jobs:
       - name: Build the apps
         env:
           OPENDESK_VERSION: ${{ needs.version.outputs.app-version }}
+          OPENDESK_DEFAULT_SERVER: ${{ vars.OPENDESK_DEFAULT_SERVER }}
           OPENDESK_RELEASE: ${{ needs.version.outputs.version }}
           OPENDESK_SIGNING_IDENTITY: ${{ steps.signing.outputs.identity }}
         run: |
@@ -168,6 +169,7 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq nsis
       - env:
           OPENDESK_VERSION: ${{ needs.version.outputs.app-version }}
+          OPENDESK_DEFAULT_SERVER: ${{ vars.OPENDESK_DEFAULT_SERVER }}
           OPENDESK_RELEASE: ${{ needs.version.outputs.version }}
           VERSION: ${{ needs.version.outputs.version }}
         run: |

@@ -21,6 +21,7 @@ export type AutoQuality = {
   clear: number;
   retry: number;
   fastRetry: number;
+  fastDelay: number;
   probe: number;
   backoff: number;
 };
@@ -33,6 +34,7 @@ export function initialQuality(): AutoQuality {
     clear: 0,
     retry: 0,
     fastRetry: 0,
+    fastDelay: 60,
     probe: 0,
     backoff: 0,
   };
@@ -57,20 +59,21 @@ export function adaptQuality(
   const drops = sample.frameDropRate ?? 0;
   const busyMs = Math.max(sample.encodeMs ?? 0, sample.decodeMs ?? 0);
   const active = Math.max(sample.sentFps ?? 0, sample.fps) >= 12;
-  const capped = level === FAST_LEVEL && (!highRefresh || (sample.fps >= 50 && sample.fps < 75));
-  const overloaded = active && (busyMs > 950 / maxFps || drops > 0.06);
-  const congested = loss > 0.025 || buffer > 45 || (delay > 60 && buffer > 15);
+  const sent = Math.min(sample.sentFps ?? sample.fps, maxFps);
+  const fallingBehind = sample.fps < sent * 0.9;
+  const capped = level === FAST_LEVEL && (!highRefresh || sample.fps < 75);
+  const overloaded =
+    active &&
+    (drops > 0.06 ||
+      (sample.encodeMs ?? 0) > 950 / maxFps ||
+      (fallingBehind && busyMs > 950 / maxFps));
+  const congested = (active && loss > 0.025) || buffer > 45 || (delay > 60 && buffer > 15);
   const strained = overloaded || congested;
   const nextFps = LEVELS[level + 1]?.maxFps ?? maxFps;
-  const delivered = sample.sentFps == null ? sample.fps : Math.min(sample.sentFps, maxFps);
-  const comfortable =
-    sample.fps >= Math.max(12, delivered * 0.85) &&
-    rtt !== null &&
-    delay < 20 &&
-    buffer < 18 &&
-    loss < 0.005 &&
-    drops < 0.01 &&
-    busyMs < 750 / nextFps;
+  const headroom = active
+    ? !fallingBehind && loss < 0.005 && drops < 0.01 && busyMs < 750 / nextFps
+    : level < INITIAL_LEVEL;
+  const comfortable = headroom && rtt !== null && delay < 20 && buffer < 18;
   const slow = strained || capped ? previous.slow + 1 : 0;
   const clear = comfortable ? previous.clear + 1 : 0;
   const next = {
@@ -91,7 +94,8 @@ export function adaptQuality(
       slow: 0,
       clear: 0,
       retry: Math.max(12, backoff),
-      fastRetry: level === FAST_LEVEL ? 60 : next.fastRetry,
+      fastRetry: level === FAST_LEVEL ? previous.fastDelay : next.fastRetry,
+      fastDelay: capped ? Math.min(600, previous.fastDelay * 2) : previous.fastDelay,
       probe: 0,
       backoff,
     };
@@ -101,6 +105,9 @@ export function adaptQuality(
     level + 1 === FAST_LEVEL &&
     (!highRefresh ||
       next.fastRetry > 0 ||
+      sample.width * sample.height > 1920 * 1080 ||
+      sample.width <= 0 ||
+      sample.height <= 0 ||
       busyMs > 6 ||
       sample.fps < 55 ||
       rtt === null ||

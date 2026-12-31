@@ -111,6 +111,8 @@ func (s *screenCapture) reconfigure(ctx context.Context, wanted pipeline.Demand)
 	})
 	if err == nil {
 		s.applied = settings
+	} else {
+		s.applied = C.od_capture_settings{hide_cursor: s.applied.hide_cursor}
 	}
 	return err
 }
