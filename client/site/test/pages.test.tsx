@@ -89,7 +89,7 @@ test("the preview links to versioned installers and explains where to sign in", 
   expect(page.querySelector("link[rel=canonical]")?.getAttribute("href")).toBe(
     site.origin + "/download",
   );
-  const base = site.githubUrl + "/releases/download/v0.1.1/";
+  const base = site.githubUrl + "/releases/download/v0.1.2/";
   expect(page.querySelector(`a[href="${base}SHA256SUMS"]`)).not.toBeNull();
   expect(page.querySelector("#mac")?.textContent).toContain("Developer ID");
   expect(page.querySelector("#mac")?.textContent).toContain("Copy to Applications");
@@ -101,14 +101,14 @@ test("the preview links to versioned installers and explains where to sign in", 
 test("each download target offers the right package without scripts or expanding help", () => {
   const page = open("download");
   expect(page.querySelector('nav a[aria-current="page"]')?.getAttribute("href")).toBe("/download");
-  const base = site.githubUrl + "/releases/download/v0.1.1/";
+  const base = site.githubUrl + "/releases/download/v0.1.2/";
   for (const [id, label, file] of [
-    ["windows", "Windows installer", "OpenDesk-0.1.1-windows-setup.exe"],
-    ["mac", "Apple silicon", "OpenDesk-0.1.1-arm64-unsigned.dmg"],
-    ["mac", "Intel", "OpenDesk-0.1.1-amd64-unsigned.dmg"],
-    ["linux", "x64", "opendesk-host-0.1.1-linux-amd64.tar.gz"],
-    ["linux", "ARM64", "opendesk-host-0.1.1-linux-arm64.tar.gz"],
-    ["server", "Server ZIP", "opendesk-server-0.1.1.zip"],
+    ["windows", "Windows installer", "OpenDesk-0.1.2-windows-setup.exe"],
+    ["mac", "Apple silicon", "OpenDesk-0.1.2-arm64-unsigned.dmg"],
+    ["mac", "Intel", "OpenDesk-0.1.2-amd64-unsigned.dmg"],
+    ["linux", "x64", "opendesk-host-0.1.2-linux-amd64.tar.gz"],
+    ["linux", "ARM64", "opendesk-host-0.1.2-linux-arm64.tar.gz"],
+    ["server", "Server ZIP", "opendesk-server-0.1.2.zip"],
   ] as const) {
     const link = page.querySelector(`#${id} a[href="${base}${file}"]`);
     expect(link?.textContent.trim()).toBe(label);

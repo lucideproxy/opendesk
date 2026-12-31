@@ -6,7 +6,7 @@ import { PlatformIcon } from "../components/platform-icon.tsx";
 import { SiteHeader } from "../components/site-header.tsx";
 import { SiteFooter } from "../components/site-footer.tsx";
 
-const version = "0.1.1";
+const version = "0.1.2";
 const builds = [
   {
     id: "windows",
