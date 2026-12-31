@@ -1,0 +1,138 @@
+import { Device as RegisteredDevice, Id, Machine } from "@opendesk/protocol";
+import { array, type InferOutput, is, object, string, unknown } from "valibot";
+import { connect, type Session } from "../connect.ts";
+import type { Device, openDevice } from "../device/device.ts";
+import { OpenDeskError } from "../errors.ts";
+import type { ConnectOptions } from "../session/options.ts";
+import { type AccountApi, NoContent, type RequestOptions } from "./api.ts";
+
+const REGISTRATION_TIMEOUT_MS = 20_000;
+
+export const AccountUser = object({ id: string(), name: string(), email: string() });
+export type AccountUser = InferOutput<typeof AccountUser>;
+
+export type AccountConnectOptions = Omit<
+  ConnectOptions,
+  "serverUrl" | "machineId" | "hostKey" | "getGrant"
+>;
+
+export interface Account {
+  readonly user: AccountUser;
+  listMachines(options?: RequestOptions): Promise<Machine[]>;
+  renameMachine(machineId: string, name: string, options?: RequestOptions): Promise<Machine>;
+  removeMachine(machineId: string, options?: RequestOptions): Promise<void>;
+  endSessions(machineId: string, options?: RequestOptions): Promise<void>;
+  registerBrowser(): Promise<Device>;
+  connect(machine: Pick<Machine, "id" | "hostKey">, options: AccountConnectOptions): Session;
+  signOut(options?: RequestOptions): Promise<void>;
+}
+
+function machinePath(machineId: string): string {
+  if (!is(Id, machineId)) throw new OpenDeskError("invalid-options", "machineId is not valid");
+  return `api/machines/${machineId}`;
+}
+
+export class SignedInAccount implements Account {
+  private registration: Promise<Device> | null = null;
+  private signedOut = false;
+
+  constructor(
+    readonly user: AccountUser,
+    private readonly api: AccountApi,
+    private readonly label: string,
+    private readonly open: typeof openDevice,
+  ) {}
+
+  async listMachines(options: RequestOptions = {}): Promise<Machine[]> {
+    this.requireSignedIn();
+    return this.api.request({
+      method: "GET",
+      path: "api/machines",
+      schema: array(Machine),
+      options,
+    });
+  }
+
+  async renameMachine(
+    machineId: string,
+    name: string,
+    options: RequestOptions = {},
+  ): Promise<Machine> {
+    this.requireSignedIn();
+    return this.api.request({
+      method: "PATCH",
+      path: machinePath(machineId),
+      body: { name },
+      schema: Machine,
+      options,
+    });
+  }
+
+  async removeMachine(machineId: string, options: RequestOptions = {}): Promise<void> {
+    await this.delete(machinePath(machineId), options);
+  }
+
+  async endSessions(machineId: string, options: RequestOptions = {}): Promise<void> {
+    await this.delete(`${machinePath(machineId)}/sessions`, options);
+  }
+
+  async registerBrowser(): Promise<Device> {
+    this.requireSignedIn();
+    this.registration ??= this.register().catch((error: unknown) => {
+      this.registration = null;
+      throw error;
+    });
+    return this.registration;
+  }
+
+  connect(
+    { id: machineId, hostKey }: Pick<Machine, "id" | "hostKey">,
+    options: AccountConnectOptions,
+  ): Session {
+    this.requireSignedIn();
+    const permissions = options.viewOnly ? (["view"] as const) : (["view", "control"] as const);
+    return connect({
+      ...options,
+      serverUrl: this.api.serverUrl,
+      machineId,
+      hostKey,
+      getGrant: async ({ viewerKey }) => {
+        const device = await this.registerBrowser();
+        return device.signGrant({ machineId, viewerKey, permissions });
+      },
+    });
+  }
+
+  async signOut(options: RequestOptions = {}): Promise<void> {
+    if (this.signedOut) return;
+    await this.api.request({
+      method: "POST",
+      path: "api/auth/sign-out",
+      body: {},
+      schema: unknown(),
+      options,
+    });
+    this.signedOut = true;
+  }
+
+  private async delete(path: string, options: RequestOptions): Promise<void> {
+    this.requireSignedIn();
+    await this.api.request({ method: "DELETE", path, schema: NoContent, options });
+  }
+
+  private async register(): Promise<Device> {
+    const device = await this.open(this.user.id);
+    await this.api.request({
+      method: "POST",
+      path: "api/devices",
+      body: { proof: await device.proveKey(this.api.serverUrl), label: this.label },
+      schema: RegisteredDevice,
+      options: { signal: AbortSignal.timeout(REGISTRATION_TIMEOUT_MS) },
+    });
+    return device;
+  }
+
+  private requireSignedIn(): void {
+    if (this.signedOut) throw new OpenDeskError("unauthorized", "This account has signed out");
+  }
+}

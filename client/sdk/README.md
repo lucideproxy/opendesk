@@ -1,13 +1,14 @@
 # @opendesk/client
 
-The OpenDesk viewer for browsers. It has no framework and ships four entry points:
+The OpenDesk viewer for browsers. It has no framework and ships five entry points:
 
-| Import                     | Runs in                 | Use it to                                                        |
-| -------------------------- | ----------------------- | ---------------------------------------------------------------- |
-| `@opendesk/client`         | Browsers                | Show a computer in a `<video>` and control it                    |
-| `@opendesk/client/device`  | Browsers                | Keep a key for this browser and sign grants                      |
-| `@opendesk/client/pairing` | Browsers, Bun, Workers… | Claim a computer with the code its host displays                 |
-| `@opendesk/client/server`  | Bun, Node, Workers…     | Sign grants, project tokens and key proofs, and claim a computer |
+| Import                     | Runs in                 | Use it to                                                         |
+| -------------------------- | ----------------------- | ----------------------------------------------------------------- |
+| `@opendesk/client`         | Browsers                | Show a computer in a `<video>` and control it                     |
+| `@opendesk/client/account` | Browsers                | Sign in to an OpenDesk server, manage its computers and open them |
+| `@opendesk/client/device`  | Browsers                | Keep a key for this browser and sign grants                       |
+| `@opendesk/client/pairing` | Browsers, Bun, Workers… | Claim a computer with the code its host displays                  |
+| `@opendesk/client/server`  | Bun, Node, Workers…     | Sign grants, project tokens and key proofs, and claim a computer  |
 
 It needs Ed25519 in WebCrypto and H.264 over WebRTC, which current Chrome, Edge, Safari and Firefox have.
 
@@ -160,9 +161,47 @@ session.on("gamepad", ({ mode, controller, host }) => console.log(mode, controll
 - **The host's cursor:** the SDK draws it at the size the host reports and clips it to the video, so a host can't draw over the rest of your page.
 - **Reconnecting:** after a drop the session comes back by itself, with a growing delay between tries. The input element keeps its focus meanwhile, and keys pressed in that time are dropped. It stays closed when access was removed (`access-removed`), another viewer took over (`replaced`) or the host ended it (`host-stopped`).
 
+## Your own app for an OpenDesk account
+
+`@opendesk/client/account` is for a custom interface on an OpenDesk server where people have accounts. It signs in, lists the account's computers and connects to them, with the keys and grants taken care of:
+
+```ts
+import { createAccountClient } from "@opendesk/client/account";
+
+const desk = createAccountClient({ serverUrl: "https://desk.example.com", label: "Wall display" });
+
+const account = (await desk.getAccount()) ?? (await desk.signIn({ email, password }));
+const [machine] = await account.listMachines();
+const session = account.connect(machine, { video, input });
+
+await account.signOut();
+```
+
+`connect` returns the same session as the `connect` above and takes the same options, except for the address, the computer and the grant. With `viewOnly` it also signs a grant without `control`, so the host ignores input.
+
+| Method                             | What it does                                                                       |
+| ---------------------------------- | ---------------------------------------------------------------------------------- |
+| `desk.getServerConfig()`           | The server's name and routes, whether sign-up is open and whether it sends email   |
+| `desk.getAccount()`                | The account that's already signed in, or `null`                                    |
+| `desk.signIn({ email, password })` | Sign in                                                                            |
+| `account.listMachines()`           | Every computer of the account, and whether it's online                             |
+| `account.renameMachine(id, name)`  | Rename a computer                                                                  |
+| `account.endSessions(id)`          | Disconnect everyone from a computer and keep it paired                             |
+| `account.removeMachine(id)`        | Unpair a computer                                                                  |
+| `account.registerBrowser()`        | Register this browser's key and return its `Device`. `connect` does it when needed |
+| `account.signOut()`                | Sign out, which also ends the sessions this browser has open                       |
+
+`label` is the name people see for this browser in the dashboard and on the computer. To pair a computer, pass the `publicKey` of the `Device` from `registerBrowser()` to [`claimPairing`](#pair-a-computer).
+
+**Cancelling:** every method that talks to the server, apart from `registerBrowser`, takes `{ signal }` last and rejects with the signal's reason. There's no timeout unless you pass one, such as `AbortSignal.timeout(10_000)`. To cancel a connection, close its session.
+
+**Errors** are `OpenDeskError`s. Signing in fails with `invalid-credentials`, or `email-unconfirmed` when the server is waiting for the person to open its email. The rest are `unauthorized` (nobody is signed in any more), `forbidden` (the page is on another origin), `not-found`, `conflict` (the account has too many browsers), `invalid-request`, `rate-limited`, `server-error` and `server-unreachable`. When `connect` can't get a grant, the session closes as `grant-failed` and the `cause` of its error is one of these.
+
+**Where the page has to be:** the sign-in is a cookie that only pages on the server's own origin can use. From anywhere else, pass a `fetch` that gets the requests there. It's called with a `URL` and a `RequestInit`, has to keep the cookies and send the server's address as `Origin`, and should respect `signal`. It isn't used for the viewer's WebSocket, which goes straight to `serverUrl` and works from any origin. [The embedding guide](https://github.com/lucideproxy/opendesk/blob/main/docs/embedding.md#your-own-interface-for-an-opendesk-server) shows both setups.
+
 ## Keys for one browser
 
-On a page of the OpenDesk server itself, where people are signed in:
+The account client above does this for you. To do it yourself, on a page of the OpenDesk server where people are signed in:
 
 ```ts
 import { connect } from "@opendesk/client";
@@ -255,7 +294,7 @@ A wrong code and a server that changed the host's key both fail with `proof-fail
 bun run typecheck
 bun run test
 bun run test:browser
-bun run build
+bun run test:package
 ```
 
-`test:browser` needs Google Chrome. `test` also runs the real server from `server/core`. Inside this repository the package is used straight from `src`. `build` writes a complete npm package to `dist`, so publish that folder and not this one.
+`test:browser` needs Google Chrome. `test` also runs the real server from `server/core`. Inside this repository the package is used straight from `src`. `test:package` builds the package, installs it in an empty project and checks that it works there. `build` writes a complete npm package to `dist`, so publish that folder and not this one.

@@ -4,6 +4,7 @@ import { writePublishedPackage } from "./scripts/published-package.ts";
 export default defineConfig({
   entry: {
     index: "src/index.ts",
+    account: "src/account/index.ts",
     device: "src/device/index.ts",
     pairing: "src/pairing/index.ts",
     server: "src/server/index.ts",

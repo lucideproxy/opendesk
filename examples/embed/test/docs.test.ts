@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { fileURLToPath } from "node:url";
 
 const repository = fileURLToPath(new URL("../../../", import.meta.url));
-const example = fileURLToPath(new URL("../", import.meta.url));
+const examples = fileURLToPath(new URL("../../", import.meta.url));
 const DOCUMENTS = ["README.md", "SECURITY.md", "CONTRIBUTING.md", "docs/embedding.md"];
 const FENCE = /^```(?:ts|tsx|typescript)\n([\s\S]*?)^```$/gm;
 
@@ -15,10 +15,10 @@ function unindented(code: string): string {
 }
 
 async function compiledSources(): Promise<string[]> {
-  const glob = new Bun.Glob("{src,samples,scripts}/**/*.{ts,tsx}");
-  const files = await Array.fromAsync(glob.scan({ cwd: example }));
+  const glob = new Bun.Glob("*/{src,samples,scripts}/**/*.{ts,tsx}");
+  const files = await Array.fromAsync(glob.scan({ cwd: examples }));
   return Promise.all(
-    files.map(async (file) => unindented(await Bun.file(`${example}${file}`).text())),
+    files.map(async (file) => unindented(await Bun.file(`${examples}${file}`).text())),
   );
 }
 
@@ -28,7 +28,7 @@ async function samplesIn(document: string): Promise<string[]> {
 }
 
 describe("TypeScript in the docs", () => {
-  test("is copied from code that the example type-checks", async () => {
+  test("is copied from code that the examples type-check", async () => {
     const sources = await compiledSources();
     const samples = await Promise.all(DOCUMENTS.map(samplesIn));
 

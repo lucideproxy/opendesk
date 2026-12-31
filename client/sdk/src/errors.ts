@@ -32,7 +32,15 @@ export type SetupErrorCode =
   | "proof-failed"
   | "storage-unavailable";
 
-export type ErrorCode = SessionErrorCode | WarningCode | SetupErrorCode;
+export type AccountErrorCode =
+  | "invalid-credentials"
+  | "email-unconfirmed"
+  | "forbidden"
+  | "not-found"
+  | "conflict"
+  | "invalid-request";
+
+export type ErrorCode = SessionErrorCode | WarningCode | SetupErrorCode | AccountErrorCode;
 
 export type RouteFailure = "timeout" | "connection-failed" | "route-unavailable" | "relay-limit";
 

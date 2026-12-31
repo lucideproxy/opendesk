@@ -2,7 +2,7 @@
   "name": "@opendesk/client",
   "version": "0.1.0",
   "private": true,
-  "description": "Browser viewer, device keys, pairing and backend signing for OpenDesk",
+  "description": "Browser viewer, accounts, device keys, pairing and backend signing for OpenDesk",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -13,6 +13,7 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./account": "./src/account/index.ts",
     "./device": "./src/device/index.ts",
     "./pairing": "./src/pairing/index.ts",
     "./server": "./src/server/index.ts"
@@ -21,6 +22,7 @@
     "build": "tsdown",
     "typecheck": "tsc -p .",
     "test": "bun test ./test/unit ./test/server",
+    "test:package": "tsdown && bun test ./test/package",
     "test:browser": "playwright test"
   },
   "dependencies": {

@@ -23,6 +23,7 @@ export async function writePublishedPackage(): Promise<void> {
     dependencies: { jose: grants.dependencies.jose, valibot: source.dependencies.valibot },
     exports: {
       ".": entryPoint("index"),
+      "./account": entryPoint("account"),
       "./device": entryPoint("device"),
       "./pairing": entryPoint("pairing"),
       "./server": entryPoint("server"),

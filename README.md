@@ -164,6 +164,7 @@ Open `client/ios/OpenDesk.xcodeproj` in Xcode, choose your iPhone and press Run.
 | [`shared/`](shared)                    | Protocol schemas, signing code and cross-language data |
 | [`deploy/`](deploy)                    | Docker Compose, Caddy and coturn                       |
 | [`examples/embed`](examples/embed)     | A small site with its own login that embeds OpenDesk   |
+| [`examples/viewer`](examples/viewer)   | A custom interface for people with an OpenDesk account |
 | [`tests/e2e`](tests/e2e)               | Tests that stream from a host to a real browser        |
 | [`brand/`](brand)                      | Logo and icons                                         |
 

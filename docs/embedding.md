@@ -1,6 +1,8 @@
 # Embedding OpenDesk
 
-Your app keeps its own accounts and its own idea of who has paid. OpenDesk only asks your backend for a short-lived signed grant each time a browser wants to see a computer, so the whole integration is a key pair, a pairing call, one grant endpoint and a `<RemoteDesktop>` element. [`examples/embed`](../examples/embed) is a complete site that does all of it, and every TypeScript sample below is copied from it.
+Your app keeps its own accounts and its own idea of who has paid. OpenDesk only asks your backend for a short-lived signed grant each time a browser wants to see a computer, so the whole integration is a key pair, a pairing call, one grant endpoint and a `<RemoteDesktop>` element. [`examples/embed`](../examples/embed) is a complete site that does all of it, and the TypeScript samples below are copied from it.
+
+This guide is for an app with its own accounts. If people sign in with their OpenDesk account and you only want a different interface, you don't need a project key or a backend: see [your own interface for an OpenDesk server](#your-own-interface-for-an-opendesk-server).
 
 ## Run the example
 
@@ -297,6 +299,54 @@ export function openDesktop(container: HTMLElement, options: DesktopOptions): Se
 
 `releaseKeyboardOnShortcut` is in [`samples/without-react.ts`](../examples/embed/samples/without-react.ts). Call `session.close()` when you remove the view. The SDK's [README](../client/sdk/README.md) lists every option and event.
 
+## Your own interface for an OpenDesk server
+
+When you run the server and people have accounts on it, `@opendesk/client/account` gives a page of yours what the dashboard has: signing in, the list of computers and the viewer. [`examples/viewer`](../examples/viewer) is a small one in plain TypeScript, and the samples in this section come from it. Create your account and pair a computer in the dashboard first, then run it against your server:
+
+```sh
+bun install
+cd examples/viewer
+cp .env.example .env
+```
+
+Set `OPENDESK_URL` in `.env` to your server's address, run `bun run start` and open `http://localhost:3000`. Use Chrome, Edge or Firefox, because Safari refuses the server's secure cookie on `http://localhost`.
+
+It starts with a client:
+
+```ts
+export const desk = createAccountClient({
+  serverUrl: process.env["OPENDESK_URL"] ?? location.origin,
+  label: "My viewer",
+  fetch: (url, init) => fetch(`${url.pathname}${url.search}`, init),
+});
+```
+
+`desk.signIn()` and `desk.getAccount()` give you an account, `account.listMachines()` its computers, and `account.connect()` opens one in your own `<video>`:
+
+```ts
+const session = account.connect(machine, { video, input: screen, viewOnly });
+```
+
+The SDK makes a key for the browser, registers it after sign-in and signs the grants. [Its README](../client/sdk/README.md#your-own-app-for-an-opendesk-account) lists every method and error.
+
+**The page has to reach the API on its own origin.** The server only accepts account requests from its public address, and its cookie is `SameSite=Strict`, so a page on another domain can't sign in. That leaves two ways to serve yours:
+
+- **Next to the dashboard, for real use.** Run `bun run build` and let your reverse proxy serve `dist` from a path of the same domain. With Caddy, that's this block above `reverse_proxy` in `deploy/Caddyfile`, plus a volume that puts the files in its container:
+
+  ```
+  redir /viewer /viewer/
+  handle_path /viewer/* {
+  	root * /srv/viewer
+  	file_server
+  }
+  ```
+
+  Anything on that domain can act as whoever is signed in, so only put pages there that you trust as much as the dashboard. Send the [Content-Security-Policy](#content-security-policy) above with them.
+
+- **Through a proxy of your own, while you develop.** `bun run start` serves the page and passes `/api` on with the server's address as `Origin`, which is what the `fetch` above is for. That skips the server's own check for requests from other sites, so [`src/api-proxy.ts`](../examples/viewer/src/api-proxy.ts) does the check itself. Keep both if you copy it. The viewer's WebSocket doesn't go through the proxy.
+
+Creating accounts, confirming an email address and resetting a password stay in the dashboard, so keep it reachable.
+
 ## Getting the packages
 
 Your backend and your page need one package, `@opendesk/client`, and it isn't published to npm yet. Build it and pack it from a clone of this repository:
@@ -308,6 +358,6 @@ cd client/sdk/dist
 bun pm pack
 ```
 
-That writes `opendesk-client-0.1.0.tgz`. Install the file in your app with `bun add /path/to/opendesk-client-0.1.0.tgz`, or `npm install` with the same path. A backend imports `@opendesk/client/server`, which has the signing functions and pairing, and a page without React imports `@opendesk/client`.
+That writes `opendesk-client-0.1.0.tgz`. Install the file in your app with `bun add /path/to/opendesk-client-0.1.0.tgz`, or `npm install` with the same path. A backend imports `@opendesk/client/server`, which has the signing functions and pairing, and a page without React imports `@opendesk/client`, or `@opendesk/client/account` when people sign in with their OpenDesk account.
 
 The React component isn't in that file. `@opendesk/react` is a few source files in [`client/react/src`](../client/react/src) that import only React and `@opendesk/client`, so copy them into your app next to the installed package. They're TypeScript that imports with file extensions, so `tsc` needs `allowImportingTsExtensions`.

@@ -135,6 +135,13 @@
         "@types/react-dom": "^19.0.0",
       },
     },
+    "examples/viewer": {
+      "name": "@opendesk/example-viewer",
+      "version": "0.1.0",
+      "dependencies": {
+        "@opendesk/client": "workspace:*",
+      },
+    },
     "server/core": {
       "name": "@opendesk/server",
       "version": "0.1.0",
@@ -404,6 +411,8 @@
     "@opendesk/example-custom-server": ["@opendesk/example-custom-server@workspace:examples/custom-server"],
 
     "@opendesk/example-embed": ["@opendesk/example-embed@workspace:examples/embed"],
+
+    "@opendesk/example-viewer": ["@opendesk/example-viewer@workspace:examples/viewer"],
 
     "@opendesk/grants": ["@opendesk/grants@workspace:shared/grants"],
 

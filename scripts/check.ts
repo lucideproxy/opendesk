@@ -74,7 +74,7 @@ const tasks: Task[] = [
   { id: "test:go", command: ["go", "test", "./..."], cwd: HOST },
   { id: "test:browser", command: ["bun", "run", "--filter", "@opendesk/client", "test:browser"] },
   { id: "build:dashboard", command: ["bun", "run", "--filter", "@opendesk/dashboard", "build"] },
-  { id: "build:sdk", command: ["bun", "run", "--filter", "@opendesk/client", "build"] },
+  { id: "build:sdk", command: ["bun", "run", "--filter", "@opendesk/client", "test:package"] },
   {
     id: "build:site",
     command: ["bun", "run", "--filter", "@opendesk/site", "build"],
