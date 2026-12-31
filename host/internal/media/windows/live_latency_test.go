@@ -6,28 +6,82 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	displaywindows "github.com/lucideproxy/opendesk/host/internal/display/windows"
 	"github.com/lucideproxy/opendesk/host/internal/media"
+	"github.com/lucideproxy/opendesk/host/internal/media/capture"
+	"github.com/lucideproxy/opendesk/host/internal/media/encoding"
 	"github.com/lucideproxy/opendesk/host/internal/media/mediatest"
 	"github.com/lucideproxy/opendesk/host/internal/media/windows/graphics"
 	"github.com/lucideproxy/opendesk/host/internal/win32"
 )
 
 const (
-	usualWait      = 100 * time.Millisecond
-	settlingTime   = 2 * time.Second
-	measuredTime   = 10 * time.Second
-	leastLiveRate  = 20
-	shareOfUpdates = 95
+	usualWait    = 100 * time.Millisecond
+	settlingTime = 2 * time.Second
+	measuredTime = 10 * time.Second
+	drainingTime = 500 * time.Millisecond
 )
+
+type watchedDesktop struct {
+	desktop
+	watch  *mediatest.Stopwatch
+	copied atomic.Bool
+}
+
+type watchedGrabber struct {
+	capture.Grabber
+	watch *mediatest.Stopwatch
+}
+
+func (w *watchedDesktop) Duplicate(shown capture.Display, hideCursor bool) (capture.Grabber, error) {
+	made, err := w.desktop.Duplicate(shown, hideCursor)
+	if err != nil {
+		return nil, err
+	}
+	return &watchedGrabber{Grabber: made, watch: w.watch}, nil
+}
+
+func (w *watchedDesktop) Copy(shown capture.Display, hideCursor bool) (capture.Grabber, error) {
+	w.copied.Store(true)
+	return w.desktop.Copy(shown, hideCursor)
+}
+
+func (w *watchedGrabber) Next(wait time.Duration) (capture.Update, bool, error) {
+	shown, changed, err := w.Grabber.Next(wait)
+	if changed && err == nil {
+		w.watch.Show(mediatest.Update{At: shown.At, Missed: shown.Missed})
+	}
+	return shown, changed, err
+}
+
+func refreshRate(t *testing.T) int {
+	t.Helper()
+	const lowestReal = 2
+	var screens displaywindows.Screens
+	shared, _, err := screens.Shared()
+	if err != nil {
+		t.Fatal(err)
+	}
+	mode, err := screens.Current(shared)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mode.Hertz < lowestReal {
+		t.Fatal("Windows does not tell how often the monitor refreshes")
+	}
+	return mode.Hertz
+}
 
 func TestLiveFramePacing(t *testing.T) {
 	for _, fps := range []int{60, 120} {
 		t.Run(fmt.Sprintf("%d fps", fps), func(t *testing.T) {
-			source, watch := NewScreenSource(), &mediatest.Stopwatch{}
+			hertz, watch := refreshRate(t), &mediatest.Stopwatch{}
+			ceiling, watched := encoding.NewCeiling(), &watchedDesktop{watch: watch}
+			source := newSource(capture.Open(watched, ceiling.Area), ceiling)
 			config := media.Config{
 				MaxSize: fullHD.Size, KeepSize: true, FPS: fps, BitrateKbps: 20000, HideCursor: true,
 			}
@@ -35,24 +89,34 @@ func TestLiveFramePacing(t *testing.T) {
 				t.Fatal(err)
 			}
 			time.Sleep(settlingTime)
-			watch.Take()
+			from := time.Now()
 			time.Sleep(measuredTime)
-			deliveries := watch.Take()
+			to := time.Now()
+			time.Sleep(drainingTime)
 			mediatest.MustClose(t, source)
 			mediatest.AssertNoFailure(t, source)
-			if least := leastLiveRate * int(measuredTime/time.Second); len(deliveries) < least {
-				t.Fatalf("got %d pictures in %v, play something that moves all the time", len(deliveries), measuredTime)
+			if watched.copied.Load() {
+				t.Fatal("the screen was copied, so its updates are unknown")
 			}
-			measured := mediatest.PacingOf(deliveries)
-			t.Logf("%.1f pictures a second of %v, %d skipped",
-				float64(len(deliveries))/measuredTime.Seconds(), deliveries[0].Size, measured.Skipped)
-			t.Logf("encoding: %v", measured.Encode)
-			t.Logf("from the screen to the network: %v", measured.Age)
-			t.Logf("between pictures: %v", measured.Gap)
-			if wanted := len(deliveries) + measured.Skipped; len(deliveries)*100 < wanted*shareOfUpdates {
-				t.Errorf("%d of %d updates were skipped", measured.Skipped, wanted)
-			}
+			reportPacing(t, watch.Between(from, to).Pacing(hertz, fps), hertz, fps)
 		})
+	}
+}
+
+func reportPacing(t *testing.T, measured mediatest.Pacing, hertz, fps int) {
+	t.Helper()
+	t.Logf("the monitor refreshes at %d Hz and the limit is %d fps", hertz, fps)
+	t.Logf("in %v the screen changed %d times, which allows %d pictures, and %d arrived",
+		measuredTime, measured.Updates, measured.Reachable, measured.Delivered)
+	t.Logf("between updates of the screen: %v", measured.UpdateGap)
+	t.Logf("between pictures: %v, %d of them passed over an update that was due", measured.Gap, measured.Stalls)
+	t.Logf("encoding: %v", measured.Encode)
+	t.Logf("from the screen to the network: %v", measured.Age)
+	if err := measured.Problem(); err != nil {
+		t.Fatalf("%v, play something that changes with every refresh", err)
+	}
+	if !mediatest.Reaches(hertz, fps) {
+		t.Skipf("the monitor is too slow to say anything about %d fps", fps)
 	}
 }
 
@@ -96,6 +160,7 @@ func watchWhile(b *testing.B, device *graphics.Device, display string, watch wat
 			return
 		}
 		defer leave()
+		defer hurryThread()()
 		ended <- watch(ctx, device, duplication)
 	}()
 	b.Cleanup(func() {
