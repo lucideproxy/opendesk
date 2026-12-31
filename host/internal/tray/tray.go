@@ -35,11 +35,12 @@ const (
 )
 
 type Update struct {
-	Offered   bool
-	Automatic bool
-	Stage     UpdateStage
-	Version   string
-	Problem   string
+	ConfirmInstall bool
+	Offered        bool
+	Automatic      bool
+	Stage          UpdateStage
+	Version        string
+	Problem        string
 }
 
 type State struct {

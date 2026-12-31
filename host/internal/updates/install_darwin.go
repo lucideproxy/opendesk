@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"syscall"
+	"time"
 
 	"github.com/lucideproxy/opendesk/host/internal/config"
 	"golang.org/x/sys/unix"
@@ -19,6 +20,13 @@ const (
 	appName       = "OpenDesk.app"
 	appExecutable = "Contents/MacOS/opendesk-host"
 )
+
+func RequiresConfirmation() bool {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	team, err := runningTeam(ctx)
+	return err != nil || team == ""
+}
 
 func Install(ctx context.Context, path string) error {
 	if err := ctx.Err(); err != nil {

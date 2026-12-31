@@ -99,9 +99,10 @@ The host app keeps the OpenDesk name and icon, and so do the instructions that r
 Without Compose, behind [your own HTTPS proxy](#behind-your-own-reverse-proxy), pass the same settings and mount the folder:
 
 ```sh
+docker build -f deploy/Dockerfile -t opendesk:local .
 docker run -d -p 127.0.0.1:8080:8080 -v opendesk_data:/data \
   -v "$PWD/branding:/app/branding:ro" --env-file opendesk.env \
-  ghcr.io/lucideproxy/opendesk:latest
+  opendesk:local
 ```
 
 There `opendesk.env` also needs `PUBLIC_ORIGIN=https://desk.example.com`, `AUTH_SECRET` and your proxy's address in `OPENDESK_TRUSTED_PROXIES`.

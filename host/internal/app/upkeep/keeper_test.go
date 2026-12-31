@@ -36,12 +36,13 @@ type rig struct {
 	downloadErr error
 	installErr  error
 
-	inUse         atomic.Bool
-	checks, tries int
-	installs      []string
-	quits         int
-	shown         tray.Update
-	problem       error
+	confirmInstall bool
+	inUse          atomic.Bool
+	checks, tries  int
+	installs       []string
+	quits          int
+	shown          tray.Update
+	problem        error
 }
 
 func inBubble(t *testing.T, run func(t *testing.T, r *rig)) {
@@ -56,7 +57,7 @@ func (r *rig) launch(t *testing.T) {
 	ctx, stop := context.WithCancel(t.Context())
 	r.stop = stop
 	r.Keeper = New(Config{
-		Version: installed, Folder: r.folder, Log: slog.New(slog.DiscardHandler),
+		ConfirmInstall: r.confirmInstall, Version: installed, Folder: r.folder, Log: slog.New(slog.DiscardHandler),
 		Check: r.check, Install: r.install, InUse: r.inUse.Load,
 		Show: func(update tray.Update, problem error) {
 			r.change(func() { r.shown, r.problem = update, problem })
@@ -493,6 +494,24 @@ func TestAutomaticInstallRequiresAPersistedAttempt(t *testing.T) {
 		r.choose(r.Install)
 		r.wait(downloadTime)
 		r.expectCounts(t, 1, 2, 1)
+		r.expectQuits(t, 1)
+	})
+}
+
+func TestPreviewChecksAutomaticallyButRequiresConfirmation(t *testing.T) {
+	inBubble(t, func(t *testing.T, r *rig) {
+		r.confirmInstall = true
+		r.launch(t)
+		r.choose(func() { r.SetAutomatic(true) })
+		r.wait(checkInterval + quietPeriod + downloadTime)
+		r.expectCounts(t, 2, 0, 0)
+		r.expect(t, tray.UpdateAvailable, "")
+		if !r.shown.ConfirmInstall {
+			t.Fatal("missing install warning")
+		}
+		r.choose(r.Install)
+		r.wait(downloadTime)
+		r.expectCounts(t, 2, 1, 1)
 		r.expectQuits(t, 1)
 	})
 }

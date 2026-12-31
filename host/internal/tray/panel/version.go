@@ -21,9 +21,16 @@ func versionCard(state tray.State) Card {
 	if text := Printable(state.Update.Problem); text != "" {
 		content = append(content, Block{Kind: KindProblem, Text: text})
 	}
+	title, detail := "Automatic updates", "Checks opendesk.rip and installs GitHub downloads when idle."
+	if state.Update.ConfirmInstall {
+		title, detail = "Automatic update checks", "Checks opendesk.rip. You choose when to install."
+		if state.Update.Stage == tray.UpdateAvailable {
+			content = append(content, Block{Kind: KindNote, Text: "Install while at this Mac. You may need to sign in again and grant Screen Recording and Accessibility."})
+		}
+	}
 	return append(content, Block{
-		Kind: KindSwitch, Text: "Automatic updates",
-		Detail:  "Checks opendesk.rip and installs GitHub downloads when idle.",
+		Kind: KindSwitch, Text: title,
+		Detail:  detail,
 		On:      state.Update.Automatic,
 		Buttons: []Button{{Command: CommandSetAutomaticUpdates, Payload: strconv.FormatBool(!state.Update.Automatic)}},
 	})

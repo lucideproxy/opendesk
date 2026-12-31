@@ -6,7 +6,7 @@
 
 On Mac and Windows the server field suggests `https://opendesk.rip` for existing accounts. For a self-hosted account, replace it with your own dashboard address before choosing **Connect**. You can use the same download with either server. An upgrade preserves your server. To switch later, choose **Unpair** in Settings, then **Change Server**.
 
-The preview offers manual update checks in Settings. Automatic updates are off by default. If you enable them, the host checks `https://opendesk.rip/updates.json` and fetches new packages from GitHub when idle. It verifies the signed file list and package digest before installation. These updates are separate from your server. Linux updates are manual.
+The preview offers manual update checks in Settings. Automatic checks are off by default. If you enable them, the host checks `https://opendesk.rip/updates.json` at launch and every six hours. On Windows it installs new packages from GitHub after a minute without viewers. On Mac, choose **Install Update** when you are at the computer. You may need to sign in again and grant Screen Recording and Accessibility. It verifies the signed file list and package digest before installation. These updates are separate from your server. Linux updates are manual.
 
 ### Build from source
 

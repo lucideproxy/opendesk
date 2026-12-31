@@ -30,7 +30,7 @@ go run ./cmd/opendesk-release verify -public packaging/update-key.pub -dir "$DIS
 1. Include `updates.json` in the GitHub release and regenerate `SHA256SUMS` if signing a workflow draft. Publish the release with the matching `v` tag. Avoid replacing published packages.
 2. Download all published packages and the manifest into a fresh directory and rerun `verify` against that directory. It checks each listed file with the repository public key.
 3. To offer this version to installed apps, copy the verified `updates.json` to `client/site/public/updates.json`, update the download page and its tests, and deploy the site. Verify that `https://opendesk.rip/updates.json` serves the signed file. Publishing a tag alone never advances the feed. The first preview and later releases share this feed.
-4. Test a manual check, an idle automatic update, and a restart with an existing custom server. Check both desktop platforms before promoting a build beyond preview.
+4. Test a manual check, an idle automatic update on Windows, Mac preview confirmation, and a restart with an existing custom server. Check both desktop platforms before promoting a build beyond preview.
 
 The packaged apps suggest `https://opendesk.rip`. Set `OPENDESK_DEFAULT_SERVER` to change the suggested HTTPS origin for a custom build. Standard source builds omit the update key. A private distribution should keep that default or supply its own feed, repositories and keys. The selected dashboard cannot direct the official updater to another download source.
 

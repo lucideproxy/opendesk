@@ -28,14 +28,15 @@ type Release struct {
 }
 
 type Config struct {
-	Version string
-	Folder  config.Folder
-	Log     *slog.Logger
-	Check   func(ctx context.Context, current string) (Release, error)
-	Install func(ctx context.Context, path string) error
-	InUse   func() bool
-	Show    func(update tray.Update, problem error)
-	Quit    func()
+	ConfirmInstall bool
+	Version        string
+	Folder         config.Folder
+	Log            *slog.Logger
+	Check          func(ctx context.Context, current string) (Release, error)
+	Install        func(ctx context.Context, path string) error
+	InUse          func() bool
+	Show           func(update tray.Update, problem error)
+	Quit           func()
 }
 
 type Keeper struct {
@@ -151,8 +152,9 @@ func (k *Keeper) finishCheck(automatic bool, got result) {
 		return
 	}
 	k.found, k.upToDate = got.release, got.release.Version == ""
-	k.waiting = automatic && !k.upToDate && k.found.Version != k.saved.Attempted
-	if automatic && !k.upToDate && !k.waiting {
+	canAutoInstall := automatic && !k.config.ConfirmInstall && !k.upToDate
+	k.waiting = canAutoInstall && k.found.Version != k.saved.Attempted
+	if canAutoInstall && !k.waiting {
 		k.problem = fmt.Errorf("version %s couldn't be installed automatically", k.found.Version)
 	}
 	if !k.upToDate {
@@ -261,7 +263,7 @@ func (k *Keeper) show() {
 		problem = k.unsaved
 	}
 	k.config.Show(tray.Update{
-		Offered: true, Automatic: k.saved.Automatic, Stage: k.stage(), Version: k.found.Version,
+		Offered: true, ConfirmInstall: k.config.ConfirmInstall, Automatic: k.saved.Automatic, Stage: k.stage(), Version: k.found.Version,
 	}, problem)
 }
 

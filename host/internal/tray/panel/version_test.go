@@ -78,3 +78,10 @@ func TestAFailedUpdateIsExplainedBesideTheVersion(t *testing.T) {
 		t.Errorf("no way to try again: %+v", card[0])
 	}
 }
+
+func TestMacPreviewWarnsBeforeInstallation(t *testing.T) {
+	card := settingsWith(tray.StatusReady, tray.Update{Offered: true, ConfirmInstall: true, Stage: tray.UpdateAvailable, Version: "1.3.0"}).Cards[1]
+	if len(card) != 3 || card[1].Kind != panel.KindNote || card[2].Text != "Automatic update checks" {
+		t.Fatalf("missing confirmation guidance: %+v", card)
+	}
+}

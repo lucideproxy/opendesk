@@ -10,6 +10,7 @@ import (
 
 type updateSource struct {
 	enabled func() bool
+	confirm func() bool
 	check   func(ctx context.Context, current string) (upkeep.Release, error)
 	install func(ctx context.Context, path string) error
 }
@@ -20,7 +21,7 @@ type installation struct {
 }
 
 func officialUpdates() updateSource {
-	return updateSource{enabled: updates.Enabled, check: checkOfficialUpdates, install: updates.Install}
+	return updateSource{enabled: updates.Enabled, confirm: updates.RequiresConfirmation, check: checkOfficialUpdates, install: updates.Install}
 }
 
 func checkOfficialUpdates(ctx context.Context, current string) (upkeep.Release, error) {
@@ -33,7 +34,8 @@ func (h *Host) offerUpdates(quit func()) {
 		return
 	}
 	h.upkeep = upkeep.New(upkeep.Config{
-		Version: h.options.Version, Folder: h.options.Folder, Log: h.options.Log,
+		ConfirmInstall: h.updates.confirm != nil && h.updates.confirm(),
+		Version:        h.options.Version, Folder: h.options.Folder, Log: h.options.Log,
 		Check: h.updates.check, Install: h.handOverUpdate, InUse: h.board.isConnected, Show: h.showUpdate, Quit: quit,
 	})
 }

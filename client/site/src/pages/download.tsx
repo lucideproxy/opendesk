@@ -96,9 +96,10 @@ export function DownloadPage({ site }: { site: SiteConfig }) {
           </p>
           <h2>Stay up to date</h2>
           <p>
-            On Mac and Windows, check for updates in Settings or turn on automatic updates. The app
-            checks opendesk.rip and downloads updates from GitHub. It verifies an OpenDesk signature
-            before installing. Your choice of server stays the same.
+            On Windows, enable automatic updates in OpenDesk settings to install when idle. On Mac,
+            you can turn on automatic checks. Install updates while at your Mac because you may need
+            to sign in and grant permissions again. Both apps check opendesk.rip and verify the
+            OpenDesk signature and GitHub download before installing.
           </p>
         </section>
       </main>

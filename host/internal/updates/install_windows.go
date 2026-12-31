@@ -16,6 +16,8 @@ import (
 	"golang.org/x/sys/windows"
 )
 
+func RequiresConfirmation() bool { return false }
+
 func Install(ctx context.Context, path string) error {
 	if err := ctx.Err(); err != nil {
 		return err

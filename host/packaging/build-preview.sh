@@ -12,6 +12,7 @@ fi
 umask 077
 packaging=$(cd "$(dirname "$0")" && pwd)
 key=$(cd "$(dirname "$key")" && pwd)/$(basename "$key")
+mkdir -p "$(dirname "$destination")"
 mkdir "$destination"
 destination=$(cd "$destination" && pwd)
 work=$(mktemp -d)
