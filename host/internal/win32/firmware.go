@@ -22,6 +22,9 @@ func SMBIOS() ([]byte, error) {
 	if size == 0 {
 		return nil, fmt.Errorf("measure the firmware table: %w", err)
 	}
+	if size > 16<<20 {
+		return nil, errors.New("the firmware table is too large")
+	}
 	table := make([]byte, size)
 	written, _, err := getSystemFirmwareTable.Call(
 		rawSMBIOSProvider, 0, uintptr(unsafe.Pointer(unsafe.SliceData(table))), size,

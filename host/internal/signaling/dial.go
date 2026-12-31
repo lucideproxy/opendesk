@@ -45,7 +45,8 @@ func (c *Client) dial(ctx context.Context) (*websocket.Conn, error) {
 	address := "ws" + strings.TrimPrefix(c.config.Server, "http") +
 		"/api/signal/" + c.config.MachineID + "?role=" + string(protocol.RoleHost)
 	header := http.Header{}
-	if c.config.FormFactor != formfactor.Unknown {
+	switch c.config.FormFactor {
+	case formfactor.Laptop, formfactor.Desktop, formfactor.AllInOne, formfactor.Mini, formfactor.Studio:
 		header.Set(formFactorHeader, string(c.config.FormFactor))
 	}
 	conn, response, err := websocket.Dial(ctx, address, &websocket.DialOptions{

@@ -281,6 +281,7 @@ func TestOnlyAKnownFormFactorIsSent(t *testing.T) {
 		want       []string
 	}{
 		{formfactor.Unknown, nil},
+		{formfactor.FormFactor("MacBookPro18,1"), nil},
 		{formfactor.Laptop, []string{"laptop"}},
 		{formfactor.Desktop, []string{"desktop"}},
 		{formfactor.AllInOne, []string{"all-in-one"}},
