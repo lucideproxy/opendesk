@@ -221,7 +221,10 @@ func (h *Host) start(ctx context.Context) error {
 func (h *Host) chooseServer(machine *pairing.Machine) (string, error) {
 	if machine == nil {
 		pending, err := h.vault.PendingServer()
-		return cmp.Or(h.options.Server, pending), err
+		if err != nil {
+			return "", err
+		}
+		return firstServer(h.options.Server, pending, defaultServer)
 	}
 	server := cmp.Or(h.options.Server, machine.Server)
 	if server != machine.Server && !machine.IsAbandoned() {

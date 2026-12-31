@@ -26,6 +26,8 @@
   <true/>
   <key>NSHighResolutionCapable</key>
   <true/>
+  <key>NSAudioCaptureUsageDescription</key>
+  <string>OpenDesk shares sound from this Mac when you enable system audio for remote sessions.</string>
   <key>NSLocalNetworkUsageDescription</key>
   <string>OpenDesk connects directly to viewers on your local network.</string>
 </dict>

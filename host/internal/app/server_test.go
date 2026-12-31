@@ -188,3 +188,21 @@ func (s *fakeServer) next(t *testing.T) protocol.Message {
 		}
 	}
 }
+
+func TestPackagedServerIsOnlyAFirstRunDefault(t *testing.T) {
+	const packaged = "https://Desk.example.com/"
+	for _, check := range []struct{ explicit, pending, packaged, expected string }{
+		{"", "", "", ""},
+		{"", "", packaged, "https://desk.example.com"},
+		{"", "https://custom.example.com", packaged, "https://custom.example.com"},
+		{"https://chosen.example.com", "https://custom.example.com", packaged, "https://chosen.example.com"},
+	} {
+		got, err := firstServer(check.explicit, check.pending, check.packaged)
+		if err != nil || got != check.expected {
+			t.Errorf("first server %+v: %q, %v", check, got, err)
+		}
+	}
+	if _, err := firstServer("", "", "http://desk.example.com"); err == nil {
+		t.Error("an insecure hosted server was accepted")
+	}
+}

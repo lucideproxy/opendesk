@@ -18,6 +18,7 @@ fi
 
 packaging=$(cd "$(dirname "$0")" && pwd)
 host=$(cd "$packaging/../.." && pwd)
+server_flag=$(bash "$packaging/../default-server.sh")
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -26,7 +27,7 @@ for arch in amd64 arm64; do
   (
     cd "$host"
     CGO_ENABLED=0 GOOS=windows GOARCH=$arch go build -trimpath \
-      -ldflags "-s -w -H windowsgui -X $module/internal/app/bundle.packaged=yes -X main.release=$release" \
+      -ldflags "-s -w -H windowsgui -X $module/internal/app/bundle.packaged=yes -X main.release=$release $server_flag" \
       -o "$program" ./cmd/opendesk-host
     go run "$resource_tool" patch --no-backup --in "$packaging/resources.json" \
       --product-version "$version.0" --file-version "$version.0" "$program"

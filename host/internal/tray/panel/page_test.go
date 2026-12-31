@@ -102,14 +102,14 @@ func TestPairingShowsWhereToEnterTheCode(t *testing.T) {
 
 func expectPairing(t *testing.T, got panel.Page, code string) {
 	t.Helper()
-	if !slices.Contains(paneltest.Texts(got), "Sign in at desk.example.com/pair and enter this code.") ||
+	if !slices.Contains(paneltest.Texts(got), "Sign in here, or enter this code at desk.example.com/pair on another device.") ||
 		!slices.Contains(paneltest.Texts(got), code) {
 		t.Errorf("page %q", paneltest.Texts(got))
 	}
 	if press := buttonTitled(t, got, "Copy Code"); press.Command != panel.CommandCopy || press.Payload != code {
 		t.Errorf("copy %+v", press)
 	}
-	if press := buttonTitled(t, got, "Open Page"); press.Command != panel.CommandOpenPage || press.Payload != pairingLink+"#"+code {
+	if press := buttonTitled(t, got, "Sign In"); press.Command != panel.CommandOpenPage || press.Payload != pairingLink+"#"+code {
 		t.Errorf("open %+v", press)
 	}
 }

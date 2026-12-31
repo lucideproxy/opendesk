@@ -26,6 +26,7 @@ fi
 packaging=$(cd "$(dirname "$0")" && pwd)
 host=$(cd "$packaging/../.." && pwd)
 brand=$host/../brand
+server_flag=$(bash "$packaging/../default-server.sh")
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -39,7 +40,7 @@ for arch in "${architectures[@]}"; do
   (
     cd "$host"
     CGO_ENABLED=1 GOOS=darwin GOARCH=$arch CC=clang CGO_CFLAGS="$flags" CGO_LDFLAGS="$flags" \
-      go build -trimpath -ldflags "-s -w -X main.release=$release" -o "$work/opendesk-host-$arch" ./cmd/opendesk-host
+      go build -trimpath -ldflags "-s -w -X main.release=$release $server_flag" -o "$work/opendesk-host-$arch" ./cmd/opendesk-host
   )
   binaries+=("$work/opendesk-host-$arch")
 done

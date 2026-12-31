@@ -228,11 +228,11 @@ func pairingCard(words Words, state tray.State) Card {
 	address := dashboardPage(state.Server, "pair")
 	return Card{
 		heading,
-		{Kind: KindText, Text: "Sign in at " + withoutScheme(address) + " and enter this code."},
+		{Kind: KindText, Text: "Sign in here, or enter this code at " + withoutScheme(address) + " on another device."},
 		{Kind: KindCode, Text: state.PairingCode},
 		{Kind: KindButtons, Buttons: []Button{
 			{Title: "Copy Code", Command: CommandCopy, Payload: state.PairingCode, Style: StylePlain, Feedback: "Copied"},
-			{Title: "Open Page", Command: CommandOpenPage, Payload: address + "#" + state.PairingCode, Style: StylePrimary},
+			{Title: "Sign In", Command: CommandOpenPage, Payload: address + "#" + state.PairingCode, Style: StylePrimary},
 		}},
 	}
 }

@@ -1,10 +1,21 @@
 package app
 
 import (
+	"cmp"
 	"context"
 
 	"github.com/lucideproxy/opendesk/host/internal/config"
 )
+
+var defaultServer string
+
+func firstServer(explicit, pending, packaged string) (string, error) {
+	server := cmp.Or(explicit, pending, packaged)
+	if server == "" {
+		return "", nil
+	}
+	return config.ParseServer(server)
+}
 
 func (h *Host) setServer(address string) error {
 	server, err := config.ParseTypedServer(address)
