@@ -54,7 +54,7 @@ Call `setMuted(false)` from a click, because browsers don't let a page play soun
 
 Both deliver 48 kHz stereo to the same packer in `host/internal/audio`. It cuts the sound into 20 ms pieces, encodes them with the Opus encoder of [pion/opus](https://github.com/pion/opus), which is plain Go under the MIT licence, and stops sending after 200 ms of silence. The [protocol](protocol.md#sound) has the details of the track and the `sound` message.
 
-When a device is unplugged or refuses to open, the video carries on and the host tries again every two seconds for as long as the viewer wants sound. When someone stops the sharing from the macOS menu bar, the sound stays off for the rest of the session.
+When a device is unplugged or refuses to open, the video carries on and the host tries again every two seconds for as long as the viewer wants sound. When someone stops the sharing from the macOS menu bar, the whole session ends and the viewer doesn't reconnect by itself.
 
 ## Writing a source
 
