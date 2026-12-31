@@ -14,6 +14,7 @@ import { pageAfterConfirming } from "./lib/pairing-link.ts";
 import { HOME, matchPage, navigate, type Page, usePathname } from "./lib/router.ts";
 import { useResource } from "./lib/use-resource.ts";
 import { useTask } from "./lib/use-task.ts";
+import { Consoles } from "./screens/consoles.tsx";
 import { Machines } from "./screens/machines/machines.tsx";
 import { Pair } from "./screens/pair.tsx";
 import { ResetPassword } from "./screens/reset-password.tsx";
@@ -25,6 +26,7 @@ import { type Login, registerBrowser } from "./sdk.ts";
 
 const TITLES: Record<Page["name"], string> = {
   machines: "Machines",
+  consoles: "Consoles",
   pair: "Pair a machine",
   settings: "Settings",
   "reset-password": "Choose a new password",
@@ -89,6 +91,7 @@ function SignedIn({ config, user, sessionId, onSignedOut }: SignedInProps) {
           </div>
         ) : null}
         {page.name === "machines" ? <Machines /> : null}
+        {page.name === "consoles" ? <Consoles /> : null}
         {page.name === "pair" ? <PairScreen login={login} /> : null}
         {page.name === "settings" ? (
           <Settings login={login} email={user.email} onSignOut={signOut} />

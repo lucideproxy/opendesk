@@ -122,7 +122,7 @@ export function Pair({ login, onPaired }: { login: Login; onPaired: () => void }
       <CenteredCard
         scene="pointer"
         title="Pair a machine"
-        description="Enter the code OpenDesk shows on that computer."
+        description="On that computer, choose Sign In in the OpenDesk app to skip typing. On another device, enter the code shown in the app."
       >
         <form className="grid gap-4" onSubmit={submit} noValidate>
           <CodeField

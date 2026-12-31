@@ -9,7 +9,7 @@ export function NoMachines({ focusTitle }: { focusTitle: boolean }) {
       scene="desk"
       title="No machines yet"
       focusTitle={focusTitle}
-      description="Install OpenDesk on a computer and set its server to this address."
+      description="Install OpenDesk on a computer. Choose Sign In in the app, then confirm that computer in your browser. If the app asks for a server, use this address."
     >
       <CopyField label="Server address" value={window.location.origin} />
       <Link href="/pair" className={buttonVariants()}>

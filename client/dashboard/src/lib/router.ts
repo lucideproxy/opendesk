@@ -24,6 +24,7 @@ export function navigate(to: string, options: { replace?: boolean } = {}): void 
 
 export type Page =
   | { name: "machines" }
+  | { name: "consoles" }
   | { name: "pair" }
   | { name: "settings" }
   | { name: "reset-password" }
@@ -31,7 +32,14 @@ export type Page =
   | { name: "viewer"; machineId: string }
   | { name: "not-found" };
 
-const PLAIN_PAGES = ["machines", "pair", "settings", "reset-password", "verify-email"] as const;
+const PLAIN_PAGES = [
+  "machines",
+  "consoles",
+  "pair",
+  "settings",
+  "reset-password",
+  "verify-email",
+] as const;
 
 export function matchPage(pathname: string): Page {
   const [section = "", machineId, ...rest] = pathname.split("/").filter(Boolean);

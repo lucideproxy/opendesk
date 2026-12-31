@@ -55,6 +55,7 @@ export function Header({ name, email, pathname, onSignOut, onSearch }: HeaderPro
           {SECTIONS.map(({ href, label, icon: Icon }) => (
             <Link
               key={href}
+              title={label}
               href={href}
               aria-current={pathname === href ? "page" : undefined}
               className={cn(
@@ -63,7 +64,7 @@ export function Header({ name, email, pathname, onSignOut, onSearch }: HeaderPro
               )}
             >
               <Icon aria-hidden="true" />
-              {label}
+              <span className="max-sm:sr-only">{label}</span>
             </Link>
           ))}
         </nav>

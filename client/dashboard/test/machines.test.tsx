@@ -194,3 +194,42 @@ describe("machine list", () => {
     expect(document.activeElement?.textContent).toBe("No machines yet");
   });
 });
+
+describe("console setup", () => {
+  test("offers vendor launchers and only opens paired companion computers", async () => {
+    const { Consoles } = await import("../src/screens/consoles.tsx");
+    machinesServer([
+      studio,
+      attic,
+      { ...attic, id: "machine-0000000003", name: "Games", platform: "windows" },
+    ]);
+    await render(
+      <MachinesProvider>
+        <Consoles />
+      </MachinesProvider>,
+    );
+    await see("Studio Mac");
+    expect(text()).toContain("Games");
+    expect(text()).not.toContain("Attic box");
+    expect(document.querySelectorAll('a[href^="/connect/"]')).toHaveLength(1);
+    expect(document.querySelector('a[href^="/connect/"]')?.getAttribute("href")).toBe(
+      `/connect/${studio.id}`,
+    );
+    expect(find("a", "Open Xbox Remote Play").getAttribute("href")).toBe(
+      "https://www.xbox.com/remoteplay",
+    );
+    expect(find("a", "Set up PS Remote Play").getAttribute("rel")).toContain("noreferrer");
+  });
+  test("reports standard gamepad buttons and ignores idle sticks and unplugged devices", async () => {
+    const { readController } = await import("../src/screens/consoles.tsx");
+    const pad = {
+      connected: true,
+      mapping: "standard",
+      buttons: [{ pressed: true }],
+      axes: [0.01, 0, -0.54, 1],
+    } as const;
+    expect(readController([null, pad])).toBe("A / × · Right stick (-54, 100)");
+    expect(readController([{ ...pad, connected: false }])).toContain("Press a button");
+    expect(readController([{ ...pad, mapping: "" }])).toContain("nonstandard");
+  });
+});
