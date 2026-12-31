@@ -4,11 +4,14 @@ import { request, RequestError } from "./http.ts";
 
 const path = (id: string) => `/api/machines/${encodeURIComponent(id)}`;
 
-export const listMachines = () => request<Machine[]>("GET", "/api/machines");
-export const renameMachine = (id: string, name: string) =>
-  request<Machine>("PATCH", path(id), { name });
-export const removeMachine = (id: string) => request<undefined>("DELETE", path(id));
-export const endSessions = (id: string) => request<undefined>("DELETE", `${path(id)}/sessions`);
+export const listMachines = (expectedUserId: string) =>
+  request<Machine[]>("GET", "/api/machines", { expectedUserId });
+export const renameMachine = (id: string, name: string, expectedUserId: string) =>
+  request<Machine>("PATCH", path(id), { body: { name }, expectedUserId });
+export const removeMachine = (id: string, expectedUserId: string) =>
+  request<undefined>("DELETE", path(id), { expectedUserId });
+export const endSessions = (id: string, expectedUserId: string) =>
+  request<undefined>("DELETE", `${path(id)}/sessions`, { expectedUserId });
 
 export async function replaceOfflineMachine(
   expectedUserId: string,
@@ -26,12 +29,19 @@ export async function replaceOfflineMachine(
   const deadline = AbortSignal.any([signal, AbortSignal.timeout(12_000)]);
   while (!deadline.aborted) {
     try {
-      const response = await request<{ status: string }>("POST", endpoint, body, deadline);
+      const response = await request<{ status: string }>("POST", endpoint, {
+        body,
+        signal: deadline,
+        expectedUserId,
+      });
       if (response.status !== "waiting") return response.status === "replaced";
     } catch (error) {
       if (!(error instanceof RequestError)) return false;
       if (error.code === "not-found") {
-        const listed = await request<Machine[]>("GET", "/api/machines", undefined, deadline);
+        const listed = await request<Machine[]>("GET", "/api/machines", {
+          signal: deadline,
+          expectedUserId,
+        });
         return (
           !listed.some((machine) => machine.id === previous.id) &&
           listed.some(

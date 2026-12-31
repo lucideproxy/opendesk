@@ -1,6 +1,6 @@
 import { Token } from "@opendesk/protocol";
 import { Blocks, Plus } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { is } from "valibot";
 import { Button } from "@/components/ui/button";
 import { RequestError } from "../../api/http.ts";
@@ -20,8 +20,8 @@ import { Section } from "./section.tsx";
 const REFUSED_PROOF =
   "The server didn't accept this proof. It may have expired: run the key script again with this server's address, and paste the new one.";
 
-async function loadProjects() {
-  const projects = await listProjects();
+async function loadProjects(userId: string) {
+  const projects = await listProjects(userId);
   return Promise.all(
     projects.map(async ({ key, name, createdAt }) => ({
       key,
@@ -95,7 +95,7 @@ function ProjectDialog({ userId, onClose, onDone }: ProjectDialogProps) {
 }
 
 export function Projects({ userId }: { userId: string }) {
-  const { data, error, reload } = useResource(loadProjects);
+  const { data, error, reload } = useResource(useCallback(() => loadProjects(userId), [userId]));
   const [adding, setAdding] = useState(false);
 
   return (
@@ -118,7 +118,7 @@ export function Projects({ userId }: { userId: string }) {
           icon={Blocks}
           removeWarning={() => "This server will refuse requests signed with its key."}
           onRemove={async (entry) => {
-            await removeProject(entry.key);
+            await removeProject(entry.key, userId);
             await reload();
           }}
         />

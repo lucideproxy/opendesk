@@ -53,7 +53,7 @@ function noContent(): Response | Promise<Response> {
 
 function renderMachines(): Promise<void> {
   return render(
-    <MachinesProvider>
+    <MachinesProvider userId="user-1">
       <Machines />
     </MachinesProvider>,
   );
@@ -113,9 +113,10 @@ describe("machine list", () => {
   );
 
   test("names each machine once and keeps its keys out of sight", async () => {
-    machinesServer([studio]);
+    const calls = machinesServer([studio]);
     await renderMachines();
     await see("Studio Mac");
+    expect(calls[0]?.headers.get("x-opendesk-expected-user")).toBe("user-1");
     expect(text().split("Studio Mac")).toHaveLength(2);
     expect(text()).not.toContain(HOST_KEY);
     await choose("More for Studio Mac", "Details");
@@ -227,7 +228,7 @@ describe("console setup", () => {
       { ...attic, id: "machine-0000000003", name: "Games", platform: "windows" },
     ]);
     await render(
-      <MachinesProvider>
+      <MachinesProvider userId="user-1">
         <Consoles />
       </MachinesProvider>,
     );

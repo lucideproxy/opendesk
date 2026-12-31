@@ -10,7 +10,7 @@ import { Section } from "./section.tsx";
 
 async function loadDevices(login: Login) {
   const own = await registerBrowser(login).catch(() => null);
-  const devices = await listDevices();
+  const devices = await listDevices(login.userId);
   return Promise.all(
     devices.map(async (device) => ({
       key: device.key,
@@ -51,7 +51,7 @@ export function Devices({ login, onSignOut }: DevicesProps) {
               : "It's signed out and loses access to your Macs."
           }
           onRemove={async (entry) => {
-            await removeDevice(entry.key);
+            await removeDevice(entry.key, login.userId);
             await (entry.current ? onSignOut() : reload());
           }}
         />

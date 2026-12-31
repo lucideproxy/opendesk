@@ -19,7 +19,7 @@ type ViewerProps = {
 
 export function Viewer({ machineId, login, routes, onSignOut }: ViewerProps) {
   const load = useCallback(async () => {
-    const machine = (await listMachines()).find((entry) => entry.id === machineId);
+    const machine = (await listMachines(login.userId)).find((entry) => entry.id === machineId);
     return machine ? { machine, credentials: await viewerCredentials(login, machine) } : null;
   }, [machineId, login]);
   const { data, error, reload } = useResource(load);

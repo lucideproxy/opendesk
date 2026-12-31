@@ -27,9 +27,11 @@ async function errorFrom(response: Response): Promise<RequestError> {
 export async function request<T>(
   method: string,
   path: string,
-  body?: unknown,
-  signal?: AbortSignal,
-  expectedUserId?: string,
+  {
+    body,
+    signal,
+    expectedUserId,
+  }: { body?: unknown; signal?: AbortSignal; expectedUserId?: string } = {},
 ): Promise<T> {
   const headers: Record<string, string> = {};
   const init: RequestInit = { method, credentials: "same-origin", headers };

@@ -23,7 +23,7 @@ function press(target: EventTarget, key: string, ctrlKey = false): Promise<void>
 
 async function openSwitcher(): Promise<HTMLInputElement> {
   await render(
-    <MachinesProvider>
+    <MachinesProvider userId="user-1">
       <AppShell
         name="OpenDesk"
         email="a@example.com"

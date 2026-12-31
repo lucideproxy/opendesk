@@ -15,11 +15,13 @@ import { PendingButton } from "../../components/pending-button.tsx";
 import { TextField } from "../../components/text-field.tsx";
 import { formText } from "../../lib/form-text.ts";
 import { hardware } from "../../lib/hardware.ts";
+import { useMachines } from "../../lib/machines.tsx";
 import { useTask } from "../../lib/use-task.ts";
 
 type DialogProps = { machine: Machine; onClose: () => void; onDone: () => Promise<void> };
 
 export function RenameDialog({ machine, onClose, onDone }: DialogProps) {
+  const { userId } = useMachines();
   const task = useTask();
 
   function submit(form: FormData) {
@@ -29,7 +31,7 @@ export function RenameDialog({ machine, onClose, onDone }: DialogProps) {
       return;
     }
     void task.run(async () => {
-      await renameMachine(machine.id, name);
+      await renameMachine(machine.id, name, userId);
       await onDone();
       onClose();
     });
@@ -62,6 +64,7 @@ export function RenameDialog({ machine, onClose, onDone }: DialogProps) {
 type RemoveDialogProps = DialogProps & { heading: RefObject<HTMLElement | null> };
 
 export function RemoveDialog({ machine, heading, onClose, onDone }: RemoveDialogProps) {
+  const { userId } = useMachines();
   const removed = useRef(false);
 
   return (
@@ -72,7 +75,7 @@ export function RemoveDialog({ machine, heading, onClose, onDone }: RemoveDialog
       finalFocus={() => (removed.current ? heading.current : true)}
       onClose={onClose}
       onConfirm={async () => {
-        await removeMachine(machine.id);
+        await removeMachine(machine.id, userId);
         removed.current = true;
         await onDone();
       }}
@@ -81,13 +84,14 @@ export function RemoveDialog({ machine, heading, onClose, onDone }: RemoveDialog
 }
 
 export function DisconnectDialog({ machine, onClose }: Pick<DialogProps, "machine" | "onClose">) {
+  const { userId } = useMachines();
   return (
     <ConfirmDialog
       title={`Disconnect everyone from ${machine.name}?`}
       description="Running sessions end now. Nobody loses access."
       action="Disconnect"
       onClose={onClose}
-      onConfirm={() => endSessions(machine.id)}
+      onConfirm={() => endSessions(machine.id, userId)}
     />
   );
 }

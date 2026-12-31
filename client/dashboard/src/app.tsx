@@ -83,7 +83,9 @@ function SignedIn({ hostLogin, clearLogin, config, user, sessionId, onSignedOut 
   }, [login]);
 
   async function signOut() {
-    await expectAuth(auth.signOut());
+    await expectAuth(
+      auth.signOut({ fetchOptions: { headers: { "x-opendesk-expected-user": userId } } }),
+    );
     await onSignedOut();
   }
 
@@ -100,7 +102,7 @@ function SignedIn({ hostLogin, clearLogin, config, user, sessionId, onSignedOut 
   }
 
   return (
-    <MachinesProvider>
+    <MachinesProvider userId={userId}>
       <AppShell
         name={config.name}
         email={user.email}
