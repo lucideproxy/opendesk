@@ -358,6 +358,31 @@ func TestHardwareEncodersReadTheTextureItself(t *testing.T) {
 	}
 }
 
+func TestTheCaptureYieldsToEncodersOnItsDevice(t *testing.T) {
+	device := openDevice(t)
+	longestTurn := func() (turn time.Duration) {
+		device.Encoder.Yield(time.Second, func(offered time.Duration) bool {
+			turn = offered
+			return true
+		})
+		return turn
+	}
+	fake := newFakeEncoder(t, true)
+	if err := fake.attributes.SetNumber(&deviceAwareKey, 1); err != nil {
+		t.Fatal(err)
+	}
+	during := time.Hour
+	fake.onPicture = func() { during = longestTurn() }
+	session := fake.mustOpen(t, vendorNone, device)
+	mustEncode(t, session, surface.Blank(fullHD.Size))
+	if during != 0 {
+		t.Fatalf("the capture may hold the graphics device for %v while a picture is encoded", during)
+	}
+	if longestTurn() == 0 {
+		t.Fatal("the capture still yields after the picture was encoded")
+	}
+}
+
 func TestEncodersThatRefuseTheDeviceReadFromMemory(t *testing.T) {
 	const refused win32.Result = 0x80070005
 	device := openDevice(t)

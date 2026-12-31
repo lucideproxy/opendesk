@@ -114,6 +114,9 @@ func (c *codec) Open(settings pipeline.EncoderSettings) (encoding.Session, error
 	if c.vendor == vendorNvidia && settings.Profile == media.ProfileBaseline {
 		return nil, errBaselineRefused
 	}
+	if c.device != nil {
+		defer c.device.Encoder.Claim()()
+	}
 	transform, err := c.activation.Activate()
 	if err != nil {
 		return nil, err
@@ -123,8 +126,5 @@ func (c *codec) Open(settings pipeline.EncoderSettings) (encoding.Session, error
 		started.Close()
 		return nil, err
 	}
-	if started.events.Object == nil {
-		return encoding.NewSession(started, settings), nil
-	}
-	return encoding.NewSession(encoding.Asynchronous(started, started.nextEvent), settings), nil
+	return started.session(settings), nil
 }

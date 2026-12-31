@@ -5,6 +5,7 @@ package windows
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -243,6 +244,28 @@ func TestSkippedUpdatesAreNoticed(t *testing.T) {
 		if shown, changed, err := running.Next(soon); err != nil || !changed || shown.Skipped != want {
 			t.Fatalf("got %+v, changed is %v and the error %v", shown, changed, err)
 		}
+	}
+}
+
+func TestTheScreenIsNotAwaitedWhileTheEncoderWorks(t *testing.T) {
+	device := openDevice(t)
+	fake := newFakeDuplication()
+	running := duplicate(t, device, fake, 0, true)
+	longest := func() time.Duration {
+		fake.waits = nil
+		assertNext(t, running, false)
+		return slices.Max(fake.waits)
+	}
+	if longest() == 0 {
+		t.Fatal("the screen is polled although nothing else needs the graphics device")
+	}
+	encoded := device.Encoder.Claim()
+	if got := longest(); got != 0 {
+		t.Fatalf("the graphics device was held for %v while the encoder worked", got)
+	}
+	encoded()
+	if longest() == 0 {
+		t.Fatal("the screen is still polled after the encoder finished")
 	}
 }
 

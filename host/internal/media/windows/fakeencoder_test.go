@@ -104,6 +104,7 @@ type fakeEncoder struct {
 	encodedType foundation.Attributes
 	rawType     foundation.Attributes
 	manager     *win32.Object
+	onPicture   func()
 	events      []plannedEvent
 	credits     int
 	available   int
@@ -391,6 +392,9 @@ func (f *fakeEncoder) take(_ uint32, picture *win32.Object, _ uint32) uintptr {
 		return uintptr(foundation.ErrNotAccepting)
 	}
 	f.called("picture")
+	if f.onPicture != nil {
+		f.onPicture()
+	}
 	sample := foundation.Sample{Attributes: foundation.Attributes{Object: picture}}
 	at, err := sample.Time()
 	if err != nil {

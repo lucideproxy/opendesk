@@ -52,6 +52,18 @@ func (e *encoderTransform) prepare(vendor uint32, device *graphics.Device, setti
 	return e.BeginStreaming()
 }
 
+func (e *encoderTransform) session(settings pipeline.EncoderSettings) encoding.Session {
+	var driven encoding.Transform = e
+	if e.events.Object != nil {
+		driven = encoding.Asynchronous(e, e.nextEvent)
+	}
+	opened := encoding.NewSession(driven, settings)
+	if e.device == nil {
+		return opened
+	}
+	return &deviceSession{Session: opened, device: e.device}
+}
+
 func formatOf(settings pipeline.EncoderSettings) foundation.VideoFormat {
 	format := foundation.VideoFormat{
 		Size: settings.Size, FPS: settings.FPS, Kbps: settings.Kbps, Profile: foundation.ProfileHigh,

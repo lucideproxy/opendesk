@@ -4,6 +4,7 @@ package windows
 
 import (
 	"testing"
+	"time"
 	"unsafe"
 
 	"github.com/lucideproxy/opendesk/host/internal/media/bgra"
@@ -44,6 +45,7 @@ type fakeDuplication struct {
 	acquired int
 	released int
 	refused  int
+	waits    []time.Duration
 }
 
 var duplicationMethods = comtest.NewTable(map[int]any{
@@ -56,7 +58,8 @@ func newFakeDuplication(updates ...update) *fakeDuplication {
 	return &fakeDuplication{clock: newCounter(), updates: updates}
 }
 
-func (f *fakeDuplication) acquire(_ uint32, info *graphics.FrameInfo, resource **win32.Object) uintptr {
+func (f *fakeDuplication) acquire(wait uint32, info *graphics.FrameInfo, resource **win32.Object) uintptr {
+	f.waits = append(f.waits, time.Duration(wait)*time.Millisecond)
 	if f.acquired != f.released {
 		f.refused++
 		return uintptr(invalidCall)

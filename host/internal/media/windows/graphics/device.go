@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"unsafe"
 
+	"github.com/lucideproxy/opendesk/host/internal/media/performance"
 	"github.com/lucideproxy/opendesk/host/internal/win32"
 )
 
@@ -24,6 +25,7 @@ const (
 type Device struct {
 	*win32.Object
 	Adapter *Adapter
+	Encoder performance.Precedence
 	context *win32.Object
 	video   *video
 	users   atomic.Int32

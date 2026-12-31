@@ -118,6 +118,7 @@ func (v *videoPicture) Read() (*nv12.Image, error) {
 	v.pool.lock.Lock()
 	defer v.pool.lock.Unlock()
 	device, size := v.pool.device, v.pool.size
+	defer device.Encoder.Claim()()
 	if v.pool.reader == nil {
 		reader, err := device.NewPictureReader(size)
 		if err != nil {

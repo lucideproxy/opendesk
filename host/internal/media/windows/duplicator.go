@@ -53,7 +53,7 @@ func (d *duplicator) Size() media.Size { return d.size }
 
 func (d *duplicator) Next(wait time.Duration) (shown capture.Update, changed bool, err error) {
 	d.releaseFrame()
-	frame, err := d.duplication.Acquire(wait)
+	frame, err := d.acquire(wait)
 	if errors.Is(err, graphics.ErrTimeout) {
 		shown, changed = d.announceStillScreen()
 		return shown, changed, nil
@@ -80,6 +80,14 @@ func (d *duplicator) Next(wait time.Duration) (shown capture.Update, changed boo
 	time.Sleep(pointerPause)
 	shown, changed = d.announceStillScreen()
 	return shown, changed, nil
+}
+
+func (d *duplicator) acquire(wait time.Duration) (frame graphics.Frame, err error) {
+	d.device.Encoder.Yield(wait, func(turn time.Duration) bool {
+		frame, err = d.duplication.Acquire(turn)
+		return !errors.Is(err, graphics.ErrTimeout)
+	})
+	return frame, err
 }
 
 func (d *duplicator) announceStillScreen() (shown capture.Update, changed bool) {
