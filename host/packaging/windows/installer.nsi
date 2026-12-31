@@ -37,12 +37,22 @@ VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "LegalCopyright" "OpenDesk contributors, Apache-2.0"
 
 Var WasRunning
+Var Updating
+Var Payload
+Var Backup
 
 Page instfiles
 UninstPage uninstConfirm
 UninstPage instfiles
 
 Function .onInit
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} "$0" "/UPDATE" $1
+  ${IfNot} ${Errors}
+    StrCpy $Updating yes
+  ${EndIf}
+  ClearErrors
   ${IfNot} ${AtLeastWin10}
     MessageBox MB_OK|MB_ICONSTOP "OpenDesk needs Windows 10 or newer." /SD IDOK
     Abort
@@ -57,15 +67,21 @@ FunctionEnd
 !macro CloseProgram prefix
   Function ${prefix}CloseProgram
     StrCpy $WasRunning no
+    StrCpy $3 50
+    ${If} $Updating == yes
+      StrCpy $3 300
+    ${EndIf}
     ${Do}
-      ${For} $1 1 50
+      ${For} $1 1 $3
         FindWindow $0 "${WINDOW_CLASS}"
         ${If} $0 != 0
           StrCpy $WasRunning yes
-          ClearErrors
-          SendMessage $0 ${WM_CLOSE} 0 0 /TIMEOUT=2000
-          ${If} ${Errors}
-            IntOp $1 $1 + 10
+          ${If} $Updating != yes
+            ClearErrors
+            SendMessage $0 ${WM_CLOSE} 0 0 /TIMEOUT=2000
+            ${If} ${Errors}
+              IntOp $1 $1 + 10
+            ${EndIf}
           ${EndIf}
         ${ElseIf} ${FileExists} "${PROGRAM}"
           ClearErrors
@@ -79,6 +95,9 @@ FunctionEnd
         ${EndIf}
         Sleep 200
       ${Next}
+      ${If} $Updating == yes
+        Abort
+      ${EndIf}
       MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Quit OpenDesk, or end it in Task Manager if it does not respond, then try again." /SD IDCANCEL IDRETRY retry
       Abort
       retry:
@@ -88,13 +107,55 @@ FunctionEnd
 !insertmacro CloseProgram ""
 !insertmacro CloseProgram "un."
 
+Function .onInstFailed
+  ${If} $Updating == yes
+  ${AndIf} $Payload != ""
+    Delete "$Payload"
+    ${If} ${FileExists} "$Backup"
+      StrCpy $0 "${PROGRAM}"
+      StrCpy $1 "$Backup"
+      System::Call 'kernel32::MoveFileExW(w r1, w r0, i 9) i.r2'
+    ${EndIf}
+    Exec '"${PROGRAM}"'
+  ${EndIf}
+FunctionEnd
+
 Section
   Call CloseProgram
   SetOutPath "$INSTDIR"
-  ${If} ${IsNativeARM64}
-    File "${BUILD}\arm64\OpenDesk.exe"
+  ${If} $Updating == yes
+    ClearErrors
+    GetTempFileName $Payload "$INSTDIR"
+    ${If} ${Errors}
+      Exec '"${PROGRAM}"'
+      Abort
+    ${EndIf}
+    ${If} ${FileExists} "$Payload.previous"
+      Abort
+    ${EndIf}
+    StrCpy $Backup "$Payload.previous"
   ${Else}
-    File "${BUILD}\amd64\OpenDesk.exe"
+    StrCpy $Payload "${PROGRAM}"
+  ${EndIf}
+  ${If} ${IsNativeARM64}
+    File /oname=$Payload "${BUILD}\arm64\OpenDesk.exe"
+  ${Else}
+    File /oname=$Payload "${BUILD}\amd64\OpenDesk.exe"
+  ${EndIf}
+  ${If} $Updating == yes
+    StrCpy $0 "${PROGRAM}"
+    StrCpy $1 "$Payload"
+    StrCpy $2 "$Backup"
+    System::Call 'kernel32::ReplaceFileW(w r0, w r1, w r2, i 0, p 0, p 0) i.r3'
+    ${If} $3 == 0
+      Abort
+    ${EndIf}
+    ClearErrors
+    Exec '"${PROGRAM}"'
+    ${If} ${Errors}
+      Abort
+    ${EndIf}
+    Delete "$Backup"
   ${EndIf}
   WriteUninstaller "$INSTDIR\uninstall.exe"
   CreateShortcut "${SHORTCUT}" "${PROGRAM}"
@@ -118,6 +179,9 @@ Section
   ${EndIf}
   DeleteRegKey HKCU "${KEPT_KEY}"
 
+  ${If} $Updating == yes
+    Return
+  ${EndIf}
   ${IfNot} ${Silent}
     Exec '"${PROGRAM}"'
   ${ElseIf} $WasRunning == yes
