@@ -48,7 +48,10 @@ func changeScale(expected matching.Scale, percent int, read func() (scaleReading
 	if err != nil {
 		return err
 	}
-	if current != expected.Percent || before.steps.current != expected.Step || before.steps.lowest != expected.Lowest {
+	if before.steps.lowest != expected.Lowest {
+		return fmt.Errorf("%w: the recommended scale is changing", matching.ErrAway)
+	}
+	if current != expected.Percent || before.steps.current != expected.Step {
 		return matching.ErrScaleChanged
 	}
 	step, err := before.steps.stepFor(percent)

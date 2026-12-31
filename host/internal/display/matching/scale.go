@@ -22,8 +22,8 @@ func (s Scale) at(percent int) Scale {
 	return Scale{Percent: percent, Step: s.Lowest + int32(slices.Index(ScalePercents(), percent)), Lowest: s.Lowest}
 }
 
-func (s Scale) matches(now Scale) bool {
-	return s.Percent != 0 && (s.Step == now.Step || s.Percent == now.Percent && s.Lowest != now.Lowest)
+func (s Scale) matches(now Scale, sameMode bool) bool {
+	return s.Percent != 0 && (s.Step == now.Step || sameMode && s.Percent == now.Percent && s.Lowest != now.Lowest)
 }
 
 type scaling struct {
@@ -78,10 +78,18 @@ func (m *Matcher) readScale(target *activeChange) (int, error) {
 	if err != nil {
 		return 0, fmt.Errorf("read Windows scale: %w", err)
 	}
+	sameMode := true
+	if now.Lowest != s.Shown.Lowest && now.Step != s.Shown.Step {
+		mode, err := m.system.Current(target.Screen)
+		if err != nil {
+			return 0, err
+		}
+		sameMode = mode.LooksLike(target.Shown)
+	}
 	switch {
-	case s.Pending.matches(now):
+	case s.Pending.matches(now, sameMode):
 		s.Shown = now
-	case s.Shown.matches(now):
+	case s.Shown.matches(now, sameMode):
 		if s.Pending.Percent != 0 && time.Now().Before(target.confirmBy) {
 			return 0, ErrScalePending
 		}
@@ -143,7 +151,7 @@ func (m *Matcher) restoreScale(target *activeChange) error {
 	steps := ScalePercents()
 	index := int(s.Original.Step) - int(s.Shown.Lowest)
 	if index < 0 || index >= len(steps) || steps[index] > maximum {
-		return fmt.Errorf("the original scale step %d is unavailable on this display", s.Original.Step)
+		return fmt.Errorf("%w: the original scale step %d is unavailable on this display", ErrAway, s.Original.Step)
 	}
 	return m.setScale(target, steps[index])
 }

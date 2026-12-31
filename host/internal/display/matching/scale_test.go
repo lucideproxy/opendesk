@@ -349,3 +349,18 @@ func TestManualScaleIsDetectedBeforeWindowsRecalculatesIt(t *testing.T) {
 		pc.expectRecord(t, false)
 	})
 }
+
+func TestManualResolutionAndSamePercentageKeepTheNewScaleStep(t *testing.T) {
+	onPC(t, func(t *testing.T, pc *rig) {
+		pc.lowest, pc.percent, pc.maximum = -2, 150, 200
+		opened := pc.open(t, sameSize)
+		pc.expect(t, native, "scale 100")
+		pc.change(func() {
+			pc.shown[desk] = forLaptop
+			pc.lowest, pc.percent = -1, 100
+		})
+		must(t, opened.Close())
+		pc.expect(t, forLaptop)
+		pc.expectRecord(t, false)
+	})
+}

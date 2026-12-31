@@ -237,3 +237,14 @@ func TestTheScaleOfTheMainDisplayIsRead(t *testing.T) {
 		t.Errorf("another monitor gave %v", err)
 	}
 }
+
+func TestAChangingRecommendationIsNotAManualEdit(t *testing.T) {
+	pc := at125()
+	expected := matching.Scale{Percent: 150, Step: 0, Lowest: -2}
+	if err := changeScale(expected, 100, pc.read, pc.write); !errors.Is(err, matching.ErrAway) {
+		t.Fatalf("switching the recommended scale gave %v", err)
+	}
+	if len(pc.written) != 0 {
+		t.Errorf("wrote %v while the recommendation changed", pc.written)
+	}
+}

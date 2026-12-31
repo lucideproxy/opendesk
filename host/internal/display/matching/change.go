@@ -79,7 +79,7 @@ func (m *Matcher) undo(target *activeChange) error {
 			return err
 		}
 		if touched {
-			m.log.Info("not putting the resolution back because somebody changed it")
+			m.log.Debug("not putting the resolution back because somebody changed it")
 		} else if target.modeChanged() {
 			if err := m.show(target, target.Original); err != nil {
 				return err
