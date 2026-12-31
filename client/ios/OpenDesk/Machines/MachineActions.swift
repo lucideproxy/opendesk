@@ -50,7 +50,7 @@ struct MachineDialogs: ViewModifier {
           run { () async throws(ServerFailure) in try await list.remove(machine) }
         }
       } message: {
-        Text("You'll have to pair it again to use it.")
+        Text("Sign in again on that computer to add it back.")
       }
       .alert("That didn't work", isPresented: hasProblem) {
       } message: {

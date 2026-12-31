@@ -1,33 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { browserLabel } from "../src/lib/browser-label.ts";
-import { codeProblem, formatCodeInput } from "../src/lib/code-input.ts";
 import { formatAgo } from "../src/lib/format.ts";
 import { matchPage } from "../src/lib/router.ts";
-
-describe("code input", () => {
-  test("groups pasted, lowercase and dashed codes", () => {
-    const pasted = " 7kq2m abcde-fghjk\nmnpqr ";
-    expect(formatCodeInput(pasted, pasted.length).value).toBe("7KQ2M-ABCDE-FGHJK-MNPQR");
-  });
-
-  test("reads lookalike letters the way the host does", () => {
-    expect(formatCodeInput("oil", 3).value).toBe("011");
-  });
-
-  test("keeps the caret after the character that was typed, across separators", () => {
-    expect(formatCodeInput("ABCDEF", 6)).toEqual({ value: "ABCDE-F", caret: 7 });
-    expect(formatCodeInput("ABXCDE-F", 3)).toEqual({ value: "ABXCD-EF", caret: 3 });
-    expect(formatCodeInput("ABCDE", 5)).toEqual({ value: "ABCDE", caret: 5 });
-  });
-
-  test("explains what is wrong with an incomplete code", () => {
-    expect(codeProblem("", 20)).toBe("Enter the code.");
-    expect(codeProblem("ABCDE-FGHJK-MNPQR-STVW", 20)).toContain("1 is missing");
-    expect(codeProblem("ABCDE-FGHJK-MNPQR-STVWXY", 20)).toContain("This one has 21");
-    expect(codeProblem("ABCDU-FGHJK-MNPQR-STVWX", 20)).toContain("letter U");
-    expect(codeProblem("abcde fghjk mnpqr stvwx", 20)).toBeNull();
-  });
-});
 
 describe("last seen", () => {
   const now = Date.UTC(2026, 11, 22, 12);
@@ -45,6 +19,7 @@ describe("routing", () => {
     expect(matchPage("/machines")).toEqual({ name: "machines" });
     expect(matchPage("/verify-email")).toEqual({ name: "verify-email" });
     expect(matchPage("/machines/abc")).toEqual({ name: "not-found" });
+    expect(matchPage("/add")).toEqual({ name: "pair" });
     expect(matchPage("/pair")).toEqual({ name: "pair" });
     expect(matchPage("/reset-password")).toEqual({ name: "reset-password" });
     expect(matchPage("/connect/abc")).toEqual({ name: "viewer", machineId: "abc" });

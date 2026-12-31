@@ -3,7 +3,7 @@ import SwiftUI
 
 struct MachinesScreen: View {
   private enum Sheet: Identifiable {
-    case pair, settings
+    case add, settings
 
     var id: Self { self }
   }
@@ -14,7 +14,6 @@ struct MachinesScreen: View {
   @Environment(\.scenePhase) private var scenePhase
   @State private var list: MachineList
   @State private var watched: Machine?
-  @State private var next: Machine?
   @State private var sheet: Sheet?
   @Namespace private var tiles
 
@@ -42,9 +41,9 @@ struct MachinesScreen: View {
         .toolbar { toolbar }
     }
     .environment(\.isArtPaused, watched != nil)
-    .sheet(item: $sheet, onDismiss: openNext) { sheet in
+    .sheet(item: $sheet) { sheet in
       switch sheet {
-      case .pair: PairSheet(list: list) { next = $0 }
+      case .add: AddComputerSheet(account: account, list: list)
       case .settings: SettingsSheet(account: account)
       }
     }
@@ -59,7 +58,7 @@ struct MachinesScreen: View {
   @ViewBuilder private var content: some View {
     switch page {
     case .loading: LoadingMachines()
-    case .empty: NoMachines(server: account.address, isPairing: sheet == .pair) { sheet = .pair }
+    case .empty: NoMachines(account: account) { Task { await list.refresh() } }
     case .computers:
       MachineGrid(machines: list.machines ?? [], list: list, tiles: tiles) { watched = $0 }
     case .unreachable:
@@ -85,15 +84,9 @@ struct MachinesScreen: View {
     }
     ToolbarItemGroup(placement: .topBarTrailing) {
       if page == .computers {
-        Button("Pair a computer", systemImage: "plus") { sheet = .pair }
+        Button("Add a computer", systemImage: "plus") { sheet = .add }
       }
       Button("Settings", systemImage: "gearshape") { sheet = .settings }
     }
-  }
-
-  private func openNext() {
-    guard let machine = next else { return }
-    next = nil
-    watched = machine
   }
 }

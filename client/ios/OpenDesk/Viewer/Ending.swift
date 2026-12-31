@@ -30,7 +30,7 @@ struct Ending: Equatable {
     case .hostOffline:
       self.init("\(name) is offline", "Check that it's powered on, awake and running OpenDesk.")
     case .hostUnknown:
-      self.init("\(name) was removed", "Pair it again to use it.", retry: nil)
+      self.init("\(name) was removed", "Sign in again on that computer to add it back.", retry: nil)
     case .routesFailed:
       self.init("Couldn't reach \(name)", "A firewall on either side may be blocking it.")
     case .connectionLost:
