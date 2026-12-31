@@ -5,6 +5,7 @@ import Foundation
 @MainActor
 final class FakeServer: HTTPTransport {
   struct Call {
+    let host: String
     let route: String
     let headers: [String: String]
     let body: JSONValue
@@ -16,7 +17,34 @@ final class FakeServer: HTTPTransport {
     var cookie: String?
   }
 
+  @MainActor
+  final class Hold {
+    fileprivate let host: String
+    fileprivate let route: String
+    private let arrival = AsyncStream<Void>.makeStream()
+    private let departure = AsyncStream<Void>.makeStream()
+
+    fileprivate init(host: String, route: String) {
+      self.host = host
+      self.route = route
+    }
+
+    func reached() async {
+      for await _ in arrival.stream { return }
+    }
+
+    func release() {
+      departure.continuation.yield()
+    }
+
+    fileprivate func pass() async {
+      arrival.continuation.yield()
+      for await _ in departure.stream { return }
+    }
+  }
+
   let address: ServerAddress
+  private var holds: [Hold] = []
   private(set) var calls: [Call] = []
   private var answers: [String: (Call) throws -> Answer] = [:]
   var isReachable = true
@@ -35,6 +63,12 @@ final class FakeServer: HTTPTransport {
     answers[route] = answer
   }
 
+  func hold(_ route: String, at host: String = "desk.example.com") -> Hold {
+    let hold = Hold(host: host, route: route)
+    holds.append(hold)
+    return hold
+  }
+
   func calls(to route: String) -> [Call] {
     calls.filter { $0.route == route }
   }
@@ -43,10 +77,14 @@ final class FakeServer: HTTPTransport {
     guard isReachable, let url = request.url else { throw URLError(.notConnectedToInternet) }
     let body = try request.httpBody.map { try JSONDecoder().decode(JSONValue.self, from: $0) }
     let call = Call(
+      host: url.host() ?? "",
       route: "\(request.httpMethod ?? "GET") \(url.path)",
       headers: request.allHTTPHeaderFields ?? [:], body: body ?? .null)
     calls.append(call)
     let answer = try answers[call.route]?(call) ?? Self.refusal(404, "not-found")
+    if let index = holds.firstIndex(where: { $0.host == call.host && $0.route == call.route }) {
+      await holds.remove(at: index).pass()
+    }
     guard
       let response = HTTPURLResponse(
         url: url, statusCode: answer.status, httpVersion: nil,
@@ -125,7 +163,9 @@ final class AccountStage {
 
   init(_ address: String = "https://desk.example.com") throws {
     server = try FakeServer(address)
-    guard let preferences = UserDefaults(suiteName: suite) else { throw URLError(.cannotCreateFile) }
+    guard let preferences = UserDefaults(suiteName: suite) else {
+      throw URLError(.cannotCreateFile)
+    }
     self.preferences = preferences
   }
 

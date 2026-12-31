@@ -17,11 +17,13 @@ public final class Account {
     case server(ServerFailure)
     case signupClosed
     case storage
+    case superseded
   }
 
   public enum ServerChoiceFailure: Error, Equatable, Sendable {
     case address(ServerAddress.Problem)
     case server(ServerFailure)
+    case superseded
   }
 
   private static let addressKey = "server"
@@ -43,6 +45,7 @@ public final class Account {
   @ObservationIgnored private var client: ServerClient?
   @ObservationIgnored private var saved: SavedAccount?
   @ObservationIgnored private var registration: Registration?
+  @ObservationIgnored private var latestAttempt = 0
 
   private struct Registration {
     let sessionId: String
@@ -87,34 +90,45 @@ public final class Account {
     } catch {
       throw .address(error)
     }
+    let attempt = startAttempt()
+    let client = ServerClient(address: address, transport: transport, clock: clock)
+    let found: ServerConfiguration
     do {
-      let client = ServerClient(address: address, transport: transport, clock: clock)
-      configuration = try await client.configuration()
-      self.client = client
-      self.address = address
-      preferences.set(address.origin, forKey: Self.addressKey)
+      found = try await client.configuration()
     } catch {
-      throw .server(error)
+      throw attempt == latestAttempt ? .server(error) : .superseded
     }
+    guard attempt == latestAttempt else { throw .superseded }
+    configuration = found
+    self.client = client
+    self.address = address
+    preferences.set(address.origin, forKey: Self.addressKey)
   }
 
   public func leaveServer() {
     guard phase == .signedOut else { return }
+    _ = startAttempt()
     client = nil
     configuration = nil
   }
 
   public func signIn(email: String, password: String) async throws(SignInFailure) -> SignInOutcome {
     let client = try clientForSigningIn()
+    let attempt = startAttempt()
     let email = email.trimmingCharacters(in: .whitespacesAndNewlines)
     do {
-      try await client.signIn(email: email, password: password)
+      try await answer(to: attempt) { () async throws(ServerFailure) in
+        try await client.signIn(email: email, password: password)
+      }
     } catch {
-      guard error.code == Self.unverifiedEmail else { throw .server(error) }
-      try await resendConfirmation(to: email)
+      guard case .server(let failure) = error, failure.code == Self.unverifiedEmail
+      else { throw error }
+      try await answer(to: attempt) { () async throws(ServerFailure) in
+        try await client.sendConfirmation(email: email)
+      }
       return .needsConfirmation
     }
-    try await finishSigningIn(with: client)
+    try await finishSigningIn(with: client, for: attempt)
     return .signedIn
   }
 
@@ -122,16 +136,20 @@ public final class Account {
     async throws(SignInFailure) -> SignInOutcome
   {
     let client = try clientForSigningIn()
+    let attempt = startAttempt()
     let email = email.trimmingCharacters(in: .whitespacesAndNewlines)
     do {
-      try await client.signUp(name: name, email: email, password: password)
+      try await answer(to: attempt) { () async throws(ServerFailure) in
+        try await client.signUp(name: name, email: email, password: password)
+      }
     } catch {
-      configuration = (try? await client.configuration()) ?? configuration
-      throw configuration?.isSignupOpen == false ? .signupClosed : .server(error)
+      guard error != .superseded else { throw error }
+      try await reloadConfiguration(from: client, for: attempt)
+      throw configuration?.isSignupOpen == false ? .signupClosed : error
     }
-    configuration = (try? await client.configuration()) ?? configuration
+    try await reloadConfiguration(from: client, for: attempt)
     guard configuration?.sendsEmail != true else { return .needsConfirmation }
-    try await finishSigningIn(with: client)
+    try await finishSigningIn(with: client, for: attempt)
     return .signedIn
   }
 
@@ -190,7 +208,9 @@ public final class Account {
 
   public func loadConfiguration() async {
     guard configuration == nil, let client else { return }
-    configuration = try? await client.configuration()
+    let found = try? await client.configuration()
+    guard client === self.client, configuration == nil else { return }
+    configuration = found
   }
 
   public var deviceKey: PublicKey? { signingKey?.publicKey }
@@ -293,15 +313,40 @@ public final class Account {
 
   private func clientForSigningIn() throws(SignInFailure) -> ServerClient {
     guard let client, phase == .signedOut else { throw .server(.unreachable) }
-    return client
+    return ServerClient(address: client.address, transport: transport, clock: clock)
   }
 
-  private func finishSigningIn(with client: ServerClient) async throws(SignInFailure) {
-    let login: Login?
+  private func startAttempt() -> Int {
+    latestAttempt += 1
+    return latestAttempt
+  }
+
+  private func answer<Value>(
+    to attempt: Int, _ work: @MainActor () async throws(ServerFailure) -> Value
+  ) async throws(SignInFailure) -> Value {
+    let value: Value
     do {
-      login = try await client.currentLogin()
+      value = try await work()
     } catch {
-      throw .server(error)
+      throw attempt == latestAttempt ? .server(error) : .superseded
+    }
+    guard attempt == latestAttempt else { throw .superseded }
+    return value
+  }
+
+  private func reloadConfiguration(from client: ServerClient, for attempt: Int)
+    async throws(SignInFailure)
+  {
+    let found = try? await client.configuration()
+    guard attempt == latestAttempt else { throw .superseded }
+    configuration = found ?? configuration
+  }
+
+  private func finishSigningIn(with client: ServerClient, for attempt: Int)
+    async throws(SignInFailure)
+  {
+    let login = try await answer(to: attempt) { () async throws(ServerFailure) in
+      try await client.currentLogin()
     }
     guard let login else { throw .server(.unreadable) }
     let account = SavedAccount(

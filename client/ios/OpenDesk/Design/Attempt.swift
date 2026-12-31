@@ -6,7 +6,7 @@ final class Attempt {
   var problem: String?
 
   func run<Failure: Error>(
-    explaining explain: @escaping (Failure) -> String,
+    explaining explain: @escaping (Failure) -> String?,
     _ work: @escaping () async throws(Failure) -> Void
   ) {
     guard !isRunning else { return }

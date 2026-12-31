@@ -31,8 +31,10 @@ struct CredentialsPage: View {
       VStack(spacing: 20) {
         PageTitle(title, detail: account.hasSessionEnded ? "Your session ended." : nil)
         fields
-        PrimaryButton(isCreating ? "Create account" : "Sign in", isBusy: attempt.isRunning, action: submit)
-          .disabled(!isComplete)
+        PrimaryButton(
+          isCreating ? "Create account" : "Sign in", isBusy: attempt.isRunning, action: submit
+        )
+        .disabled(!isComplete)
         links
       }
     }
@@ -115,13 +117,14 @@ struct CredentialsPage: View {
     guard account.configuration != nil else { return findServer() }
     focus = nil
     email = email.trimmingCharacters(in: .whitespacesAndNewlines)
+    let steps = path
     attempt.run(explaining: \Account.SignInFailure.explanation) {
       () async throws(Account.SignInFailure) in
       let outcome =
         isCreating
         ? try await account.createAccount(name: name, email: email, password: password)
         : try await account.signIn(email: email, password: password)
-      if outcome == .needsConfirmation { path.append(.confirmEmail(email)) }
+      if outcome == .needsConfirmation, path == steps { path.append(.confirmEmail(email)) }
     }
   }
 }

@@ -12,7 +12,7 @@ extension ServerFailure {
 }
 
 extension Account.ServerChoiceFailure {
-  var explanation: String {
+  var explanation: String? {
     switch self {
     case .address(.notAnAddress): "That isn't a server address."
     case .address(.insecure): "The address has to start with https."
@@ -20,16 +20,18 @@ extension Account.ServerChoiceFailure {
     case .server(.unreadable), .server(.refused(.notFound, _, _)):
       "There's no OpenDesk server at that address."
     case .server(let failure): failure.explanation
+    case .superseded: nil
     }
   }
 }
 
 extension Account.SignInFailure {
-  var explanation: String {
+  var explanation: String? {
     switch self {
     case .server(let failure): failure.explanation
     case .signupClosed: "Sign-up has closed on this server. Sign in with an existing account."
     case .storage: "The sign-in couldn't be stored safely. Unlock this device and try again."
+    case .superseded: nil
     }
   }
 }
