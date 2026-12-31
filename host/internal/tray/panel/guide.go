@@ -19,7 +19,7 @@ type Guide struct {
 	views Views
 	form  ServerForm
 
-	staleCode  string
+	staleURL   string
 	launched   bool
 	introduced bool
 }
@@ -45,14 +45,14 @@ func (g *Guide) Submit(state tray.State) bool {
 	if g.form.Checking {
 		return false
 	}
-	g.form.Checking, g.form.Failure, g.staleCode = true, "", state.PairingCode
+	g.form.Checking, g.form.Failure, g.staleURL = true, "", state.SignInURL
 	return true
 }
 
 func (g *Guide) Answered(err error) {
 	g.form.Checking = false
 	if err != nil {
-		g.staleCode, g.form.Failure = "", sentence(err)
+		g.staleURL, g.form.Failure = "", sentence(err)
 		return
 	}
 	g.KeepServer()
@@ -62,17 +62,17 @@ func (g *Guide) Review(state tray.State, missing Card) {
 	if !state.CanChangeServer && !state.NeedsServer {
 		g.KeepServer()
 	}
-	if state.PairingCode != g.staleCode {
-		g.staleCode = ""
+	if state.SignInURL != g.staleURL {
+		g.staleURL = ""
 	} else {
-		state.PairingCode = ""
+		state.SignInURL = ""
 	}
 	g.views.Fill(HomePage(g.words, state, missing, g.form), SettingsPage(g.words, state))
 	g.introduceSetup(state)
 }
 
 func (g *Guide) introduceSetup(state tray.State) {
-	needed := state.NeedsServer || state.CanStartOver || state.PairingCode != ""
+	needed := state.NeedsServer || state.CanStartOver || state.SignInURL != ""
 	if g.launched && !g.introduced && needed {
 		g.introduced = true
 		g.views.ShowHome(true)

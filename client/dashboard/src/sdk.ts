@@ -1,14 +1,11 @@
 import { OpenDeskError } from "@opendesk/client";
 import { type Device, openDevice } from "@opendesk/client/device";
-import { claimPairing, type PairedMachine } from "@opendesk/client/pairing";
-import { verifyHostProof } from "@opendesk/grants";
-import { type LookupPairingResponse, type Machine, parsePairingCode } from "@opendesk/protocol";
+import { type HostSignIn, type PairedMachine, prepareHostSignIn } from "@opendesk/client/pairing";
+import type { Machine } from "@opendesk/protocol";
 import type { GetGrant } from "@opendesk/react";
 import { registerDevice } from "./api/devices.ts";
-import { request, RequestError } from "./api/http.ts";
 import { confirmSession } from "./api/session-check.ts";
 import { browserLabel } from "./lib/browser-label.ts";
-import { UserFacingError } from "./lib/errors.ts";
 import { type ErrorMessages, withReadableErrors } from "./sdk-errors.ts";
 
 export { fingerprint as keyFingerprint } from "@opendesk/grants";
@@ -20,19 +17,17 @@ export type Pairing = { machine: PairedMachine; fingerprint: string };
 
 export type ViewerCredentials = { hostKey: string; getGrant: GetGrant };
 
-const WRONG_CODE =
-  "That code is wrong. Compare it with the one OpenDesk shows, character by character.";
-const NO_SUCH_CODE =
-  "No computer is waiting with this code. Check for typos. Codes work once and expire after 5 minutes, so you may need a new one. If the computer shows that someone has access and it wasn't you, remove it in the OpenDesk settings there first.";
-
+const EXPIRED =
+  "This sign-in link has expired. Choose Sign In again on the computer you want to add.";
 const PAIRING_MESSAGES: ErrorMessages = {
-  "invalid-code": "The pairing code is 20 characters.",
-  "proof-failed": WRONG_CODE,
-  "pairing-not-found": NO_SUCH_CODE,
-  "pairing-expired": "This code has expired. Get a new one on the computer and enter that.",
+  "invalid-code":
+    "This sign-in link is invalid. Choose Sign In again on the computer you want to add.",
+  "proof-failed": "We couldn't verify this computer. Start again from the app on that computer.",
+  "pairing-not-found": EXPIRED,
+  "pairing-expired": EXPIRED,
   "pairing-claimed":
-    "Someone else already used this code, so they may have access to that computer. Open the OpenDesk settings there, remove that access, then pair again.",
-  unauthorized: "Your session ended. Sign in again, then enter the code.",
+    "This link was already used. If it wasn't you, remove access in the computer's settings.",
+  unauthorized: "Your session ended. Sign in again to continue.",
 };
 
 const registrations = new Map<string, Promise<Device>>();
@@ -54,40 +49,24 @@ export function registerBrowser({ sessionId, userId }: Login): Promise<Device> {
   return registration;
 }
 
-export async function previewPairing(input: string): Promise<PairedMachine> {
-  const code = parsePairingCode(input);
-  if (!code) throw new UserFacingError("The pairing code is 20 characters.");
-  let found: LookupPairingResponse;
-  try {
-    found = await request("POST", "/api/pairings/lookup", { lookup: code.lookup });
-  } catch (cause) {
-    if (cause instanceof RequestError && cause.code === "not-found") {
-      throw new UserFacingError(NO_SUCH_CODE);
+async function authorize<T>(work: () => Promise<T>): Promise<T> {
+  return withReadableErrors(async () => {
+    try {
+      return await work();
+    } catch (cause) {
+      if (cause instanceof OpenDeskError && cause.code === "unauthorized") await confirmSession();
+      throw cause;
     }
-    throw cause;
-  }
-  const { machineId, hostKey, name, platform, hostProof } = found;
-  const machine = { machineId, hostKey, name, platform };
-  if (!(await verifyHostProof(code, machine, hostProof))) throw new UserFacingError(WRONG_CODE);
-  return machine;
+  }, PAIRING_MESSAGES);
 }
 
-async function claim(device: Device, code: string): Promise<PairedMachine> {
-  try {
-    return await claimPairing({
-      serverUrl: window.location.origin,
-      code,
-      issuer: { key: device.publicKey, kind: "device" },
-    });
-  } catch (cause) {
-    if (cause instanceof OpenDeskError && cause.code === "unauthorized") await confirmSession();
-    throw cause;
-  }
+export function previewHost(fragment: string): Promise<HostSignIn> {
+  return authorize(() => prepareHostSignIn({ serverUrl: window.location.origin, fragment }));
 }
 
-export async function pairMachine(login: Login, code: string): Promise<Pairing> {
+export async function addComputer(login: Login, pending: HostSignIn): Promise<Pairing> {
   const device = await registerBrowser(login);
-  const machine = await withReadableErrors(() => claim(device, code), PAIRING_MESSAGES);
+  const machine = await authorize(() => pending.approve(device.publicKey));
   return { machine, fingerprint: device.fingerprint };
 }
 

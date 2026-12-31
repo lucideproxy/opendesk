@@ -60,7 +60,7 @@ export function RemoveDialog({ machine, heading, onClose, onDone }: RemoveDialog
   return (
     <ConfirmDialog
       title={`Remove ${machine.name}?`}
-      description="You'll have to pair it again to use it."
+      description="You’ll need to sign in on that computer again to add it back."
       action="Remove"
       finalFocus={() => (removed.current ? heading.current : true)}
       onClose={onClose}

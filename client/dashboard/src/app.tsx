@@ -1,5 +1,5 @@
 import type { ServerConfig } from "@opendesk/protocol";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { auth, expectAuth } from "./api/auth.ts";
 import { getServerConfig } from "./api/config.ts";
@@ -10,7 +10,7 @@ import { CenteredCard, CenteredPage, Standalone } from "./components/page.tsx";
 import { PendingButton } from "./components/pending-button.tsx";
 import { AppShell } from "./components/shell/app-shell.tsx";
 import { MachinesProvider, useMachines } from "./lib/machines.tsx";
-import { pageAfterConfirming } from "./lib/pairing-link.ts";
+import { keepHostLogin, takeHostLogin } from "./lib/pairing-link.ts";
 import { HOME, matchPage, navigate, type Page, usePathname } from "./lib/router.ts";
 import { useResource } from "./lib/use-resource.ts";
 import { useTask } from "./lib/use-task.ts";
@@ -27,7 +27,7 @@ import { type Login, registerBrowser } from "./sdk.ts";
 const TITLES: Record<Page["name"], string> = {
   machines: "Machines",
   consoles: "Consoles",
-  pair: "Pair a machine",
+  pair: "Add a computer",
   settings: "Settings",
   "reset-password": "Choose a new password",
   "verify-email": "Confirm your email",
@@ -38,18 +38,38 @@ const TITLES: Record<Page["name"], string> = {
 const OPEN_TO_EVERYONE: readonly Page["name"][] = ["reset-password", "verify-email"];
 
 type SignedInProps = {
+  hostLogin: string;
+  clearLogin: () => void;
   config: ServerConfig;
   user: { id: string; email: string };
   sessionId: string;
   onSignedOut: () => Promise<void>;
 };
 
-function PairScreen({ login }: { login: Login }) {
+function PairScreen({
+  login,
+  email,
+  fragment,
+  clearLogin,
+}: {
+  login: Login;
+  email: string;
+  fragment: string;
+  clearLogin: () => void;
+}) {
   const { reload } = useMachines();
-  return <Pair login={login} onPaired={() => void reload()} />;
+  return (
+    <Pair
+      login={login}
+      email={email}
+      fragment={fragment}
+      clearLogin={clearLogin}
+      onPaired={() => void reload()}
+    />
+  );
 }
 
-function SignedIn({ config, user, sessionId, onSignedOut }: SignedInProps) {
+function SignedIn({ hostLogin, clearLogin, config, user, sessionId, onSignedOut }: SignedInProps) {
   const pathname = usePathname();
   const page = matchPage(pathname);
   const leaving = useTask();
@@ -92,7 +112,15 @@ function SignedIn({ config, user, sessionId, onSignedOut }: SignedInProps) {
         ) : null}
         {page.name === "machines" ? <Machines /> : null}
         {page.name === "consoles" ? <Consoles /> : null}
-        {page.name === "pair" ? <PairScreen login={login} /> : null}
+        {page.name === "pair" ? (
+          <PairScreen
+            key={sessionId}
+            login={login}
+            email={user.email}
+            fragment={hostLogin}
+            clearLogin={clearLogin}
+          />
+        ) : null}
         {page.name === "settings" ? (
           <Settings login={login} email={user.email} onSignOut={signOut} />
         ) : null}
@@ -115,6 +143,17 @@ export function App() {
   const [firstCheck, setFirstCheck] = useState<"waiting" | "failed" | "done">("waiting");
   const config = useResource(getServerConfig);
   const page = matchPage(usePathname()).name;
+  const [hostLogin, setHostLogin] = useState(() => (page === "pair" ? window.location.hash : ""));
+  useLayoutEffect(() => {
+    if (page !== "pair") {
+      setHostLogin("");
+      return;
+    }
+    if (window.location.hash) {
+      window.history.replaceState(null, "", window.location.pathname);
+      takeHostLogin();
+    }
+  }, [page]);
   const name = config.data?.name ?? "OpenDesk";
   const { refetch } = session;
 
@@ -156,7 +195,9 @@ export function App() {
   if (page === "verify-email") {
     const enter = async () => {
       await session.refetch();
-      navigate(pageAfterConfirming(), { replace: true });
+      const saved = takeHostLogin();
+      setHostLogin(saved);
+      navigate(saved ? "/add" : HOME, { replace: true });
     };
     return (
       <Standalone>
@@ -167,6 +208,8 @@ export function App() {
   if (session.data) {
     return (
       <SignedIn
+        hostLogin={hostLogin}
+        clearLogin={() => setHostLogin("")}
         config={config.data}
         user={session.data.user}
         sessionId={session.data.session.id}
@@ -192,6 +235,7 @@ export function App() {
   return (
     <Standalone>
       <SignIn
+        onConfirmEmail={() => keepHostLogin(hostLogin)}
         name={name}
         signupAllowed={config.data.signup}
         sendsEmail={config.data.email}

@@ -44,7 +44,7 @@ func homeWith(state tray.State, form panel.ServerForm) panel.Page {
 }
 
 func pairingPage(code string) panel.Page {
-	return homeWith(tray.State{Server: server, CanChangeServer: true, PairingCode: code}, panel.ServerForm{})
+	return homeWith(tray.State{Server: server, CanChangeServer: true, SignInURL: code}, panel.ServerForm{})
 }
 
 func newRecordedTray() (*Tray, *paneltest.Recorder) {
@@ -86,23 +86,20 @@ func TestChangingTheServerStartsFromTheCurrentAddress(t *testing.T) {
 	describes(t, got, "field "+server)
 }
 
-func TestTheCodeIsCopiedAndTheButtonSaysSo(t *testing.T) {
+func TestSignInOpensTheCurrentRequest(t *testing.T) {
 	target, r := newRecordedTray()
-	var first, copied, renewed string
+	var got string
 	onWindows(t, target, func(built appWindows) {
-		built.home.fill(pairingPage("ABCDE-FGHJK-MNPQR-STVWX"))
-		first = built.home.describe()
-		built.home.click("Copy Code")
-		built.home.fill(pairingPage("ABCDE-FGHJK-MNPQR-STVWX"))
-		copied = built.home.describe()
-		built.home.fill(pairingPage("22222-22222-22222-22222"))
-		renewed = built.home.describe()
+		built.home.fill(pairingPage(server + "/add#login=OLD"))
+		built.home.fill(pairingPage(server + "/add#login=NEW"))
+		got = built.home.describe()
 		built.home.click("Sign In")
 	})
-	describes(t, first, "label ABCDE-FGHJK-MNPQR-STVWX", "button Copy Code", "button Sign In [return]")
-	describes(t, copied, "button Copied")
-	describes(t, renewed, "label 22222-22222-22222-22222", "button Copy Code")
-	r.Expect(t, "copy ABCDE-FGHJK-MNPQR-STVWX", "open "+server+"/pair#22222-22222-22222-22222")
+	describes(t, got, "button Sign In [return]")
+	if strings.Contains(got, "login=") || strings.Contains(got, "Copy Code") {
+		t.Fatal("sign-in exposed a private link")
+	}
+	r.Expect(t, "open "+server+"/add#login=NEW")
 }
 
 func TestSettingsSwitchesAndButtonsWork(t *testing.T) {

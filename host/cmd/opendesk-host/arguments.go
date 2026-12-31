@@ -40,7 +40,8 @@ const help = `usage: opendesk-host [run|pair|status|reset] [flags]
 With --headless, and for pair, status and reset, stdout has one NAME=value per line:
 
   OPENDESK_STATUS         unpaired, offline, ready or connected
-  OPENDESK_PAIRING_CODE   type this into the dashboard, a new line means a new code
+  OPENDESK_SIGN_IN_URL    open privately in a browser to sign in and add this computer
+  OPENDESK_PAIRING_CODE   pair command only: use with a project integration
   OPENDESK_NOTICE         someone got access
   OPENDESK_PROBLEM        what went wrong
   OPENDESK_RUNNING        status: yes or no

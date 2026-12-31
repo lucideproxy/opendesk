@@ -14,7 +14,7 @@ var (
 	readyState  = tray.State{Status: tray.StatusReady, MachineName: "Studio PC", Server: paneltest.Server}
 	askingState = tray.State{MachineName: "Studio PC", NeedsServer: true, CanChangeServer: true}
 	codeState   = tray.State{
-		MachineName: "Studio PC", Server: paneltest.Server, CanChangeServer: true, PairingCode: paneltest.PairingCode,
+		MachineName: "Studio PC", Server: paneltest.Server, CanChangeServer: true, SignInURL: paneltest.SignInURL,
 	}
 	accessState = tray.State{
 		Status: tray.StatusReady, MachineName: "Studio PC", Server: paneltest.Server,
@@ -58,7 +58,7 @@ func TestTheServerFormKeepsWhatWasTypedWhileChecking(t *testing.T) {
 
 func TestChangingTheServerStartsFromTheCurrentAddress(t *testing.T) {
 	asked := codeState
-	asked.PairingCode, asked.Problem = "", "The server didn't answer."
+	asked.SignInURL, asked.Problem = "", "The server didn't answer."
 	a := open(t, false, asked)
 	a.click(a.home(), "button Change server…")
 	a.expectFocus("field " + paneltest.Server)
@@ -70,18 +70,16 @@ func TestChangingTheServerStartsFromTheCurrentAddress(t *testing.T) {
 	a.Expect(t)
 }
 
-func TestTheCodeIsCopiedAndTheButtonSaysSo(t *testing.T) {
+func TestSignInOpensTheCurrentRequest(t *testing.T) {
 	a := open(t, false, codeState)
-	a.click(a.home(), "button Copy code")
-	expectContent(t, a.home(), "button Copied", "code "+paneltest.PairingCode)
-	eventually(t, "the code is on the clipboard", func() bool { return clipboardText(t) == paneltest.PairingCode })
-	a.tray.Update(codeState)
-	a.settle()
-	expectContent(t, a.home(), "button Copied")
+	a.click(a.home(), "button Sign in")
+	a.Expect(t, "open "+paneltest.SignInURL)
 	renewed := codeState
-	renewed.PairingCode = "22222-22222-22222-22222"
+	renewed.SignInURL = paneltest.Server + "/add#login=OTHER.secret"
 	a.tray.Update(renewed)
-	expectContent(t, a.home(), "button Copy code", "code 22222-22222-22222-22222")
+	a.settle()
+	a.click(a.home(), "button Sign in")
+	a.Expect(t, "open "+renewed.SignInURL)
 }
 
 func TestSettingsSwitchesShowOnlyWhatIsTrue(t *testing.T) {

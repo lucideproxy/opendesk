@@ -1,146 +1,123 @@
-import { HostDownloads } from "../components/host-downloads.tsx";
-import { PAIRING_CODE_LENGTH } from "@opendesk/protocol";
-import { type SyntheticEvent, useEffect, useEffectEvent, useRef, useState } from "react";
+import type { HostSignIn } from "@opendesk/client/pairing";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { CodeField } from "../components/code-field.tsx";
+import { CopyField } from "../components/copy-field.tsx";
 import { FingerprintField } from "../components/fingerprint-field.tsx";
+import { HostDownloads } from "../components/host-downloads.tsx";
 import { Link } from "../components/link.tsx";
-import { ErrorNotice } from "../components/notice.tsx";
+import { ErrorNotice, Loading } from "../components/notice.tsx";
 import { CenteredCard, CenteredPage } from "../components/page.tsx";
 import { PendingButton } from "../components/pending-button.tsx";
-import { codeProblem, formatCodeInput } from "../lib/code-input.ts";
-import { forgetPairingCode } from "../lib/pairing-link.ts";
+import { takeHostLogin } from "../lib/pairing-link.ts";
+import { HOME, navigate } from "../lib/router.ts";
 import { useTask } from "../lib/use-task.ts";
-import {
-  type Login,
-  type PairedMachine,
-  type Pairing,
-  pairMachine,
-  previewPairing,
-} from "../sdk.ts";
+import { addComputer, type Login, type Pairing, previewHost } from "../sdk.ts";
 
-type Step =
-  { name: "enter" } | { name: "confirm"; machine: PairedMachine } | ({ name: "done" } & Pairing);
+type Props = {
+  login: Login;
+  email: string;
+  fragment: string;
+  clearLogin: () => void;
+  onPaired: () => void;
+};
 
-function codeFromFragment(): string {
-  const fragment = window.location.hash.slice(1);
-  return formatCodeInput(fragment, fragment.length).value;
-}
-
-export function Pair({ login, onPaired }: { login: Login; onPaired: () => void }) {
-  const [code, setCode] = useState(codeFromFragment);
-  const [step, setStep] = useState<Step>({ name: "enter" });
+export function Pair({ login, email, fragment, clearLogin, onPaired }: Props) {
+  const [pending, setPending] = useState<HostSignIn>();
+  const [added, setAdded] = useState<Pairing>();
   const task = useTask();
-  const openedFromLink = useRef(false);
+  const started = useRef(false);
 
-  function find(value: string) {
-    const problem = codeProblem(value, PAIRING_CODE_LENGTH);
-    if (problem) {
-      task.fail(problem);
-      return;
-    }
-    void task.run(async () => {
-      setStep({ name: "confirm", machine: await previewPairing(value) });
-    });
+  const preview = useEffectEvent(() => {
+    if (fragment) void task.run(async () => setPending(await previewHost(fragment)));
+  });
+
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    takeHostLogin();
+    preview();
+  }, []);
+
+  function cancel() {
+    clearLogin();
+    navigate(HOME, { replace: true });
   }
 
-  function submit(event: SyntheticEvent<HTMLFormElement>) {
-    event.preventDefault();
-    find(code);
-  }
-
-  function pair() {
+  function approve(request: HostSignIn) {
     void task.run(async () => {
-      const pairing = await pairMachine(login, code);
-      setStep({ name: "done", ...pairing });
+      const result = await addComputer(login, request);
+      setAdded(result);
+      setPending(undefined);
+      clearLogin();
       onPaired();
     });
   }
 
-  const findFromLink = useEffectEvent(() => {
-    if (code) find(code);
-  });
-
-  useEffect(() => {
-    forgetPairingCode();
-    if (window.location.hash) {
-      window.history.replaceState(null, "", window.location.pathname);
-    }
-    if (openedFromLink.current) return;
-    openedFromLink.current = true;
-    findFromLink();
-  }, []);
-
-  if (step.name === "done") {
+  if (added) {
     return (
       <CenteredPage>
         <CenteredCard
           focusTitle
           scene="doorway"
-          title={`${step.machine.name} is paired`}
-          description="Sign in on any browser or phone to connect."
+          title={`${added.machine.name} is ready`}
+          description={`Sign in as ${email} on another device to connect.`}
         >
-          <FingerprintField fingerprint={step.fingerprint} />
-          <Link href={`/connect/${step.machine.machineId}`} className={buttonVariants()}>
+          <Link href={`/connect/${added.machine.machineId}`} className={buttonVariants()}>
             Connect
           </Link>
+          <Link href={HOME} className={buttonVariants({ variant: "outline" })}>
+            Go to my computers
+          </Link>
+          <details>
+            <summary>Verify this browser</summary>
+            <FingerprintField fingerprint={added.fingerprint} />
+          </details>
         </CenteredCard>
       </CenteredPage>
     );
   }
-
-  if (step.name === "confirm") {
+  if (pending) {
     return (
       <CenteredPage>
         <CenteredCard
           focusTitle
           scene="pointer"
-          title={`Pair ${step.machine.name}?`}
-          description="Continue only if this is your computer."
+          title={`Add ${pending.machine.name}?`}
+          description={`Devices signed in as ${email} will be able to view and control this computer. Only continue if you started sign-in on it.`}
         >
           {task.error ? <ErrorNotice message={task.error} /> : null}
           <div className="grid grid-cols-2 gap-2">
-            <Button
-              variant="outline"
-              onClick={() => {
-                task.fail(null);
-                setStep({ name: "enter" });
-              }}
-            >
+            <Button variant="outline" disabled={task.pending} onClick={cancel}>
               Cancel
             </Button>
-            <PendingButton pending={task.pending} onClick={pair}>
-              Pair
+            <PendingButton pending={task.pending} onClick={() => approve(pending)}>
+              Add computer
             </PendingButton>
           </div>
         </CenteredCard>
       </CenteredPage>
     );
   }
-
+  if (fragment && !task.error) {
+    return (
+      <CenteredPage>
+        <Loading label="Verifying this computer" />
+      </CenteredPage>
+    );
+  }
   return (
     <CenteredPage>
       <CenteredCard
         scene="pointer"
-        title="Pair a machine"
-        description="On that computer, choose Sign In in the OpenDesk app to skip typing. On another device, enter the code shown in the app."
+        title="Add a computer"
+        description={`Install the host app on the computer you want to control. Choose Sign In and use ${email}. If the app asks for a server, use this address.`}
       >
+        {task.error ? <ErrorNotice message={task.error} /> : null}
         <HostDownloads />
-        <form className="grid gap-4" onSubmit={submit} noValidate>
-          <CodeField
-            label="Pairing code"
-            placeholder="XXXXX-XXXXX-XXXXX-XXXXX"
-            value={code}
-            error={task.error}
-            onChange={(value) => {
-              setCode(value);
-              task.fail(null);
-            }}
-          />
-          <PendingButton type="submit" pending={task.pending}>
-            Continue
-          </PendingButton>
-        </form>
+        <CopyField label="Server address" value={window.location.origin} />
+        <Button variant="outline" onClick={cancel}>
+          Back to my computers
+        </Button>
       </CenteredCard>
     </CenteredPage>
   );

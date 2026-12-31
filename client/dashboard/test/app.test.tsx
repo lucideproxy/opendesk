@@ -1,7 +1,7 @@
 import { DEVICE_KEY, resetSdk, sessions } from "./support/fake-sdk.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { proveHost } from "@opendesk/grants";
-import { parsePairingCode } from "@opendesk/protocol";
+import { parseHostLogin } from "@opendesk/protocol";
 import { type Call, json, refusal, serve } from "./support/fake-server.ts";
 import {
   button,
@@ -247,18 +247,18 @@ async function openConfirmationInTheSameTab(): Promise<void> {
 }
 
 async function expectConfirmStep(calls: Call[]): Promise<void> {
-  await see("Pair Studio Mac?");
+  await see("Add Studio Mac?");
   await idle();
-  expect(window.location.href).toBe("https://desk.example.com/pair");
+  expect(window.location.href).toBe("https://desk.example.com/add");
   expect(count(calls, "POST", "/api/pairings/pairing-00000001/claim")).toBe(0);
   expect(JSON.stringify(calls)).not.toContain("ABCDE");
   expect(JSON.stringify(Object.entries(window.localStorage))).not.toContain("ABCDE");
   expect(window.sessionStorage.length).toBe(0);
 }
 
-describe("opening a pairing link while signed out", () => {
-  const CODE = "7KQ2M-ABCDE-FGHJK-MNPQR";
-  const LINK = `/pair#${CODE}`;
+describe("opening a host sign-in link while signed out", () => {
+  const CODE = "#login=7KQ2M.ABCDE" + "a".repeat(38);
+  const LINK = `/add${CODE}`;
   const user = { id: "user-1", email: EMAIL };
 
   beforeEach(() => {
@@ -268,7 +268,7 @@ describe("opening a pairing link while signed out", () => {
   });
 
   async function pairingServer(sendsEmail: boolean) {
-    const code = parsePairingCode(CODE);
+    const code = parseHostLogin(CODE);
     if (!code) throw new Error("test code is invalid");
     const { id: machineId, hostKey, name } = studio;
     const machine = { machineId, hostKey, name, platform: "macos" as const };
@@ -304,21 +304,22 @@ describe("opening a pairing link while signed out", () => {
     });
   }
 
-  test("asks to pair after signing in", async () => {
+  test("asks to add the computer after signing in", async () => {
     const calls = await pairingServer(false);
     await openApp(LINK);
+    expect(window.location.hash).toBe("");
     await signIn();
     await expectConfirmStep(calls);
   });
 
-  test("asks to pair after signing up", async () => {
+  test("asks to add the computer after signing up", async () => {
     const calls = await pairingServer(false);
     await openApp(LINK);
     await signUp();
     await expectConfirmStep(calls);
   });
 
-  test("asks to pair after a new account confirms its email in the same tab", async () => {
+  test("asks to add the computer after a new account confirms its email in the same tab", async () => {
     const calls = await pairingServer(true);
     await openApp(LINK);
     await signUp();
@@ -326,9 +327,10 @@ describe("opening a pairing link while signed out", () => {
     await expectConfirmStep(calls);
   });
 
-  test("asks to pair after an existing account confirms its email in the same tab", async () => {
+  test("asks to add the computer after an existing account confirms its email in the same tab", async () => {
     const calls = await pairingServer(true);
     await openApp(LINK);
+    expect(window.location.hash).toBe("");
     await signIn();
     await openConfirmationInTheSameTab();
     await expectConfirmStep(calls);

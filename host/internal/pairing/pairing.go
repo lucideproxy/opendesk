@@ -20,7 +20,7 @@ const (
 
 var (
 	ErrExpired  = errors.New("pairing code expired")
-	ErrBadProof = errors.New("someone claimed this computer without knowing the code, so nothing was trusted")
+	ErrBadProof = errors.New("could not verify who requested access, so nothing was trusted")
 )
 
 type Pending struct {
@@ -37,9 +37,13 @@ type Pending struct {
 }
 
 func Begin(ctx context.Context, server string, candidate Candidate) (*Pending, error) {
+	return start(ctx, server, candidate, protocol.NewPairingCode)
+}
+
+func start(ctx context.Context, server string, candidate Candidate, generate func() protocol.PairingCode) (*Pending, error) {
 	client := newAPI(server)
 	for conflicts := 0; ; conflicts++ {
-		pending, err := begin(ctx, client, candidate)
+		pending, err := begin(ctx, client, candidate, generate)
 		var failure *apiError
 		if errors.As(err, &failure) && failure.code == protocol.ApiConflict && conflicts < maxLookupConflicts {
 			continue
@@ -51,13 +55,13 @@ func Begin(ctx context.Context, server string, candidate Candidate) (*Pending, e
 	}
 }
 
-func begin(ctx context.Context, client api, candidate Candidate) (*Pending, error) {
+func begin(ctx context.Context, client api, candidate Candidate, generate func() protocol.PairingCode) (*Pending, error) {
 	host := candidate.HostIdentity
 	hostToken, err := trust.HostClaim{Origin: client.server, MachineID: host.MachineID}.SignNow(candidate.Key)
 	if err != nil {
 		return nil, fmt.Errorf("sign host token: %w", err)
 	}
-	code := protocol.NewPairingCode()
+	code := generate()
 	prover, err := trust.NewPairingProver(code)
 	if err != nil {
 		return nil, err

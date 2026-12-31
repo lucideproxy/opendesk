@@ -9,8 +9,8 @@ import (
 )
 
 const (
-	Server      = "https://desk.example.com"
-	PairingCode = "ABCDE-FGHJK-MNPQR-STVWX"
+	Server    = "https://desk.example.com"
+	SignInURL = Server + "/add#login=FIRST.secret"
 )
 
 type Sample struct {
@@ -50,13 +50,13 @@ func homes() []Sample {
 		form("refused", asking, panel.ServerForm{Failure: "Plain http works only for this computer."}),
 		form("changing", unpaired, panel.ServerForm{Editing: true}),
 		form("waiting-code", unpaired, panel.ServerForm{}),
-		home("pairing", unpaired, func(s *tray.State) { s.PairingCode = PairingCode }),
+		home("pairing", unpaired, func(s *tray.State) { s.SignInURL = SignInURL }),
 		home("pairing-failed", unpaired, func(s *tray.State) { s.Problem = "The server didn't answer." }),
 		home("ready", ready, func(*tray.State) {}),
 		home("offline", ready, func(s *tray.State) { s.Status = tray.StatusOffline }),
 		home("connected", ready, func(s *tray.State) { s.Status, s.ViewerName = tray.StatusConnected, name }),
 		home("connected-notice", ready, func(s *tray.State) {
-			s.Status, s.ViewerName, s.PairingCode = tray.StatusConnected, name, PairingCode
+			s.Status, s.ViewerName, s.SignInURL = tray.StatusConnected, name, SignInURL
 			s.Notice = name + " got access by signing in to your account. Its key is AB12 CD34. If this wasn't you, " +
 				"remove it and change your password."
 		}),

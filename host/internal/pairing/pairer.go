@@ -25,6 +25,7 @@ type Pairer struct {
 	Platform  protocol.Platform
 	Log       *slog.Logger
 	OnCode    func(code string, expiresAt time.Time)
+	OnSignIn  func(address string)
 	OnProblem func(error)
 
 	restart signaling.Backoff
@@ -48,7 +49,7 @@ func (p *Pairer) Run(ctx context.Context) (*Machine, error) {
 		case ctx.Err() != nil:
 			return nil, ctx.Err()
 		case errors.Is(err, ErrExpired) && time.Since(startedAt) > shortestLifetime:
-			p.Log.Info("the pairing code expired, making a new one")
+			p.Log.Info("the authorization request expired, making a new one")
 			p.restart.Reset()
 			continue
 		}
@@ -64,13 +65,25 @@ func (p *Pairer) Run(ctx context.Context) (*Machine, error) {
 }
 
 func (p *Pairer) offer(ctx context.Context, candidate Candidate) (trust.Issuer, error) {
-	pending, err := Begin(ctx, p.Server, candidate)
+	generate := protocol.NewPairingCode
+	if p.OnSignIn != nil {
+		generate = protocol.NewHostLogin
+	}
+	pending, err := start(ctx, p.Server, candidate, generate)
 	if err != nil {
 		return trust.Issuer{}, err
 	}
 	if p.poll != 0 {
 		pending.interval = p.poll
 	}
-	p.OnCode(pending.Code.Printed(), pending.ExpiresAt)
-	return pending.Wait(ctx)
+	if p.OnSignIn == nil {
+		p.OnCode(pending.Code.Printed(), pending.ExpiresAt)
+		return pending.Wait(ctx)
+	}
+	p.OnSignIn(p.Server + "/add#login=" + pending.Code.Lookup + "." + pending.Code.Secret)
+	issuer, err := pending.Wait(ctx)
+	if err == nil && issuer.Kind != protocol.IssuerDevice {
+		return trust.Issuer{}, ErrBadProof
+	}
+	return issuer, err
 }

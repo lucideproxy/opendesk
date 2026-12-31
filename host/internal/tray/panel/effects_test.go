@@ -80,7 +80,7 @@ func TestUnpairingNeedsConfirmation(t *testing.T) {
 	r.Answer = true
 	r.Effects(words).Perform(panel.CommandUnpair, "", tray.State{})
 	r.Expect(t, "unpair")
-	if asked := r.Asked[len(r.Asked)-1]; !strings.Contains(asked.Detail, "until you pair it again") {
+	if asked := r.Asked[len(r.Asked)-1]; !strings.Contains(asked.Detail, "until you sign in again") {
 		t.Errorf("asked %+v", asked)
 	}
 }

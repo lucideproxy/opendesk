@@ -133,8 +133,18 @@ func (s *fakeServer) pairings() []protocol.CreatePairingRequest {
 
 func (s *fakeServer) claimWith(t *testing.T, printedCode string, issuer trust.Issuer) {
 	t.Helper()
-	code, err := protocol.ParsePairingCode(printedCode)
-	must(t, err)
+	var code protocol.PairingCode
+	if login, ok := strings.CutPrefix(printedCode, s.URL+"/add#login="); ok {
+		lookup, secret, valid := strings.Cut(login, ".")
+		if !valid || len(lookup) != 5 || len(secret) != 43 {
+			t.Fatal("invalid sign-in link")
+		}
+		code = protocol.PairingCode{Lookup: lookup, Secret: secret}
+	} else {
+		parsed, err := protocol.ParsePairingCode(printedCode)
+		must(t, err)
+		code = parsed
+	}
 	prover, err := trust.NewPairingProver(code)
 	must(t, err)
 	created := s.pairings()

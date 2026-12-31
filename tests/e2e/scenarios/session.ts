@@ -10,7 +10,7 @@ export type Permissions = ("view" | "control")[];
 export async function pair(viewer: ViewerHandle, host: Host): Promise<PairedMachine> {
   const machine = await viewer.page.evaluate(
     (code) => window.opendeskViewer.claim(code),
-    host.pairingCode,
+    new URL(host.signInUrl).hash,
   );
   await host.ready();
   return machine;

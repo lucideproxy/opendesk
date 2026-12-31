@@ -19,23 +19,23 @@ async function controlFromDashboard(
   const page = await lab.browserPage(server, options);
   const credentials = newCredentials();
 
-  await page.goto(server.origin);
+  await page.goto(host.signInUrl);
   await page.getByRole("button", { name: "Create an account" }).click();
   await page.getByLabel("Name").fill("End to end");
   await page.getByLabel("Email").fill(credentials.email);
   await page.getByLabel("Password").fill(credentials.password);
   await page.getByRole("button", { name: "Create account" }).click();
-  await page.getByRole("main").getByRole("link", { name: "Pair a machine" }).click();
-  await page.getByLabel("Pairing code").fill(host.pairingCode);
-  await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByRole("button", { name: "Pair", exact: true }).click();
+  await expect(page.getByRole("heading", { name: `Add ${host.name}?` })).toBeVisible();
+  await expect(page).toHaveURL(server.origin + "/add");
+  await expect(page.getByLabel("Pairing code")).toHaveCount(0);
+  await page.getByRole("button", { name: "Add computer", exact: true }).click();
   await host.ready();
   await page.getByRole("link", { name: "Connect" }).click();
   await expectMovingPicture(page);
   return { host, page, server, credentials };
 }
 
-test("a new user signs up, pairs a machine and controls it from the dashboard", async ({ lab }) => {
+test("a new user signs up, adds a computer and controls it from the dashboard", async ({ lab }) => {
   const { host, page } = await controlFromDashboard(lab);
   await expect(page.getByRole("button", { name: "Keyboard" })).toBeHidden();
   await page.keyboard.press("KeyQ");

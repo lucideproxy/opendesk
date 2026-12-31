@@ -125,8 +125,8 @@ function CompanionMachines() {
   if (!computers) return <Loading label="Loading your machines" />;
   if (!computers.length)
     return (
-      <Link href="/pair" className={buttonVariants({ variant: "outline" })}>
-        Pair a computer
+      <Link href="/add" className={buttonVariants({ variant: "outline" })}>
+        Add a computer
       </Link>
     );
   return (
@@ -200,7 +200,7 @@ export function Consoles() {
       <Card>
         <CardHeader>
           <CardTitle>
-            <h2>Use a paired computer</h2>
+            <h2>Use a connected computer</h2>
           </CardTitle>
           <CardDescription>
             OpenDesk connects to the computer running Remote Play. The extra video stream adds

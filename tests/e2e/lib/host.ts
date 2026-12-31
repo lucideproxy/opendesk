@@ -19,7 +19,7 @@ type Logged = { time: number; type: InjectedEvent["type"] | "close" } & Omit<Inj
 
 export type Host = {
   name: string;
-  pairingCode: string;
+  signInUrl: string;
   ready(): Promise<void>;
   statuses(): string[];
   events(): Promise<InjectedEvent[]>;
@@ -95,11 +95,11 @@ export async function startHost(server: string, { sound }: HostOptions = {}): Pr
   };
 
   launch();
-  const [, pairingCode = ""] = await current().started(/^OPENDESK_PAIRING_CODE=(\S+)$/, STARTUP_MS);
+  const [, signInUrl = ""] = await current().started(/^OPENDESK_SIGN_IN_URL=(\S+)$/, STARTUP_MS);
 
   return {
     name,
-    pairingCode,
+    signInUrl,
     ready,
     logs,
     statuses: () =>

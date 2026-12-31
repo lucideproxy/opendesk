@@ -26,6 +26,13 @@ export function randomPairingCode(): PairingCode {
   };
 }
 
+export function parseHostLogin(fragment: string): PairingCode | null {
+  const match = /^#login=([0-9A-HJKMNP-TV-Z]{5})\.([A-Za-z0-9_-]{43})$/.exec(fragment);
+  const lookup = match?.[1];
+  const secret = match?.[2];
+  return lookup && secret ? { lookup, secret } : null;
+}
+
 export function parsePairingCode(input: string): PairingCode | null {
   const code = normalizeCode(input);
   if (code.length !== PAIRING_CODE_LENGTH || !isBase32(code)) return null;

@@ -5,6 +5,8 @@ import {
   type IssuerKind,
   LookupPairingResponse,
   Machine,
+  type PairingCode,
+  parseHostLogin,
   parsePairingCode,
   type Platform,
 } from "@opendesk/protocol";
@@ -32,7 +34,30 @@ export async function claimPairing(options: ClaimPairingOptions): Promise<Paired
   const { serverUrl, issuer, authorization } = options;
   const code = parsePairingCode(options.code);
   if (!code) throw new OpenDeskError("invalid-code", "The pairing code is not complete");
-  const server = { serverUrl, authorization };
+  const pending = await preview({ serverUrl, authorization }, code);
+  return pending.claim(issuer);
+}
+
+export type HostSignIn = {
+  machine: Readonly<PairedMachine>;
+  approve(deviceKey: string): Promise<PairedMachine>;
+};
+
+export async function prepareHostSignIn(options: {
+  serverUrl: string | URL;
+  fragment: string;
+}): Promise<HostSignIn> {
+  const { serverUrl, fragment } = options;
+  const code = parseHostLogin(fragment);
+  if (!code) throw new OpenDeskError("invalid-code", "The host sign-in link is invalid");
+  const pending = await preview({ serverUrl, authorization: undefined }, code);
+  return {
+    machine: pending.machine,
+    approve: (key) => pending.claim({ kind: "device", key }),
+  };
+}
+
+async function preview(server: Server, code: PairingCode) {
   const { pairingId, hostProof, ...machine } = await requestJson(server, {
     path: "api/pairings/lookup",
     body: { lookup: code.lookup },
@@ -44,6 +69,20 @@ export async function claimPairing(options: ClaimPairingOptions): Promise<Paired
       "The code is wrong, or the server changed the host's identity",
     );
   }
+  Object.freeze(machine);
+  return {
+    machine,
+    claim: (issuer: Issuer) => claim(server, code, pairingId, machine, issuer),
+  };
+}
+
+async function claim(
+  server: Server,
+  code: PairingCode,
+  pairingId: string,
+  machine: PairedMachine,
+  issuer: Issuer,
+): Promise<PairedMachine> {
   const { machineId, hostKey } = machine;
   const claim = { machineId, hostKey, issuerKey: issuer.key, issuerKind: issuer.kind };
   const body: ClaimPairingRequest = {

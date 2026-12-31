@@ -120,7 +120,7 @@ func titles(parts []Part) string {
 
 func TestThePrimaryButtonComesFirstAndSharesTheRow(t *testing.T) {
 	buttons := ofKind(Page(sample("pairing"), pretendGrid(1, 0.5)), KindButton)
-	if got := titles(buttons); got != "Sign In, Copy Code" {
+	if got := titles(buttons); got != "Sign In, Change Server…" {
 		t.Fatalf("buttons %s", got)
 	}
 	first, second := buttons[0].Area, buttons[1].Area
@@ -151,6 +151,7 @@ func TestOnlySettingsAreDivided(t *testing.T) {
 
 func TestALongCodeTakesTheSmallerFont(t *testing.T) {
 	page := sample("pairing")
+	page.Cards = []panel.Card{{{Kind: panel.KindCode, Text: "ABCDE-FGHJK-MNPQR-STVWX"}}}
 	for letter, want := range map[float64]Font{0.6: FontCode, 0.9: FontSmallCode} {
 		if got := ofKind(Page(page, pretendGrid(1, letter)), KindCode)[0]; got.Font != want {
 			t.Errorf("letters %v wide gave font %d", letter, got.Font)

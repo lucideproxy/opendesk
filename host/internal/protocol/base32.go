@@ -2,6 +2,7 @@ package protocol
 
 import (
 	"crypto/rand"
+	"encoding/base64"
 	"errors"
 	"math/big"
 	"strings"
@@ -26,13 +27,23 @@ type PairingCode struct {
 	Secret string
 }
 
+func NewHostLogin() PairingCode {
+	var secret [32]byte
+	rand.Read(secret[:])
+	return PairingCode{Lookup: randomCrockford(lookupLength), Secret: base64.RawURLEncoding.EncodeToString(secret[:])}
+}
+
 func NewPairingCode() PairingCode {
-	random := make([]byte, pairingCodeLength)
+	return splitPairingCode(randomCrockford(pairingCodeLength))
+}
+
+func randomCrockford(length int) string {
+	random := make([]byte, length)
 	rand.Read(random)
 	for index, value := range random {
 		random[index] = crockford[value&31]
 	}
-	return splitPairingCode(string(random))
+	return string(random)
 }
 
 func ParsePairingCode(input string) (PairingCode, error) {

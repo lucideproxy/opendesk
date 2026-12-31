@@ -47,6 +47,7 @@ export function matchPage(pathname: string): Page {
   if (machineId) {
     return section === "connect" ? { name: "viewer", machineId } : { name: "not-found" };
   }
+  if (section === "add") return { name: "pair" };
   if (section === "") return { name: "machines" };
   return { name: PLAIN_PAGES.find((page) => page === section) ?? "not-found" };
 }

@@ -27,11 +27,11 @@ func (r *testRig) awaitLine(t *testing.T, pattern string) string {
 	}
 }
 
-func TestHeadlessHostPrintsItsCodes(t *testing.T) {
+func TestHeadlessHostPrintsItsPrivateSignInLink(t *testing.T) {
 	rig := newRig(t)
 	rig.options.Headless = true
 	stop := rig.start(t)
-	code := rig.awaitLine(t, `OPENDESK_PAIRING_CODE=((?:[0-9A-Z]{5}-){3}[0-9A-Z]{5})`)
+	code := rig.awaitLine(t, `OPENDESK_SIGN_IN_URL=(.+)`)
 	rig.server.claimWith(t, code, rig.trusted(protocol.IssuerDevice))
 	rig.awaitLine(t, `OPENDESK_NOTICE=.+`)
 	rig.awaitLine(t, `OPENDESK_STATUS=ready`)
@@ -70,14 +70,14 @@ func TestPairCommandReplacesThePairing(t *testing.T) {
 
 func TestTheCodeIsHiddenWhileSomeoneIsConnected(t *testing.T) {
 	shown := view{
-		connected: true, viewerName: "Laptop", pairingCode: "code", paired: true,
+		connected: true, viewerName: "Laptop", signInURL: "code", paired: true,
 	}
 	state := shown.state()
-	if state.PairingCode != "" || state.Status != tray.StatusConnected {
+	if state.SignInURL != "" || state.Status != tray.StatusConnected {
 		t.Fatalf("shows %+v", state)
 	}
 	shown.connected = false
-	if state := shown.state(); state.PairingCode != "code" || state.Status != tray.StatusOffline {
+	if state := shown.state(); state.SignInURL != "code" || state.Status != tray.StatusOffline {
 		t.Fatalf("shows %+v", state)
 	}
 }

@@ -6,14 +6,14 @@ import {
   type SoundState,
 } from "@opendesk/client";
 import { type Device, openDevice, type Permission } from "@opendesk/client/device";
-import { claimPairing, type PairedMachine } from "@opendesk/client/pairing";
+import { prepareHostSignIn, type PairedMachine } from "@opendesk/client/pairing";
 
 export type ViewerLog = { states: SessionState[]; errors: string[] };
 
 export type Viewer = {
   open(userId: string): Promise<string>;
   prove(): Promise<string>;
-  claim(code: string): Promise<PairedMachine>;
+  claim(fragment: string): Promise<PairedMachine>;
   connect(options: ViewerConnection): void;
   setMuted(muted: boolean): void;
   sound(): SoundState | null;
@@ -57,9 +57,9 @@ window.opendeskViewer = {
     return device.publicKey;
   },
   prove: () => current().proveKey(location.origin),
-  claim(code) {
-    const issuer = { key: current().publicKey, kind: "device" as const };
-    return claimPairing({ serverUrl: location.origin, code, issuer });
+  async claim(fragment) {
+    const pending = await prepareHostSignIn({ serverUrl: location.origin, fragment });
+    return pending.approve(current().publicKey);
   },
   connect({ machineId, hostKey, permissions }) {
     const viewer = current();

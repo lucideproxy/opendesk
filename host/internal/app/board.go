@@ -36,7 +36,7 @@ type view struct {
 	online       bool
 	connected    bool
 	viewerName   string
-	pairingCode  string
+	signInURL    string
 	paired       bool
 	issuers      []trust.Issuer
 
@@ -92,7 +92,7 @@ func (v *view) state() tray.State {
 		state.Notice = notice(issuer)
 	}
 	if !v.connected {
-		state.PairingCode = v.pairingCode
+		state.SignInURL = v.signInURL
 	}
 	return state
 }

@@ -26,7 +26,7 @@ type State struct {
 	Status      Status
 	MachineName string
 	ViewerName  string
-	PairingCode string
+	SignInURL   string
 	Notice      string
 	Problem     string
 

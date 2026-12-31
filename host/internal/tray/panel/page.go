@@ -123,7 +123,7 @@ func homeStatus(state tray.State, missing Card) string {
 func setupStatus(state tray.State) string {
 	switch {
 	case state.CanStartOver || !starting(state):
-		return "Not paired yet"
+		return "Not signed in"
 	case state.Problem != "":
 		return "Couldn't start"
 	default:
@@ -161,8 +161,8 @@ func noticeCard(state tray.State) Card {
 func problemCard(words Words, state tray.State) Card {
 	if state.CanStartOver {
 		return Card{
-			{Kind: KindHeading, Text: "Pair " + words.ThisMachine + " again"},
-			{Kind: KindText, Text: words.LockedPairing + " Start over to get a new code, " +
+			{Kind: KindHeading, Text: "Sign in on " + words.ThisMachine + " again"},
+			{Kind: KindText, Text: words.LockedPairing + " Start over to sign in again, " +
 				"then remove the old entry in your dashboard."},
 			{Kind: KindButtons, Buttons: []Button{{Title: "Start Over…", Command: CommandStartOver, Style: StylePrimary}}},
 		}
@@ -176,8 +176,8 @@ func problemCard(words Words, state tray.State) Card {
 func setupCard(words Words, state tray.State, form ServerForm) Card {
 	switch {
 	case state.Status == tray.StatusConnected:
-		if state.PairingCode != "" {
-			return Card{{Kind: KindNote, Text: "The code is hidden while someone is connected."}}
+		if state.SignInURL != "" {
+			return Card{{Kind: KindNote, Text: "Sign-in is unavailable while someone is connected."}}
 		}
 		return nil
 	case starting(state):
@@ -214,9 +214,9 @@ func serverCard(state tray.State, form ServerForm) Card {
 }
 
 func pairingCard(words Words, state tray.State) Card {
-	heading := Block{Kind: KindHeading, Text: "Pair " + words.ThisMachine}
-	if state.PairingCode == "" {
-		waiting := Card{heading, {Kind: KindNote, Text: "Getting a pairing code…"}}
+	heading := Block{Kind: KindHeading, Text: "Sign in on " + words.ThisMachine}
+	if state.SignInURL == "" {
+		waiting := Card{heading, {Kind: KindNote, Text: "Preparing sign-in…"}}
 		if state.Problem == "" {
 			return waiting
 		}
@@ -225,14 +225,12 @@ func pairingCard(words Words, state tray.State) Card {
 			{Title: "Try Again", Command: CommandPair, Style: StylePrimary},
 		}}}
 	}
-	address := dashboardPage(state.Server, "pair")
 	return Card{
 		heading,
-		{Kind: KindText, Text: "Sign in here, or enter this code at " + withoutScheme(address) + " on another device."},
-		{Kind: KindCode, Text: state.PairingCode},
+		{Kind: KindText, Text: "Continue in your browser at " + withoutScheme(state.Server) + ". Use the same account on your other devices."},
 		{Kind: KindButtons, Buttons: []Button{
-			{Title: "Copy Code", Command: CommandCopy, Payload: state.PairingCode, Style: StylePlain, Feedback: "Copied"},
-			{Title: "Sign In", Command: CommandOpenPage, Payload: address + "#" + state.PairingCode, Style: StylePrimary},
+			{Title: "Change Server…", Command: CommandAskServer, Style: StylePlain, Disabled: !state.CanChangeServer},
+			{Title: "Sign In", Command: CommandOpenPage, Payload: state.SignInURL, Style: StylePrimary},
 		}},
 	}
 }
@@ -243,7 +241,7 @@ func SettingsPage(words Words, state tray.State) Page {
 	shown.add(accessCard(words, state))
 	if state.Status == tray.StatusReady || state.Status == tray.StatusOffline {
 		shown.add(Card{{
-			Kind: KindRow, Text: "Unpair " + words.ThisMachine, Detail: "Nobody can connect until you pair it again.",
+			Kind: KindRow, Text: "Unpair " + words.ThisMachine, Detail: "Nobody can connect until you sign in again.",
 			Buttons: []Button{{Title: "Unpair…", Command: CommandUnpair, Style: StyleDanger}},
 		}})
 	}
@@ -296,7 +294,7 @@ func accessCard(words Words, state tray.State) Card {
 
 func howToGetAccess(words Words, state tray.State) string {
 	if state.Status == tray.StatusUnpaired {
-		return "Pair " + words.ThisMachine + " to add a device."
+		return "Sign in on " + words.ThisMachine + " to add it to your account."
 	}
 	return "Sign in at " + withoutScheme(state.Server) + " to add a device."
 }

@@ -30,7 +30,9 @@ People compare keys by their fingerprint: the first 60 bits of the SHA-256 of th
 
 ## Pairing
 
-The host shows a 20 character code in Crockford base32, printed as `XXXXX-XXXXX-XXXXX-XXXXX`. The first 5 characters are the lookup, which the server sees. The other 15 are a secret that the server never sees.
+The installed host signs into an account in the system browser. It creates a five-character Crockford lookup and a fresh 32-byte random secret encoded as unpadded base64url. The host opens its configured origin at `/add#login=<lookup>.<secret>`. The browser removes the fragment before sign-in and keeps the request in memory, passing it through same-tab session storage only while confirming an email. Only the lookup goes to the server. Once authenticated, the user checks the computer and account before adding it. The host accepts only a verified device claim for this flow. The same proofs below bind the computer and the signed-in browser without giving the host a password or a reusable account cookie.
+
+The explicit CLI `pair` command for project integrations shows a 20 character code in Crockford base32, printed as `XXXXX-XXXXX-XXXXX-XXXXX`. The first 5 characters are the lookup, which the server sees. The other 15 are a secret that the server never sees.
 
 Input is normalized by uppercasing, removing spaces and dashes, and mapping `O` to `0` and `I` or `L` to `1`.
 

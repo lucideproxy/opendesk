@@ -68,7 +68,7 @@ func (c *console) take() []tray.State {
 func (c *console) print(state tray.State) error {
 	for _, line := range []struct{ name, value string }{
 		{"STATUS", statusWords[state.Status]},
-		{"PAIRING_CODE", state.PairingCode},
+		{"SIGN_IN_URL", state.SignInURL},
 		{"NOTICE", state.Notice},
 		{"PROBLEM", state.Problem},
 	} {

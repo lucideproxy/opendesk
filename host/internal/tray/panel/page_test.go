@@ -13,8 +13,7 @@ import (
 )
 
 const (
-	server      = "https://desk.example.com"
-	pairingLink = server + "/pair"
+	server = "https://desk.example.com"
 )
 
 func headings(content panel.Page) []string {
@@ -62,8 +61,8 @@ func TestThePictureAndStatusFollowTheConnection(t *testing.T) {
 	}{
 		{tray.State{}, permissions, "deskAsleep", "Starting…", panel.ToneIdle},
 		{tray.State{Problem: "x"}, permissions, "deskAsleep", "Couldn't start", panel.ToneWarn},
-		{tray.State{NeedsServer: true}, permissions, "deskAsleep", "Not paired yet", panel.ToneIdle},
-		{tray.State{Server: server}, permissions, "deskAsleep", "Not paired yet", panel.ToneIdle},
+		{tray.State{NeedsServer: true}, permissions, "deskAsleep", "Not signed in", panel.ToneIdle},
+		{tray.State{Server: server}, permissions, "deskAsleep", "Not signed in", panel.ToneIdle},
 		{tray.State{Status: tray.StatusOffline, Server: server}, nil, "deskAsleep", "Offline, trying to reconnect", panel.ToneIdle},
 		{tray.State{Status: tray.StatusReady}, permissions, "desk", "Needs your permission", panel.ToneWarn},
 		{tray.State{Status: tray.StatusReady, Problem: "x"}, nil, "desk", "Ready to connect", panel.ToneWarn},
@@ -83,9 +82,9 @@ func TestSettingUpTakesOneStepAtATime(t *testing.T) {
 		want  []string
 	}{
 		{"starting", tray.State{}, nil},
-		{"another build", tray.State{CanStartOver: true, Problem: "x"}, []string{"Pair this Mac again"}},
+		{"another build", tray.State{CanStartOver: true, Problem: "x"}, []string{"Sign in on this Mac again"}},
 		{"no server", tray.State{NeedsServer: true, CanChangeServer: true}, []string{"Connect to your server"}},
-		{"unpaired", tray.State{Server: server, PairingCode: "CODE"}, []string{"Pair this Mac"}},
+		{"unpaired", tray.State{Server: server, SignInURL: "CODE"}, []string{"Sign in on this Mac"}},
 		{"just paired", tray.State{Status: tray.StatusReady, Server: server, Notice: "x"}, []string{"Someone new has access"}},
 	} {
 		if got := headings(home(test.state)); !slices.Equal(got, test.want) {
@@ -94,23 +93,20 @@ func TestSettingUpTakesOneStepAtATime(t *testing.T) {
 	}
 }
 
-func TestPairingShowsWhereToEnterTheCode(t *testing.T) {
-	for _, code := range []string{"ABCDE-FGHJK-MNPQR-STVWX", "22222-22222-22222-22222"} {
-		expectPairing(t, home(tray.State{Server: server, PairingCode: code}), code)
-	}
-}
-
-func expectPairing(t *testing.T, got panel.Page, code string) {
-	t.Helper()
-	if !slices.Contains(paneltest.Texts(got), "Sign in here, or enter this code at desk.example.com/pair on another device.") ||
-		!slices.Contains(paneltest.Texts(got), code) {
-		t.Errorf("page %q", paneltest.Texts(got))
-	}
-	if press := buttonTitled(t, got, "Copy Code"); press.Command != panel.CommandCopy || press.Payload != code {
-		t.Errorf("copy %+v", press)
-	}
-	if press := buttonTitled(t, got, "Sign In"); press.Command != panel.CommandOpenPage || press.Payload != pairingLink+"#"+code {
-		t.Errorf("open %+v", press)
+func TestSignInOnlyOpensTheBrowser(t *testing.T) {
+	for _, address := range []string{server + "/add#login=FIRST.secret", server + "/add#login=OTHER.secret"} {
+		got := home(tray.State{Server: server, SignInURL: address})
+		if strings.Contains(strings.Join(paneltest.Texts(got), " "), "secret") {
+			t.Fatal("authorization was shown as text")
+		}
+		for _, button := range paneltest.Buttons(got) {
+			if button.Command == panel.CommandCopy {
+				t.Fatal("authorization can be copied")
+			}
+		}
+		if press := buttonTitled(t, got, "Sign In"); press.Command != panel.CommandOpenPage || press.Payload != address {
+			t.Fatal("sign-in does not open the current authorization")
+		}
 	}
 }
 
@@ -155,7 +151,7 @@ func TestTheServerFormShowsItsProgress(t *testing.T) {
 
 func TestNoCodeAppearsWhileSomeoneIsConnected(t *testing.T) {
 	const pairing = "PAIRING-CODE"
-	for _, state := range []tray.State{{PairingCode: pairing}, {PairingCode: pairing, NeedsServer: true, Notice: "x"}} {
+	for _, state := range []tray.State{{SignInURL: pairing}, {SignInURL: pairing, NeedsServer: true, Notice: "x"}} {
 		state.Status = tray.StatusConnected
 		for _, content := range []panel.Page{home(state), panel.HomePage(words, state, permissions, panel.ServerForm{Editing: true}), panel.SettingsPage(words, state)} {
 			for _, press := range paneltest.Buttons(content) {
@@ -170,7 +166,7 @@ func TestNoCodeAppearsWhileSomeoneIsConnected(t *testing.T) {
 				}
 			}
 		}
-		if !slices.Contains(paneltest.Texts(home(state)), "The code is hidden while someone is connected.") {
+		if !slices.Contains(paneltest.Texts(home(state)), "Sign-in is unavailable while someone is connected.") {
 			t.Errorf("page %q", paneltest.Texts(home(state)))
 		}
 	}
@@ -227,7 +223,7 @@ func TestSettingsListEveryoneWithAccess(t *testing.T) {
 
 func TestSettingsSayHowToGetAccess(t *testing.T) {
 	for status, want := range map[tray.Status]string{
-		tray.StatusUnpaired: "Nobody yet. Pair this Mac to add a device.",
+		tray.StatusUnpaired: "Nobody yet. Sign in on this Mac to add it to your account.",
 		tray.StatusOffline:  "Nobody yet. Sign in at desk.example.com to add a device.",
 		tray.StatusReady:    "Nobody yet. Sign in at desk.example.com to add a device.",
 	} {

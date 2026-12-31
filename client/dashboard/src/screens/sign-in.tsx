@@ -10,7 +10,6 @@ import { PendingButton } from "../components/pending-button.tsx";
 import { TextField } from "../components/text-field.tsx";
 import { UserFacingError } from "../lib/errors.ts";
 import { formText } from "../lib/form-text.ts";
-import { keepPairingCode } from "../lib/pairing-link.ts";
 import { useTask } from "../lib/use-task.ts";
 import { CheckEmail } from "./check-email.tsx";
 import { ForgotPassword, requestReset } from "./forgot-password.tsx";
@@ -23,6 +22,7 @@ type Step =
 
 type SignInProps = {
   name: string;
+  onConfirmEmail?: () => void;
   signupAllowed: boolean;
   sendsEmail: boolean;
   onSignupChanged: () => Promise<void>;
@@ -30,7 +30,13 @@ type SignInProps = {
 
 const SIGNUP_CLOSED = "Sign-up has closed on this server. Sign in with an existing account.";
 
-export function SignIn({ name, signupAllowed, sendsEmail, onSignupChanged }: SignInProps) {
+export function SignIn({
+  name,
+  signupAllowed,
+  sendsEmail,
+  onSignupChanged,
+  onConfirmEmail,
+}: SignInProps) {
   const [step, setStep] = useState<Step>({ name: "sign-in" });
   const task = useTask();
   const creating = step.name === "sign-up" && signupAllowed;
@@ -41,7 +47,7 @@ export function SignIn({ name, signupAllowed, sendsEmail, onSignupChanged }: Sig
   }
 
   function awaitConfirmation(email: string) {
-    keepPairingCode();
+    onConfirmEmail?.();
     setStep({
       name: "check-email",
       description: `Open the link we sent to ${email}.`,

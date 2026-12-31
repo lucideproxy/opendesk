@@ -14,8 +14,8 @@ export function NoMachines({ focusTitle }: { focusTitle: boolean }) {
     >
       <HostDownloads />
       <CopyField label="Server address" value={window.location.origin} />
-      <Link href="/pair" className={buttonVariants()}>
-        Pair a machine
+      <Link href="/add" className={buttonVariants()}>
+        Add a computer
       </Link>
     </CenteredCard>
   );

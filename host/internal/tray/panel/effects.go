@@ -68,7 +68,7 @@ func (e Effects) Perform(chosen Command, payload string, state tray.State) {
 func (e Effects) startOver() {
 	if e.Confirm(Confirmation{
 		Question: "Start over on " + e.Words.ThisMachine + "?",
-		Detail:   "The old pairing is erased. You enter your server and a new pairing code again.",
+		Detail:   "The saved access keys will be erased. You will need to sign in again.",
 		Action:   "Start Over",
 	}) {
 		start(e.Actions.StartOver)
@@ -78,7 +78,7 @@ func (e Effects) startOver() {
 func (e Effects) unpair() {
 	if e.Confirm(Confirmation{
 		Question: "Unpair " + e.Words.ThisMachine + "?",
-		Detail:   "Nobody can connect until you pair it again. Remove the old entry in your dashboard too.",
+		Detail:   "Nobody can connect until you sign in again. Remove the old entry in your dashboard too.",
 		Action:   "Unpair",
 	}) {
 		start(e.Actions.Unpair)

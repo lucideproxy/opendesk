@@ -14,9 +14,9 @@ type OpenTask = { task: MachineTask; machine: Machine };
 
 function PairLink() {
   return (
-    <Link href="/pair" className={buttonVariants({ variant: "outline" })}>
+    <Link href="/add" className={buttonVariants({ variant: "outline" })}>
       <Plus aria-hidden="true" />
-      Pair a machine
+      Add a computer
     </Link>
   );
 }

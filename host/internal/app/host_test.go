@@ -120,7 +120,7 @@ func (r *testRig) start(t *testing.T) (stop func() error) {
 
 func isReady(state tray.State) bool { return state.Status == tray.StatusReady }
 
-func hasCode(state tray.State) bool { return state.PairingCode != "" }
+func hasCode(state tray.State) bool { return state.SignInURL != "" }
 
 func signedIn(key trust.SigningKey, label string) *protocol.SignedInBrowser {
 	return &protocol.SignedInBrowser{Key: key.PublicKey(), Label: label, SignedInAt: time.Now().UnixMilli()}
@@ -134,12 +134,12 @@ func TestFirstRunPairsAndGoesOnline(t *testing.T) {
 	if code.Status != tray.StatusUnpaired || code.MachineName != "Desk" || !code.CanStartAtLogin || code.StartAtLogin {
 		t.Fatalf("shows %+v", code)
 	}
-	rig.server.claimWith(t, code.PairingCode, rig.trusted(protocol.IssuerDevice))
+	rig.server.claimWith(t, code.SignInURL, rig.trusted(protocol.IssuerDevice))
 	menu.await(t, "the host to be ready", isReady)
 	state := menu.await(t, "start at login", func(state tray.State) bool { return state.StartAtLogin })
 	fingerprint, err := trust.Fingerprint(rig.issuer.PublicKey())
 	must(t, err)
-	if state.PairingCode != "" || state.Problem != "" || !strings.Contains(state.Notice, fingerprint) {
+	if state.SignInURL != "" || state.Problem != "" || !strings.Contains(state.Notice, fingerprint) {
 		t.Fatalf("shows %+v", state)
 	}
 	if len(state.Access) != 1 || state.Access[0].Fingerprint != fingerprint || state.Access[0].Name == "" ||
@@ -162,7 +162,7 @@ func TestFirstRunPairsAndGoesOnline(t *testing.T) {
 	if rig.system.setting.changed() != 1 {
 		t.Fatalf("changed start at login %d times", rig.system.setting.changed())
 	}
-	for _, secret := range []string{code.PairingCode, rig.issuer.PublicKey(), "v=0", "eyJ"} {
+	for _, secret := range []string{code.SignInURL, rig.issuer.PublicKey(), "v=0", "eyJ"} {
 		if strings.Contains(rig.log.String(), secret) {
 			t.Fatalf("the log contains %.8s", secret)
 		}
@@ -214,7 +214,7 @@ func TestHostStartsOnceTheKeychainUnlocks(t *testing.T) {
 			rig.start(t)
 			menu := rig.system.tray
 			state := menu.await(t, "the problem", func(state tray.State) bool { return state.Problem != "" })
-			if !strings.Contains(state.Problem, "host key can't be read") || state.PairingCode != "" || state.NeedsServer {
+			if !strings.Contains(state.Problem, "host key can't be read") || state.SignInURL != "" || state.NeedsServer {
 				t.Fatalf("shows %+v", state)
 			}
 			for range 3 * commandQueueSize {
@@ -245,7 +245,7 @@ func TestAPairingOfAnotherBuildIsReplacedOnlyWhenAsked(t *testing.T) {
 	rig.start(t)
 	menu := rig.system.tray
 	state := menu.await(t, "the way out", func(state tray.State) bool { return state.CanStartOver })
-	if state.Problem == "" || state.NeedsServer || state.PairingCode != "" {
+	if state.Problem == "" || state.NeedsServer || state.SignInURL != "" {
 		t.Fatalf("shows %+v", state)
 	}
 	menu.actions.Pair()
@@ -429,7 +429,7 @@ func TestUnknownMachineRemovesNothing(t *testing.T) {
 	rig.pairBefore(t, protocol.IssuerDevice)
 	rig.start(t)
 	state := rig.system.tray.await(t, "the problem", func(state tray.State) bool { return state.Problem != "" })
-	if state.Status != tray.StatusOffline || len(state.Access) != 1 || state.PairingCode != "" {
+	if state.Status != tray.StatusOffline || len(state.Access) != 1 || state.SignInURL != "" {
 		t.Fatalf("shows %+v", state)
 	}
 	if machine, err := rig.vault().Load(); err != nil || len(machine.Access.Issuers()) != 1 {
@@ -521,7 +521,7 @@ func TestUnpairingEndsSessionsAndStartsOver(t *testing.T) {
 				t.Fatalf("the old pairing is still saved: %v", err)
 			}
 			menu.actions.Unpair()
-			rig.server.claimWith(t, state.PairingCode, rig.trusted(protocol.IssuerDevice))
+			rig.server.claimWith(t, state.SignInURL, rig.trusted(protocol.IssuerDevice))
 			menu.await(t, "the host to be ready again", isReady)
 			if again, err := rig.vault().Load(); err != nil || again.ID == machine.ID {
 				t.Fatalf("kept the old identity, %v", err)
@@ -550,7 +550,7 @@ func TestStartAtLoginProblemsDoNotBreakPairing(t *testing.T) {
 	rig.system.setting.err = autostart.ErrRequiresApproval
 	rig.start(t)
 	menu := rig.system.tray
-	rig.server.claimWith(t, menu.await(t, "a code", hasCode).PairingCode, rig.trusted(protocol.IssuerDevice))
+	rig.server.claimWith(t, menu.await(t, "a code", hasCode).SignInURL, rig.trusted(protocol.IssuerDevice))
 	state := menu.await(t, "the host to be ready", func(state tray.State) bool { return isReady(state) && state.Problem != "" })
 	if !state.CanStartAtLogin || state.StartAtLogin || !strings.Contains(state.Problem, "approval") {
 		t.Fatalf("shows %+v", state)
@@ -694,7 +694,7 @@ func TestMissingServerIsAskedFor(t *testing.T) {
 	if state.Server != address {
 		t.Fatalf("forgot the server: %+v", state)
 	}
-	rig.server.claimWith(t, state.PairingCode, rig.trusted(protocol.IssuerDevice))
+	rig.server.claimWith(t, state.SignInURL, rig.trusted(protocol.IssuerDevice))
 	state = menu.await(t, "the host to be ready", isReady)
 	if state.CanChangeServer || state.NeedsServer || state.Server != address {
 		t.Fatalf("shows %+v", state)
@@ -730,7 +730,7 @@ func TestServerCanChangeOnceUnpaired(t *testing.T) {
 	first := menu.await(t, "a code", hasCode)
 	must(t, menu.actions.SetServer(next.URL))
 	menu.await(t, "a code of the next server", func(state tray.State) bool {
-		return hasCode(state) && state.PairingCode != first.PairingCode && state.Server == next.URL
+		return hasCode(state) && state.SignInURL != first.SignInURL && state.Server == next.URL
 	})
 	must(t, stop())
 
@@ -740,7 +740,7 @@ func TestServerCanChangeOnceUnpaired(t *testing.T) {
 	if state.Server != next.URL {
 		t.Fatalf("went back to %s", state.Server)
 	}
-	next.claimWith(t, state.PairingCode, rig.trusted(protocol.IssuerDevice))
+	next.claimWith(t, state.SignInURL, rig.trusted(protocol.IssuerDevice))
 	menu.await(t, "the host to be ready", isReady)
 	if machine, err := rig.vault().Load(); err != nil || machine.Server != next.URL || machine.ID == old.ID {
 		t.Fatalf("kept the old pairing: %v", err)

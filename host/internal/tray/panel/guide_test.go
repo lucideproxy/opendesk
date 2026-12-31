@@ -16,7 +16,7 @@ func newRecordedGuide() (*panel.Guide, *paneltest.Views) {
 }
 
 func unpaired(code string) tray.State {
-	return tray.State{Server: server, CanChangeServer: true, PairingCode: code}
+	return tray.State{Server: server, CanChangeServer: true, SignInURL: code}
 }
 
 func paired(status tray.Status) tray.State {
@@ -61,11 +61,11 @@ func TestAnAcceptedAddressHidesTheOldCodeUntilTheNewOne(t *testing.T) {
 	}
 	g.Answered(nil)
 	g.Review(unpaired("OLD"), nil)
-	if texts := paneltest.Texts(shown.Home); slices.Contains(texts, "OLD") || !slices.Contains(texts, "Getting a pairing code…") {
+	if texts := paneltest.Texts(shown.Home); slices.Contains(texts, "OLD") || !slices.Contains(texts, "Preparing sign-in…") {
 		t.Errorf("page %q", texts)
 	}
 	g.Review(unpaired("NEW"), nil)
-	if texts := paneltest.Texts(shown.Home); !slices.Contains(texts, "NEW") {
+	if texts := paneltest.Texts(shown.Home); buttonTitled(t, shown.Home, "Sign In").Payload != "NEW" {
 		t.Errorf("page %q", texts)
 	}
 }
@@ -86,7 +86,7 @@ func TestARefusedAddressCanBeCorrected(t *testing.T) {
 	}
 	g.KeepServer()
 	g.Review(state, nil)
-	if texts := paneltest.Texts(shown.Home); !slices.Contains(texts, "ONE") {
+	if texts := paneltest.Texts(shown.Home); buttonTitled(t, shown.Home, "Sign In").Payload != "ONE" {
 		t.Errorf("page %q", texts)
 	}
 	if !g.Submit(state) {

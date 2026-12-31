@@ -1,13 +1,13 @@
 import { DEVICE_FINGERPRINT, DEVICE_KEY, newLogin, resetSdk } from "./support/fake-sdk.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { proveHost, verifyClaimProof } from "@opendesk/grants";
-import { parsePairingCode } from "@opendesk/protocol";
+import { parseHostLogin } from "@opendesk/protocol";
 import { json, refusal, serve } from "./support/fake-server.ts";
-import { button, cleanup, click, field, render, see, text, type } from "./support/ui.tsx";
+import { button, cleanup, click, render, see, text } from "./support/ui.tsx";
 
 const { Pair } = await import("../src/screens/pair.tsx");
 
-const CODE = "7KQ2M-ABCDE-FGHJK-MNPQR";
+const CODE = "#login=7KQ2M.ABCDE" + "a".repeat(38);
 const machine = {
   machineId: "machine-0000000001",
   hostKey: "H".repeat(42) + "A",
@@ -16,7 +16,7 @@ const machine = {
 };
 
 async function pairingServer(claim?: () => Response) {
-  const code = parsePairingCode(CODE);
+  const code = parseHostLogin(CODE);
   if (!code) throw new Error("test code is invalid");
   const hostProof = await proveHost(code, machine);
   return serve({
@@ -28,36 +28,43 @@ async function pairingServer(claim?: () => Response) {
   });
 }
 
-async function findMachine(code: string): Promise<void> {
-  await type(field("Pairing code"), code);
-  await click(button("Continue"));
+function show(fragment = CODE) {
+  return render(
+    <Pair
+      login={newLogin()}
+      fragment={fragment}
+      email="me@example.com"
+      onPaired={() => undefined}
+      clearLogin={() => undefined}
+    />,
+  );
 }
 
 beforeEach(() => {
   resetSdk();
-  window.history.replaceState(null, "", "/pair");
+  window.history.replaceState(null, "", "/add");
 });
 afterEach(cleanup);
 
-describe("pairing", () => {
+describe("host sign-in", () => {
   test("confirms the machine name, then registers this browser and claims", async () => {
     const calls = await pairingServer();
-    await render(<Pair login={newLogin()} onPaired={() => undefined} />);
-    await findMachine("7kq2m abcde fghjk mnpqr");
-    await see("Pair Studio Mac?");
+    await show();
+    await see("Add Studio Mac?");
+    expect(text()).toContain("me@example.com");
+    expect(text()).not.toContain("Pairing code");
     expect(calls.map((call) => call.path)).toEqual(["/api/pairings/lookup"]);
     expect(calls[0]?.body).toEqual({ lookup: "7KQ2M" });
 
-    await click(button("Pair"));
-    await see("Studio Mac is paired");
-    expect(text()).toContain("Sign in on any browser or phone to connect.");
+    await click(button("Add computer"));
+    await see("Studio Mac is ready");
+    expect(text()).toContain("Sign in as me@example.com on another device to connect.");
     expect(text()).toContain(DEVICE_FINGERPRINT);
     expect(text()).toContain("should show the same one");
 
     expect(calls.map((call) => call.path)).toEqual([
       "/api/pairings/lookup",
       "/api/devices",
-      "/api/pairings/lookup",
       "/api/pairings/pairing-00000001/claim",
     ]);
     const registered = calls[1];
@@ -65,71 +72,61 @@ describe("pairing", () => {
     const claimed = calls.at(-1);
     const body = claimed?.body as { issuerKey: string; claimProof: string };
     expect(body.issuerKey).toBe(DEVICE_KEY);
-    const code = parsePairingCode(CODE);
+    const code = parseHostLogin(CODE);
     const claim = { ...machine, issuerKey: DEVICE_KEY, issuerKind: "device" as const };
     expect(code && (await verifyClaimProof(code, claim, body.claimProof))).toBe(true);
   });
 
-  test("takes the code from the URL fragment and removes it from the address bar", async () => {
-    await pairingServer();
-    window.history.replaceState(null, "", `/pair#${CODE.toLowerCase()}`);
-    await render(<Pair login={newLogin()} onPaired={() => undefined} />);
-    await see("Pair Studio Mac?");
-    expect(window.location.hash).toBe("");
-  });
-
-  test("explains that the code in an old link may be expired", async () => {
-    serve({ "POST /api/pairings/lookup": () => refusal(404, "not-found") });
-    window.history.replaceState(null, "", `/pair#${CODE}`);
-    await render(<Pair login={newLogin()} onPaired={() => undefined} />);
-    await see("Codes work once and expire after 5 minutes");
-    expect(field("Pairing code").value).toBe(CODE);
-    expect(window.location.hash).toBe("");
-  });
-
-  test("never sends the secret part of the code", async () => {
+  test("cancelling makes no claim", async () => {
     const calls = await pairingServer();
-    await render(<Pair login={newLogin()} onPaired={() => undefined} />);
-    await findMachine(CODE);
-    await see("Pair Studio Mac?");
-    await click(button("Pair"));
-    await see("is paired");
-    expect(JSON.stringify(calls)).not.toContain("ABCDE");
+    await show();
+    await see("Add Studio Mac?");
+    await click(button("Cancel"));
+    expect(window.location.pathname).toBe("/machines");
+    expect(calls.map((call) => call.path)).toEqual(["/api/pairings/lookup"]);
   });
 
-  test("says a mistyped secret is wrong and shows no machine", async () => {
-    await pairingServer();
-    await render(<Pair login={newLogin()} onPaired={() => undefined} />);
-    await findMachine("7KQ2M-ABCDE-FGHJK-MNPQS");
-    await see("That code is wrong");
+  test("verifies the secret before showing a computer", async () => {
+    const calls = await pairingServer();
+    await show(CODE.replace("ABCDE", "FEDCB"));
+    await see("couldn't verify this computer");
     expect(text()).not.toContain("Studio Mac");
+    expect(JSON.stringify(calls)).not.toContain("FEDCB");
   });
 
-  test("explains that an unknown code may be expired or used", async () => {
+  test("explains when the host is no longer waiting", async () => {
     serve({ "POST /api/pairings/lookup": () => refusal(404, "not-found") });
-    await render(<Pair login={newLogin()} onPaired={() => undefined} />);
-    await findMachine(CODE);
-    await see("Codes work once and expire after 5 minutes");
+    await show();
+    await see("sign-in link has expired");
   });
 
   test.each([
-    [409, "conflict", "Open the OpenDesk settings there, remove that access, then pair again."],
-    [410, "expired", "This code has expired"],
+    [409, "conflict", "This link was already used"],
+    [410, "expired", "sign-in link has expired"],
   ])("reports a claim refused with %i", async (status, code, message) => {
     await pairingServer(() => refusal(status, code));
-    await render(<Pair login={newLogin()} onPaired={() => undefined} />);
-    await findMachine(CODE);
-    await see("Pair Studio Mac?");
-    await click(button("Pair"));
+    await show();
+    await see("Add Studio Mac?");
+    await click(button("Add computer"));
     await see(message);
-    expect(text()).not.toContain("is paired");
+    expect(text()).not.toContain("is ready");
   });
 
-  test("does not call the server for an incomplete code", async () => {
+  test.each(["#login=7KQ2M", "#7KQ2M-ABCDE-FGHJK-MNPQR", CODE + "extra"])(
+    "rejects invalid sign-in requests locally",
+    async (fragment) => {
+      const calls = await pairingServer();
+      await show(fragment);
+      await see("sign-in link is invalid");
+      expect(calls).toEqual([]);
+    },
+  );
+
+  test("shows installation instructions without a link", async () => {
     const calls = await pairingServer();
-    await render(<Pair login={newLogin()} onPaired={() => undefined} />);
-    await findMachine("7KQ2M");
-    await see("15 are missing");
+    await show("");
+    await see("Install the host app");
+    expect(text()).not.toContain("Pairing code");
     expect(calls).toEqual([]);
   });
 });

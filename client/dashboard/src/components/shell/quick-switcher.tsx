@@ -16,7 +16,7 @@ import { SECTIONS } from "./sections.ts";
 
 type QuickSwitcherProps = { open: boolean; onOpenChange: (open: boolean) => void };
 
-const PAGES = [...SECTIONS, { href: "/pair", label: "Pair a machine", icon: Plus }];
+const PAGES = [...SECTIONS, { href: "/add", label: "Add a computer", icon: Plus }];
 
 export function QuickSwitcher({ open, onOpenChange }: QuickSwitcherProps) {
   const machines = useMachines().data ?? [];
