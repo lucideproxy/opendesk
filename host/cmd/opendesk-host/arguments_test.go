@@ -19,7 +19,7 @@ func TestNoArgumentsRunTheApp(t *testing.T) {
 		t.Fatal(err)
 	}
 	options := parsed.options
-	if parsed.command != commandRun || options.Headless || !options.StartAtLogin ||
+	if parsed.command != commandRun || options.Headless || options.MatchDisplay || !options.StartAtLogin ||
 		options.Source != app.SourceScreen || options.Input != app.InputNative || options.Name == "" {
 		t.Fatalf("parsed %+v", parsed)
 	}
@@ -58,6 +58,19 @@ func TestFlagsAreRead(t *testing.T) {
 	}
 }
 
+func TestMatchingTheDisplayIsAskedForExplicitly(t *testing.T) {
+	parsed, err := parse([]string{"--headless", "--match-display"}, io.Discard)
+	if err != nil || !parsed.options.MatchDisplay || !parsed.options.Headless {
+		t.Fatalf("parsed %+v, %v", parsed, err)
+	}
+	if _, err := parse([]string{"--match-display", "--source", "pattern"}, io.Discard); !errors.Is(err, errNothingToMatch) {
+		t.Errorf("a test pattern has no display to match, but got %v", err)
+	}
+	if _, err := parseForApp([]string{"--match-display"}, io.Discard); !errors.Is(err, errAppTakesNoArg) {
+		t.Errorf("the app took an option: %v", err)
+	}
+}
+
 func TestBadArgumentsAreRefused(t *testing.T) {
 	for _, arguments := range []string{
 		"start", "run extra", "--source camera", "--input mouse", "--server desk.example.com", "--name=", "--log-level loud",
@@ -74,7 +87,7 @@ func TestHelpDocumentsTheOutput(t *testing.T) {
 	if _, err := parse([]string{"--help"}, &output); !errors.Is(err, flag.ErrHelp) {
 		t.Fatal(err)
 	}
-	for _, text := range []string{"OPENDESK_PAIRING_CODE", "OPENDESK_NOTICE", "made up", "input.jsonl", "-headless"} {
+	for _, text := range []string{"OPENDESK_PAIRING_CODE", "OPENDESK_NOTICE", "made up", "input.jsonl", "-headless", "-match-display"} {
 		if !strings.Contains(output.String(), text) {
 			t.Errorf("help lacks %s", text)
 		}

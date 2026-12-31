@@ -28,13 +28,13 @@ func (h *Host) keepMonitor() (stop func()) {
 
 func (h *Host) findVirtualMonitor() {
 	if err := h.equipment.fitterErr; err != nil {
-		if !errors.Is(err, errors.ErrUnsupported) {
+		if h.options.MatchDisplay || !errors.Is(err, errors.ErrUnsupported) {
 			h.showMonitorProblem(fmt.Errorf("the shared screen can't match the viewer: %w", err))
 		}
 		return
 	}
 	enabled, err := h.vault.VirtualMonitor()
-	h.useVirtualMonitor(enabled, err)
+	h.useVirtualMonitor(enabled || h.options.MatchDisplay, err)
 }
 
 func (h *Host) setVirtualMonitor(enabled bool) {

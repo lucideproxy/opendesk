@@ -67,6 +67,32 @@ func TestTheVirtualMonitorIsOffUntilChosenAndThenRemembered(t *testing.T) {
 	}
 }
 
+func TestTheCommandLineMatchesTheDisplayWithoutSavingIt(t *testing.T) {
+	rig := newScreenRig(t)
+	rig.options.Headless, rig.options.MatchDisplay = true, true
+	stop := rig.start(t)
+	rig.awaitLine(t, "OPENDESK_STATUS=ready")
+	rig.visit(t)
+	if _, present := rig.system.monitors.count(); present != 1 {
+		t.Fatalf("%d monitors", present)
+	}
+	must(t, stop())
+	if _, present := rig.system.monitors.count(); present != 0 {
+		t.Fatal("the display stayed matched after the host stopped")
+	}
+	if enabled, err := rig.vault().VirtualMonitor(); err != nil || enabled {
+		t.Fatalf("saved %v, %v", enabled, err)
+	}
+}
+
+func TestAskingForTheImpossibleOnTheCommandLineIsAProblem(t *testing.T) {
+	rig := newScreenRig(t)
+	rig.options.Headless, rig.options.MatchDisplay = true, true
+	rig.system.monitors.unsupported = errors.ErrUnsupported
+	rig.start(t)
+	rig.awaitLine(t, "OPENDESK_PROBLEM=The shared screen can't match the viewer: .+")
+}
+
 func TestARefusedVirtualMonitorIsAProblem(t *testing.T) {
 	rig := newScreenRig(t)
 	must(t, rig.vault().SetVirtualMonitor(true))

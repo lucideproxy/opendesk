@@ -54,6 +54,11 @@ Logs go to stderr, and without --headless also to a log file.
 it has two shapes, follows positions received with --input log, and switches shape on
 every button press, so the real mouse is never read.
 
+--match-display makes the shared screen fit the viewer for as long as the host runs, without
+changing the saved setting. A Mac shares a separate virtual monitor. A Windows PC switches its
+main display to the closest resolution it supports at the same refresh rate, which is also what
+anyone in front of it sees, and switches back 15 seconds after the viewer leaves.
+
 --input log writes every input event as a line of JSON to input.jsonl in the config
 folder instead of using the mouse and keyboard.
 
@@ -61,8 +66,9 @@ flags:
 `
 
 var (
-	errVersion       = errors.New("version requested")
-	errAppTakesNoArg = errors.New("the OpenDesk app takes no commands or options, use its window, or build opendesk-host from source")
+	errVersion        = errors.New("version requested")
+	errNothingToMatch = errors.New("--match-display needs --source screen")
+	errAppTakesNoArg  = errors.New("the OpenDesk app takes no commands or options, use its window, or build opendesk-host from source")
 )
 
 type request struct {
@@ -110,6 +116,7 @@ func parse(arguments []string, output io.Writer) (request, error) {
 	input := flags.String("input", string(app.InputNative), "where input goes: native, log or none")
 	name := flags.String("name", app.DefaultName(), "name shown in the dashboard")
 	flags.BoolVar(&parsed.options.Headless, "headless", false, "print to stdout instead of opening a window")
+	flags.BoolVar(&parsed.options.MatchDisplay, "match-display", false, "make the shared screen fit the viewer")
 	version := flags.Bool("version", false, "print the version")
 	flags.TextVar(&parsed.logLevel, "log-level", slog.LevelInfo, "debug, info, warn or error")
 	if err := flags.Parse(arguments); err != nil {
@@ -133,6 +140,9 @@ func (r *request) finish(server, folder string) error {
 	}
 	if !slices.Contains([]app.InputKind{app.InputNative, app.InputLog, app.InputNone}, r.options.Input) {
 		return fmt.Errorf("unknown input %q, use native, log or none", r.options.Input)
+	}
+	if r.options.MatchDisplay && r.options.Source != app.SourceScreen {
+		return errNothingToMatch
 	}
 	if err := app.CheckName(r.options.Name); err != nil {
 		return err

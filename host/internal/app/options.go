@@ -51,6 +51,7 @@ type Options struct {
 	Headless     bool
 	MenuOnly     bool
 	StartAtLogin bool
+	MatchDisplay bool
 	Output       io.Writer
 	Log          *slog.Logger
 }
