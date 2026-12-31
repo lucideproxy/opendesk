@@ -1,6 +1,6 @@
 # Integration quickstart
 
-There are three ways to put OpenDesk in front of your users. Pick by who owns the accounts, because that decides where the code runs and who holds the keys.
+Choose an integration based on where people sign in and who should manage their computers.
 
 | You have                                                               | Use                                                             | You write                            |
 | ---------------------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------ |
@@ -12,11 +12,11 @@ Start with the link unless you know it isn't enough. If a coding agent is doing 
 
 ## Before you start
 
-- **A server you run**, at a stable HTTPS origin. This guide writes it as `https://desk.example.com`, which is a placeholder. Use [Docker Compose](self-hosting.md) or [Cloudflare Workers](setup.md#hosted-on-cloudflare), and create the first account before you open it to the public.
+- **An OpenDesk server** at a stable HTTPS origin. Replace `https://desk.example.com` with its address. For a launch link, you can use an existing server with its operator's permission. To run your own, use [Docker Compose](self-hosting.md) or [Cloudflare Workers](setup.md#hosted-on-cloudflare) and create the first account before opening registration.
 - **A computer to control**, running [the host](setup.md#the-host-app). The link and the account SDK use the installed app's **Sign In**. The project SDK uses the command-line host instead.
 - **[Bun](https://bun.sh) 1.4.4** and a clone of this repository, if you're using either SDK.
 
-There is no central OpenDesk service to sign up for. Each server has its own accounts and computers, and a login on one doesn't work on another. OAuth and "Sign in with OpenDesk" aren't available yet.
+Each server manages its own accounts and computers. OpenDesk doesn't currently offer cross-server sign-in or an OAuth login for partner apps.
 
 ## Link to the dashboard
 
@@ -28,7 +28,7 @@ There is no central OpenDesk service to sign up for. Each server has its own acc
 
 Put the same link on every site. It needs no key, no SDK and no origin allowlist, because sign-in, the computer list and the session all stay on the desk server. Each visitor sees their own computers or a sign-in form.
 
-Open it in a real tab and don't put the dashboard in an iframe. The link can't tell your page who signed in or which computers they have. [Offer OpenDesk from many sites](hosted-integrations.md) covers downloads, branding and relay costs.
+Open the link in a new tab outside any proxy or iframe. Your page receives no information about the account or its computers. [Offer OpenDesk from many sites](hosted-integrations.md) covers downloads, branding and relay costs.
 
 ## Get the SDK
 

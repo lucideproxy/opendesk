@@ -91,9 +91,23 @@ If you lose your password, `bun run reset-password` prints a link where you choo
 
 To have people confirm their address and reset their own password, turn on [Email Sending](https://developers.cloudflare.com/email-service/) for a domain in your account and set `EMAIL_FROM` to an address on it, such as `desk@example.com`. Sending to anyone but yourself needs the Workers Paid plan. Accounts made before that confirm their address the next time they sign in.
 
-The landing page in [`client/site`](../client/site) can share the domain. Deploy it as its own Worker and add it to the dashboard's `wrangler.jsonc` as a service binding named `SITE`. It then answers at `/`, and the dashboard stays at `/machines`.
-
 To let more people in later, set `SIGNUP` in `wrangler.jsonc` to `open` and deploy again. It takes `first`, which is the default, `open` or `closed`.
+
+### Serve the site and docs on your domain
+
+The [public site](../client/site) can share the dashboard's domain. From the repository root, build it with the public hostname. Replace `desk.example.com` so the Markdown links and prompts point to your own site.
+
+```sh
+OPENDESK_SITE_DOMAIN=desk.example.com bun run --filter @opendesk/site build
+```
+
+Deploy [the site Worker](../client/site/wrangler.jsonc) with its built assets. In the dashboard Worker's [configuration](../server/worker/wrangler.jsonc), add the following service binding to the top-level object. If you renamed the site Worker, use its new name for `service`.
+
+```json
+{ "services": [{ "binding": "SITE", "service": "opendesk-site" }] }
+```
+
+Redeploy the dashboard Worker. Check that `/docs/` opens the guides, `/docs/agents.md` returns Markdown, `/llms.txt` lists your domain and `/machines` still opens the dashboard. For a separate static site, serve the contents of `client/site/dist` from the domain root with extensionless HTML routes. Set `OPENDESK_DASHBOARD_URL` to the full HTTPS address of the dashboard during the site build.
 
 ## On your iPhone or iPad
 

@@ -15,7 +15,7 @@ Ask the user only for what you can't find in their code: the desk server's origi
 
 ## What to know first
 
-- **Every deployment is separate.** There is no central OpenDesk service, cross-server sign-in or OAuth. If a task depends on one, say so and don't invent an endpoint.
+- **Every deployment is separate.** A launch link can point to an existing server with the operator's permission. Cross-server sign-in and OAuth for partner apps aren't available. If a task depends on either, explain that limit.
 - **`https://desk.example.com` is a placeholder.** Replace it with the origin the user gives you, and don't guess a live one.
 - **`@opendesk/client` isn't on npm.** [Build and pack it from this repository](integration-quickstart.md#get-the-sdk). `@opendesk/react` is source you copy from [`client/react/src`](../client/react/src).
 - **A host key identifies a computer.** The browser checks the connection against it, so it has to come from pairing or the user's account.
@@ -41,7 +41,7 @@ Ask the user only for what you can't find in their code: the desk server's origi
 ## Rules that keep it safe
 
 - **Keep the project key on the backend.** It can open every computer in the project. Don't put it in client code, a public environment variable, a log or a commit.
-- **Let the user create the key.** `bun run key` prints the secret, so running it yourself would put it in your transcript. Ask the user to run it and store the result.
+- **Protect key generation.** `bun run key` prints a secret the first time. Use the project's secret-management workflow and keep its output out of transcripts. If no private channel is available, have the operator generate and store the key locally.
 - **Take the user ID from the session.** Use the same permanent ID as `sub` when pairing and when signing grants. Never accept it from the request body.
 - **Check before you sign.** The grant endpoint verifies `Origin`, the session, the plan and ownership of `machineId`, in every request.
 - **Sign `["view"]` for view-only access.** The `viewOnly` option on `connect` doesn't restrict anyone by itself when your backend signs the grant.
