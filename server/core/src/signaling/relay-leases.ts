@@ -68,8 +68,11 @@ export class RelayLeases {
     if (!lease) return;
     const spentUntil = Math.max(now.getTime(), committedUntil(lease, iceProviders[lease.route]));
     const unused = Math.floor((lease.dueAt - spentUntil) / 1000);
-    if (relayUsage && unused > 0) await relayUsage.giveBack(lease.accountHash, unused, now);
-    await this.#revoke(lease);
+    const revoked = await this.#revoke(lease);
+    if (revoked && relayUsage && unused > 0 && unused <= PAID_SECONDS) {
+      const reservedAt = new Date(lease.dueAt - PAID_SECONDS * 1000);
+      await relayUsage.giveBack(lease.accountHash, unused, reservedAt);
+    }
   }
 
   async renewDue(machineId: string, isHeld: (leaseId: string) => boolean): Promise<string[]> {
@@ -106,9 +109,17 @@ export class RelayLeases {
     const lease = { id, machineId, accountHash, route, startedAt };
     const dueAt = startedAt + seconds * 1000;
     if (!(await relayLeases.open({ ...lease, dueAt }, MAX_RELAY_LEASES_PER_MACHINE))) return null;
-    if (relayUsage && !(await relayUsage.reserve(accountHash, seconds, now))) {
-      await relayLeases.remove(id);
-      return null;
+    if (relayUsage) {
+      const reserved = await relayUsage
+        .reserve(accountHash, seconds, now)
+        .catch(async (error: unknown) => {
+          await relayLeases.remove(id);
+          throw error;
+        });
+      if (!reserved) {
+        await relayLeases.remove(id);
+        return null;
+      }
     }
     await this.scheduleNext(machineId);
     return id;
@@ -122,12 +133,14 @@ export class RelayLeases {
       return true;
     }
     const seconds = Math.ceil((now.getTime() - dueAt) / 1000) + PAID_SECONDS;
-    if (!(await relayUsage.reserve(accountHash, seconds, now))) return false;
-    await relayLeases.setDue(id, dueAt + seconds * 1000);
+    const nextDueAt = dueAt + seconds * 1000;
+    const reservedAt = new Date(nextDueAt - PAID_SECONDS * 1000);
+    if (!(await relayUsage.reserve(accountHash, seconds, reservedAt))) return false;
+    await relayLeases.setDue(id, nextDueAt);
     return true;
   }
 
-  async #revoke({ id, machineId, route, revocation, ...lease }: RelayLease): Promise<void> {
+  async #revoke({ id, machineId, route, revocation, ...lease }: RelayLease): Promise<boolean> {
     const { clock, relayLeases, iceProviders } = this.#services;
     const provider = iceProviders[route];
     const now = clock.now().getTime();
@@ -139,10 +152,11 @@ export class RelayLeases {
         this.#report("revoking relay credentials failed", route, error);
         await relayLeases.setDue(id, now + Math.max(RETRY_MS, now - (lease.endedAt ?? now)));
         await this.scheduleNext(machineId);
-        return;
+        return false;
       }
     }
     await relayLeases.remove(id);
+    return true;
   }
 
   #report(message: string, route: Route, error: unknown): void {

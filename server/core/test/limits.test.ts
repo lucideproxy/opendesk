@@ -47,3 +47,18 @@ test("relay time is reserved per account and month, never past the limit", async
   await usage.giveBack("bob", 500, december);
   expect(await usage.reserve("bob", 101, december)).toBe(false);
 });
+
+test("the shared limit applies to new rows and updates without losing individual limits", async () => {
+  const usage = createStoredRelayUsage(createTestDatabase(), 90, 120);
+  const december = new Date("2026-12-31T23:59:50Z");
+  const january = new Date("2027-01-01T00:00:00Z");
+  expect(await usage.reserve("ada", 60, december)).toBe(true);
+  expect(await usage.reserve("ada", 31, december)).toBe(false);
+  expect(await usage.reserve("bob", 60, december)).toBe(true);
+  expect(await usage.reserve("ada", 1, december)).toBe(false);
+  expect(await usage.reserve("cam", 1, december)).toBe(false);
+  await usage.giveBack("bob", 30, december);
+  expect(await usage.reserve("ada", 30, december)).toBe(true);
+  expect(await usage.reserve("ada", 90, january)).toBe(true);
+  expect(await usage.reserve("cam", 31, january)).toBe(false);
+});

@@ -33,6 +33,7 @@ describe("configuration", () => {
       stunUrls: ["stun:stun.cloudflare.com:3478"],
       relayTtlSeconds: 86_400,
       relayMinutesPerMonth: null,
+      relayTotalMinutesPerMonth: null,
     });
   });
 

@@ -21,7 +21,8 @@ export type RoomDependencies = {
 
 export function createRoomServices(dependencies: RoomDependencies): RoomServices {
   const { configuration, database, limiter, clock, log } = dependencies;
-  const { routes, routeTimeoutMs, relayMinutesPerMonth } = configuration;
+  const { routes, routeTimeoutMs, relayMinutesPerMonth, relayTotalMinutesPerMonth } = configuration;
+  const accountLimit = relayMinutesPerMonth ?? relayTotalMinutesPerMonth;
   return {
     routes,
     routeTimeoutMs,
@@ -31,9 +32,13 @@ export function createRoomServices(dependencies: RoomDependencies): RoomServices
     iceProviders: createIceProviders(configuration, clock),
     relayLeases: createRelayLeaseStore(database),
     relayUsage:
-      relayMinutesPerMonth === null
+      accountLimit === null
         ? null
-        : createStoredRelayUsage(database, relayMinutesPerMonth * 60),
+        : createStoredRelayUsage(
+            database,
+            accountLimit * 60,
+            relayTotalMinutesPerMonth === null ? null : relayTotalMinutesPerMonth * 60,
+          ),
     confirmGrant: (viewer, grant) => confirmGrant({ database, clock }, viewer, grant),
     machineIssuers: (machineId) => listMachineIssuers(database, machineId, clock.now()),
     machineSeen: (machineId, at, formFactor) =>

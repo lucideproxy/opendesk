@@ -77,6 +77,7 @@ const Environment = v.object({
   STUN_URLS: v.optional(urlList(StunUrl), DEFAULT_STUN_URL),
   RELAY_TTL_SECONDS: v.optional(integerBetween(60, 2 * DAY_SECONDS), String(DAY_SECONDS)),
   RELAY_MINUTES_PER_MONTH: v.optional(integerBetween(1, 1_000_000)),
+  RELAY_TOTAL_MINUTES_PER_MONTH: v.optional(integerBetween(1, 1_000_000)),
 });
 type Environment = v.InferOutput<typeof Environment>;
 
@@ -95,6 +96,7 @@ export type Configuration = {
   stunUrls: string[];
   relayTtlSeconds: number;
   relayMinutesPerMonth: number | null;
+  relayTotalMinutesPerMonth: number | null;
 };
 
 function readCloudflare(environment: Environment): CloudflareTurn | null {
@@ -176,5 +178,6 @@ export function readConfiguration(source: Record<string, unknown>): Configuratio
     stunUrls: environment.STUN_URLS,
     relayTtlSeconds: environment.RELAY_TTL_SECONDS,
     relayMinutesPerMonth: environment.RELAY_MINUTES_PER_MONTH ?? null,
+    relayTotalMinutesPerMonth: environment.RELAY_TOTAL_MINUTES_PER_MONTH ?? null,
   };
 }

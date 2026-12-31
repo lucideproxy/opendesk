@@ -168,3 +168,31 @@ test("a database failure while renewing is retried", async () => {
   await relay.freshRoom().wake(MACHINE_ID);
   expect(await relay.spent()).toBe(120);
 });
+
+test("a failed revocation does not refund an outstanding credential", async () => {
+  const { provider } = createRelayProvider();
+  const relay = await startRelay(600, { ...provider, revoke: fail });
+  relay.clock.advance(10_000);
+  await relay.leave(relay.viewer);
+  expect(await relay.spent()).toBe(60);
+  expect(await relay.leases()).toHaveLength(1);
+});
+
+test("unused time returns to the same month that paid for it", async () => {
+  const database = createTestDatabase();
+  const usage = createStoredRelayUsage(database, 600);
+  const { provider } = createRelayProvider();
+  const room = createFakeRoom(
+    { iceProviders: { cloudflare: provider }, relayUsage: usage },
+    database,
+  );
+  room.clock.advance(Date.parse("2026-12-31T23:59:45Z") - room.clock.now().getTime());
+  await room.connectHost();
+  const viewer = await room.connectViewer();
+  await room.deliver(viewer, sessionRequest(GRANT, "cloudflare"));
+  room.clock.advance(20000);
+  await usage.reserve("account-hash", 100, room.clock.now());
+  await room.leave(viewer);
+  const rows = await database.select().from(relayUsage).orderBy(relayUsage.month);
+  expect(rows.map(({ seconds }) => seconds)).toEqual([20, 100]);
+});

@@ -8,7 +8,7 @@ import { firstSignupSection } from "./sections/first-signup.ts";
 import { formFactorSection } from "./sections/form-factor.ts";
 import { managementSection } from "./sections/management.ts";
 import { pairingSection } from "./sections/pairing.ts";
-import { relayLimitSection } from "./sections/relay-limit.ts";
+import { relayLimitSection, totalRelayLimitSection } from "./sections/relay-limit.ts";
 import { removalSection } from "./sections/removal.ts";
 import { replacementSection } from "./sections/replacement.ts";
 import { signalingSection } from "./sections/signaling.ts";
@@ -66,6 +66,7 @@ export function runServerContract(runner: ContractRunner, start: StartServer): v
     ["closed signup", { SIGNUP: "closed" }, closedSignupSection],
     ["default signup", { SIGNUP: "" }, firstSignupSection],
     ["a relay limit", { RELAY_MINUTES_PER_MONTH: "15" }, relayLimitSection],
+    ["a shared relay limit", { RELAY_TOTAL_MINUTES_PER_MONTH: "15" }, totalRelayLimitSection],
   ];
   for (const [name, changes, section] of variants) {
     runner.describe(`server contract with ${name}`, () => {

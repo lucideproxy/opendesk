@@ -27,6 +27,20 @@ async function askOnce(server: ContractServer, issuer: Issuer, subject: string) 
   return ask(socket, grant, "coturn");
 }
 
+export const totalRelayLimitSection: Section = ({ test }, server) => {
+  test("competing accounts cannot overbook the server's relay allowance", async () => {
+    const issuers = await Promise.all([createDeviceUser(server()), createDeviceUser(server())]);
+    const answers = await Promise.all(issuers.map((issuer) => askOnce(server(), issuer, "viewer")));
+    assert.deepEqual(answers.toSorted(), ["relay-limit", "session.ice"]);
+    const third = await createDeviceUser(server());
+    const machine = await pairHost(server(), third);
+    await openHost(server(), machine);
+    const { socket, grant } = await openViewer(server(), machine, third);
+    assert.equal(await ask(socket, grant, "coturn"), "relay-limit");
+    assert.equal(await ask(socket, grant, "direct"), "session.ice");
+  });
+};
+
 export const relayLimitSection: Section = ({ describe, test }, server) => {
   describe("with a monthly relay limit", () => {
     test("reserves the time of a credential before handing it out", async () => {

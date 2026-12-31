@@ -75,6 +75,7 @@
     "STUN_URLS": "",
     "RELAY_TTL_SECONDS": "",
     "RELAY_MINUTES_PER_MONTH": "",
+    "RELAY_TOTAL_MINUTES_PER_MONTH": "",
   },
   "secrets": {
     "required": ["AUTH_SECRET", "TURN_KEY_ID", "TURN_KEY_API_TOKEN"],

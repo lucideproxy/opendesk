@@ -7,13 +7,36 @@ export function monthOf(at: Date): string {
   return at.toISOString().slice(0, 7);
 }
 
-export function createStoredRelayUsage(database: Database, limitSeconds: number): RelayUsage {
+export async function reservedSeconds(
+  database: Database,
+  accountHash: string,
+  month: string,
+): Promise<number> {
+  const [row] = await database
+    .select({ seconds: relayUsage.seconds })
+    .from(relayUsage)
+    .where(and(eq(relayUsage.userHash, accountHash), eq(relayUsage.month, month)));
+  return row?.seconds ?? 0;
+}
+
+export function createStoredRelayUsage(
+  database: Database,
+  limitSeconds: number,
+  totalSeconds: number | null = null,
+): RelayUsage {
   return {
     async reserve(accountHash, seconds, at) {
+      const month = monthOf(at);
+      const withinTotal =
+        totalSeconds === null
+          ? sql``
+          : sql`
+        and (select coalesce(sum(${relayUsage.seconds}), 0) from ${relayUsage}
+          where ${relayUsage.month} = ${month}) <= ${totalSeconds - seconds}`;
       const reserved = await database
         .insert(relayUsage)
         .select(
-          sql`select ${accountHash}, ${monthOf(at)}, ${seconds} where ${seconds} <= ${limitSeconds}`,
+          sql`select ${accountHash}, ${month}, ${seconds} where ${seconds} <= ${limitSeconds} ${withinTotal}`,
         )
         .onConflictDoUpdate({
           target: [relayUsage.userHash, relayUsage.month],
