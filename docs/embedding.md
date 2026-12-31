@@ -347,8 +347,8 @@ The SDK makes a key for the browser, registers it after sign-in and signs the gr
   ```
   redir /viewer /viewer/
   handle_path /viewer/* {
-  	root * /srv/viewer
-  	file_server
+    root * /srv/viewer
+    file_server
   }
   ```
 
