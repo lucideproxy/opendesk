@@ -25,7 +25,7 @@ bun install
 
 ### The host app
 
-Install the host on the computer you want to control. On a Mac or PC, enter your dashboard address if prompted, then choose **Sign In**. Your browser opens the pairing page with the code filled in. Check the computer name and choose **Pair**. You can still copy the code to pair from another device. Closing the app window leaves it running in the menu bar or next to the Windows clock.
+Install the host on the computer you want to control. On a Mac or PC, enter your dashboard address if prompted, then choose **Sign In**. Your browser opens the pairing page with the code filled in. Check the computer name and choose **Pair**. You can still copy the code to pair from another device. Closing the app window leaves it running in the menu bar or next to the Windows clock. To hear the computer from the dashboard, turn on **Share sound** in its settings. [The sound guide](docs/audio.md) has the details.
 
 To build apps for a particular server, set `OPENDESK_DEFAULT_SERVER` to its HTTPS origin before running either desktop build below. The release workflow also accepts this as a repository variable. Existing pairings and explicit server choices take precedence. To offer downloads in the dashboard, set `VITE_OPENDESK_MAC_DOWNLOAD` and `VITE_OPENDESK_WINDOWS_DOWNLOAD` to the URLs of the installers you host before building the dashboard. Omit them to hide the buttons. A server can also set them [when it starts](docs/self-hosting.md#your-own-name-logo-and-links), without a build, and that takes precedence. These are public build settings. Keep credentials out of them.
 

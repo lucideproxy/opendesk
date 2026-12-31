@@ -4,7 +4,15 @@ The host can send what the computer plays to the viewer. It's off until someone 
 
 ## Turning it on
 
-Sound works on macOS 13 or later and on Windows 10 and 11. It's a flag of the command line host for now, and the installed apps have no setting for it yet.
+Sound works on macOS 13 or later and on Windows 10 and 11. In the installed app, open **Settings** and turn on **Share sound**. It's off until then, and the app remembers the choice. On a Mac it uses the Screen Recording permission, which the main window asks for when it's missing.
+
+Changing the setting drops the current connection, because an offer either has sound or it doesn't. The viewer reconnects by itself a moment later. Turning it off ends a running capture at once, even when the new setting can't be saved. The window then says so, because the old setting would return with the next start.
+
+While a viewer listens and the sound can't be captured, for example without a playback device, the window shows the reason and the video carries on.
+
+### On the command line
+
+The command line host ignores the saved setting, has no switch for it in its window, and shares sound only with a flag.
 
 ```sh
 cd host

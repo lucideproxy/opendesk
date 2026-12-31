@@ -209,6 +209,7 @@ A host offers sound only when someone turned it on at the computer. The offer th
 
 - The track stays silent until the viewer sends `sound` with `on: true` on the `control` channel, and the host captures nothing before that. `on: false` ends the capture. The last message wins, every new connection starts silent, and a viewer that wants sound back after a reconnect asks again.
 - `view` is enough to listen, because sound is part of what the computer shows.
+- When someone changes the sound setting at the computer, the host closes the connection without `session.end`. The viewer reconnects as after any lost connection, and the new offer follows the new setting.
 - A viewer that doesn't know `sound` never sends it. It gets a track without packets and works as before. A viewer that rejects the audio section still gets the video. A host that offered no sound ignores the message.
 - The viewer adds `stereo=1` to the Opus parameters of its answer before signing it, because browsers otherwise mix the sound down to mono.
 - Sound and video belong to different media streams, so the browser doesn't hold the video back to match them.
