@@ -42,7 +42,7 @@ Each operating system implements the interfaces in `host/internal/media`, `host/
 
 `DisplayFitter` lets a controlling viewer request a display size. Platforms that return `errors.ErrUnsupported` omit the setting. Size changes settle for 200 ms and are applied at most every two seconds.
 
-On Windows, **Match resolution** uses the primary display. The host converts the viewer size to physical pixels, prefers a similar aspect ratio and checks that Windows accepts the mode. It keeps orientation, color depth and refresh rate within the available modes. A view-only session cannot trigger a change. After a manual change OpenDesk leaves the selection alone. The recovery file `display.json` records the original, confirmed and pending modes in the host configuration directory. If the app exits unexpectedly, restart OpenDesk to retry restoration.
+On Windows, **Match resolution** uses the primary display. The host converts the viewer size to physical pixels, prefers a similar aspect ratio and a standard 16:9 or 16:10 size, and checks that Windows accepts the mode. It keeps orientation and color depth, and prefers the current refresh rate but accepts another one from 60 Hz up. `Fitter.OnByDefault` turns the setting on in the packaged app until the user chooses. `host.json` records an explicit choice as `virtualMonitor` or `virtualMonitorOff`. A view-only session cannot trigger a change. After a manual change OpenDesk leaves the selection alone. The recovery file `display.json` records the original, confirmed and pending modes in the host configuration directory. If the app exits unexpectedly, restart OpenDesk to retry restoration.
 
 ### Mac virtual monitor
 

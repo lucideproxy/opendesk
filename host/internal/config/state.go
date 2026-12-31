@@ -10,7 +10,16 @@ type State struct {
 	Name              string `json:"name,omitempty"`
 	StartAtLoginAsked bool   `json:"startAtLoginAsked,omitempty"`
 	VirtualMonitor    bool   `json:"virtualMonitor,omitempty"`
+	VirtualMonitorOff bool   `json:"virtualMonitorOff,omitempty"`
 	SoundSharing      bool   `json:"soundSharing,omitempty"`
+}
+
+func (s *State) ChooseVirtualMonitor(enabled bool) {
+	s.VirtualMonitor, s.VirtualMonitorOff = enabled, !enabled
+}
+
+func (s State) UsesVirtualMonitor(byDefault bool) bool {
+	return s.VirtualMonitor || byDefault && !s.VirtualMonitorOff
 }
 
 type Folder string

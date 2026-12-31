@@ -33,7 +33,7 @@ func (h *Host) findVirtualMonitor() {
 		}
 		return
 	}
-	enabled, err := h.vault.VirtualMonitor()
+	enabled, err := h.vault.VirtualMonitor(h.options.MenuOnly && h.equipment.fitter.OnByDefault)
 	h.useVirtualMonitor(enabled || h.options.MatchDisplay, err)
 }
 

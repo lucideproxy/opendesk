@@ -11,6 +11,7 @@ import (
 func (native) DisplayFitter(recordPath string) (display.Fitter, error) {
 	matcher := matching.New(displaywindows.Screens{}, recordPath, slog.Default())
 	return display.Fitter{
-		Open: matcher.Open, Recover: matcher.Recover, NeedsSize: true, Unavailable: matching.ErrUnavailable,
+		Open: matcher.Open, Recover: matcher.Recover, NeedsSize: true, OnByDefault: true,
+		Unavailable: matching.ErrUnavailable,
 	}, nil
 }

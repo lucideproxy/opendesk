@@ -14,7 +14,7 @@ func (m *Matcher) fit(target *activeChange, size display.Size) error {
 	if err != nil {
 		return fmt.Errorf("list the resolutions: %w", err)
 	}
-	for _, mode := range better(pixels(size, target.Scale), target.Shown, target.Original, offered) {
+	for _, mode := range better(pixels(size, target.Scale, target.Original), target.Shown, target.Original, offered) {
 		if err := m.system.Check(target.Screen, mode); err != nil {
 			m.log.Debug("skipped a resolution", "mode", mode, "error", err)
 			continue

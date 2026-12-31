@@ -57,8 +57,8 @@ every button press, so the real mouse is never read.
 
 --match-display makes the shared screen fit the viewer for as long as the host runs, without
 changing the saved setting. A Mac shares a separate virtual monitor. A Windows PC switches its
-main display to the closest resolution it supports at the same refresh rate, which is also what
-anyone in front of it sees, and switches back 15 seconds after the viewer leaves.
+main display to a standard resolution it supports, which is also what anyone in front of it
+sees, and switches back 15 seconds after the viewer leaves.
 
 --input log writes every input event as a line of JSON to input.jsonl in the config
 folder instead of using the mouse and keyboard.

@@ -199,8 +199,10 @@ func TestSettingsAreOffUntilChosenAndThenRemembered(t *testing.T) {
 		read func(*Vault) (bool, error)
 		save func(*Vault, bool) error
 	}{
-		"virtual monitor": {(*Vault).VirtualMonitor, (*Vault).SetVirtualMonitor},
-		"sound sharing":   {(*Vault).SoundSharing, (*Vault).SetSoundSharing},
+		"virtual monitor": {
+			func(vault *Vault) (bool, error) { return vault.VirtualMonitor(false) }, (*Vault).SetVirtualMonitor,
+		},
+		"sound sharing": {(*Vault).SoundSharing, (*Vault).SetSoundSharing},
 	} {
 		vault, _ := newVault(t)
 		if enabled, err := setting.read(vault); err != nil || enabled {
@@ -219,6 +221,19 @@ func TestSettingsAreOffUntilChosenAndThenRemembered(t *testing.T) {
 		if settings, err := vault.folder.Load(); err != nil || settings.VirtualMonitor && settings.SoundSharing {
 			t.Fatalf("%s also changed another setting: %+v, %v", name, settings, err)
 		}
+	}
+}
+
+func TestADamagedSettingDoesNotTurnOnTheDefault(t *testing.T) {
+	vault, _ := newVault(t)
+	if enabled, err := vault.VirtualMonitor(true); err != nil || !enabled {
+		t.Fatalf("starts as %v, %v", enabled, err)
+	}
+	if err := os.WriteFile(filepath.Join(string(vault.folder), "host.json"), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if enabled, err := vault.VirtualMonitor(true); err == nil || enabled {
+		t.Fatalf("became %v, %v", enabled, err)
 	}
 }
 

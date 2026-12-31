@@ -96,6 +96,35 @@ func TestStateSurvivesSaveAndClear(t *testing.T) {
 	}
 }
 
+func TestAnExplicitVirtualMonitorChoiceBeatsTheDefault(t *testing.T) {
+	folder := Folder(t.TempDir())
+	expect := func(want map[bool]bool) {
+		t.Helper()
+		state, err := folder.Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for byDefault, enabled := range want {
+			if state.UsesVirtualMonitor(byDefault) != enabled {
+				t.Errorf("%+v with default %v isn't %v", state, byDefault, enabled)
+			}
+		}
+	}
+	expect(map[bool]bool{true: true, false: false})
+	for _, chosen := range []bool{false, true, false} {
+		state := State{Name: "Desk"}
+		state.ChooseVirtualMonitor(chosen)
+		if err := folder.Save(state); err != nil {
+			t.Fatal(err)
+		}
+		expect(map[bool]bool{true: chosen, false: chosen})
+	}
+	if err := os.WriteFile(folder.statePath(), []byte(`{"name":"Desk","virtualMonitor":true}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	expect(map[bool]bool{true: true, false: true})
+}
+
 func TestDamagedStateIsAnError(t *testing.T) {
 	folder := Folder(t.TempDir())
 	if err := os.WriteFile(folder.statePath(), []byte("{"), 0o600); err != nil {

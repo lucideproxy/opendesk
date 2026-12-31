@@ -15,5 +15,6 @@ type Fitter struct {
 	Open        Opener
 	Recover     func()
 	NeedsSize   bool
+	OnByDefault bool
 	Unavailable error
 }

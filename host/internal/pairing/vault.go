@@ -134,13 +134,13 @@ func (v *Vault) AskOnceAboutStartAtLogin() (first bool, err error) {
 	return first, err
 }
 
-func (v *Vault) VirtualMonitor() (enabled bool, err error) {
+func (v *Vault) VirtualMonitor(byDefault bool) (enabled bool, err error) {
 	settings, err := v.folder.Load()
-	return settings.VirtualMonitor, err
+	return err == nil && settings.UsesVirtualMonitor(byDefault), err
 }
 
 func (v *Vault) SetVirtualMonitor(enabled bool) error {
-	return v.changeSettings(func(settings *config.State) { settings.VirtualMonitor = enabled })
+	return v.changeSettings(func(settings *config.State) { settings.ChooseVirtualMonitor(enabled) })
 }
 
 func (v *Vault) SoundSharing() (enabled bool, err error) {

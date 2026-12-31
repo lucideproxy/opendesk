@@ -62,8 +62,55 @@ func TestTheVirtualMonitorIsOffUntilChosenAndThenRemembered(t *testing.T) {
 	rig.system.tray.await(t, "the setting to return", usesVirtualMonitor)
 	rig.system.tray.actions.SetVirtualMonitor(false)
 	rig.system.tray.await(t, "the setting", func(state tray.State) bool { return !state.VirtualMonitor })
-	if enabled, err := rig.vault().VirtualMonitor(); err != nil || enabled {
+	if enabled, err := rig.vault().VirtualMonitor(false); err != nil || enabled {
 		t.Fatalf("saved %v, %v", enabled, err)
+	}
+}
+
+func TestTheAppMatchesTheDisplayByDefaultUntilToldNotTo(t *testing.T) {
+	rig := newScreenRig(t)
+	rig.options.MenuOnly, rig.system.monitors.onByDefault = true, true
+	stop := rig.start(t)
+	rig.system.tray.await(t, "the setting to be on", usesVirtualMonitor)
+	rig.visit(t)
+	if _, present := rig.system.monitors.count(); present != 1 {
+		t.Fatalf("%d monitors", present)
+	}
+	rig.system.tray.actions.SetVirtualMonitor(false)
+	isOff := func(state tray.State) bool {
+		return isReady(state) && state.CanUseVirtualMonitor && !state.VirtualMonitor
+	}
+	rig.system.tray.await(t, "the setting to be off", isOff)
+	must(t, stop())
+	if _, present := rig.system.monitors.count(); present != 0 {
+		t.Fatal("the display stayed matched after the host stopped")
+	}
+
+	opened, _ := rig.system.monitors.count()
+	stop = rig.start(t)
+	rig.system.tray.await(t, "the setting to stay off", isOff)
+	rig.visit(t)
+	if again, _ := rig.system.monitors.count(); again != opened {
+		t.Fatal("ignored the choice to keep the resolution")
+	}
+	must(t, stop())
+}
+
+func TestMatchingIsOffByDefaultOutsideTheWindowsApp(t *testing.T) {
+	for name, prepare := range map[string]func(*testRig){
+		"command line":     func(rig *testRig) { rig.system.monitors.onByDefault = true },
+		"another platform": func(rig *testRig) { rig.options.MenuOnly = true },
+	} {
+		t.Run(name, func(t *testing.T) {
+			rig := newScreenRig(t)
+			prepare(rig)
+			rig.start(t)
+			state := rig.system.tray.await(t, "the host to be ready", isReady)
+			rig.visit(t)
+			if opened, _ := rig.system.monitors.count(); opened != 0 || state.VirtualMonitor {
+				t.Fatalf("opened %d monitors, shows %+v", opened, state)
+			}
+		})
 	}
 }
 
@@ -80,7 +127,7 @@ func TestTheCommandLineMatchesTheDisplayWithoutSavingIt(t *testing.T) {
 	if _, present := rig.system.monitors.count(); present != 0 {
 		t.Fatal("the display stayed matched after the host stopped")
 	}
-	if enabled, err := rig.vault().VirtualMonitor(); err != nil || enabled {
+	if enabled, err := rig.vault().VirtualMonitor(false); err != nil || enabled {
 		t.Fatalf("saved %v, %v", enabled, err)
 	}
 }
