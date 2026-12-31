@@ -21,6 +21,7 @@ setDefaultTimeout(60_000);
 
 let app: string;
 let installed: string;
+const consumers = ["consumer.ts"];
 
 beforeAll(async () => {
   app = await realpath(await mkdtemp(join(tmpdir(), "opendesk-package-")));
@@ -40,6 +41,18 @@ beforeAll(async () => {
     );
   }
   await cp(new URL("consumer.ts", import.meta.url), join(app, "consumer.ts"));
+  const guide = await Bun.file(join(sdk, "../../docs/integration-quickstart.md")).text();
+  const snippets = [...guide.matchAll(/^```ts\n([\s\S]*?)^```$/gm)];
+  expect(snippets).toHaveLength(3);
+  for (const [index, match] of snippets.entries()) {
+    const source = match[1] ?? "";
+    const globals = source.includes('from "@opendesk/client/server"')
+      ? "declare const process: { env: Record<string, string | undefined> };\n"
+      : "";
+    const name = `integration-quickstart-${index + 1}.ts`;
+    await Bun.write(join(app, name), globals + source);
+    consumers.push(name);
+  }
   await Bun.write(join(app, "package.json"), JSON.stringify({ type: "module" }));
 });
 afterAll(() => rm(app, { recursive: true, force: true }));
@@ -61,7 +74,7 @@ for (const [module, moduleResolution] of [
     const compilerOptions = { ...COMPILER_OPTIONS, module, moduleResolution };
     await Bun.write(
       join(app, "tsconfig.json"),
-      JSON.stringify({ compilerOptions, files: ["consumer.ts"] }),
+      JSON.stringify({ compilerOptions, files: consumers }),
     );
     const tsc = join(sdk, "../../node_modules/.bin/tsc");
     const { exitCode, stdout } = await $`${tsc} -p .`.cwd(app).nothrow().quiet();
