@@ -274,6 +274,18 @@ func TestRemovingAccessStopsTheSound(t *testing.T) {
 	sound.expect(t, 1, 0)
 }
 
+func TestLocalSoundStopPreventsAutomaticReconnect(t *testing.T) {
+	h, sound := startAudibleHost(t)
+	v := h.newViewer(t, "user-1")
+	v.connect()
+	v.turnSound(true)
+	v.awaitSound()
+	sound.disconnect(audio.ErrStopped)
+	v.expectEnd(protocol.EndHostStopped)
+	v.comeBack().expectEnd(protocol.EndHostStopped)
+	sound.expect(t, 1, 0)
+}
+
 func TestMissingSoundDoesNotDisturbTheVideo(t *testing.T) {
 	h, sound := startAudibleHost(t)
 	sound.failWith(audio.ErrPermission)
@@ -289,7 +301,7 @@ func runSound(t *testing.T, source audio.Source) *soundSender {
 	t.Helper()
 	sender, err := newSoundSender(source, slog.New(slog.DiscardHandler))
 	must(t, err)
-	go sender.run(t.Context())
+	go func() { _ = sender.run(t.Context()) }()
 	return sender
 }
 

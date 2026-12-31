@@ -84,14 +84,14 @@ func (s *soundSender) turn(on bool) {
 	s.switched <- on
 }
 
-func (s *soundSender) run(ctx context.Context) {
+func (s *soundSender) run(ctx context.Context) error {
 	for {
 		select {
 		case <-ctx.Done():
-			return
+			return nil
 		case on := <-s.switched:
 			if on && !s.play(ctx) {
-				return
+				return audio.ErrStopped
 			}
 		}
 	}

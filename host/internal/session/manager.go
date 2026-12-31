@@ -9,6 +9,7 @@ import (
 
 	"github.com/pion/webrtc/v4"
 
+	"github.com/lucideproxy/opendesk/host/internal/audio"
 	"github.com/lucideproxy/opendesk/host/internal/media"
 	"github.com/lucideproxy/opendesk/host/internal/protocol"
 )
@@ -280,7 +281,7 @@ func (m *Manager) refuseChannel(a *attempt) {
 }
 
 func (m *Manager) captureFailed(a *attempt, err error) {
-	if errors.Is(err, media.ErrStoppedByUser) {
+	if errors.Is(err, media.ErrStoppedByUser) || errors.Is(err, audio.ErrStopped) {
 		m.ended.add(a.viewer.ViewerKey, protocol.EndHostStopped)
 		for _, attempt := range m.attempts() {
 			if attempt.viewer.ViewerKey == a.viewer.ViewerKey {

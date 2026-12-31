@@ -17,11 +17,17 @@ func (a *attempt) stream(failed func(error)) {
 	a.tasks.Go(a.sendStats)
 	a.peripherals.Go(func() { a.gamepad.run(a.ctx) })
 	if a.sound != nil {
-		a.peripherals.Go(func() { a.sound.run(a.ctx) })
+		a.peripherals.Go(func() {
+			if err := a.sound.run(a.ctx); err != nil {
+				failed(err)
+			}
+		})
 	}
 	a.tasks.Go(func() {
 		a.openInput()
-		if err := a.captureScreen(); err != nil && a.ctx.Err() == nil {
+		if err := a.captureScreen(); errors.Is(err, media.ErrStoppedByUser) {
+			failed(err)
+		} else if err != nil && a.ctx.Err() == nil {
 			a.config.OnProblem(ProblemScreen, err)
 			failed(err)
 		}
