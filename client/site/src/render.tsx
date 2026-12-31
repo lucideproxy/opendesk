@@ -14,3 +14,5 @@ export function renderPage(page: PageName, site: SiteConfig): RenderedPage {
     body: renderToStaticMarkup(<Page site={site} />),
   };
 }
+
+export { renderGuide } from "./pages/guide.tsx";

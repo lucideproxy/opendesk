@@ -8,7 +8,7 @@ import { PAGE_SAMPLE } from "../embed/samples.ts";
 export function Embed({ site }: { site: SiteConfig }) {
   const guides = [
     {
-      href: `${site.githubUrl}/blob/main/docs/embedding.md`,
+      href: "/docs/embedding",
       label: "Embedding guide",
       icon: BookOpen,
     },

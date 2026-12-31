@@ -14,6 +14,8 @@ Control a Mac, Windows PC or Linux desktop from a browser, iPhone or iPad. OpenD
 
 ## Add OpenDesk to your app
 
+[Documentation](docs/index.md) · [Integration quickstart](docs/integration-quickstart.md) · [Guide for coding agents](docs/agents.md)
+
 Keep your own login and use the [React or TypeScript SDK](docs/embedding.md) to connect to computers registered with your project. The [working example](examples/embed) shows how your backend authorizes each session.
 
 You can also [customize the dashboard](docs/self-hosting.md#your-own-name-logo-and-links), [extend the server](docs/custom-server.md) or [build a viewer for existing OpenDesk accounts](docs/embedding.md#your-own-interface-for-an-opendesk-server).

@@ -3,6 +3,7 @@ import { basename, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build, type Plugin } from "vite";
 import { robots, sitemap } from "../prerender/discovery-files.ts";
+import { documentation } from "../prerender/guides.ts";
 import { preloadFonts } from "../prerender/preload-fonts.ts";
 import { fillTemplate, isPageFile, PAGES } from "../prerender/template.ts";
 import type * as Render from "../src/render.tsx";
@@ -37,6 +38,7 @@ function prerender({ renderPage }: Renderer, site: SiteConfig): Plugin {
       order: "post",
       handler(html, { filename }) {
         const file = basename(filename);
+        if (file === "docs.html") return html;
         if (!isPageFile(file)) throw new Error(`No page is defined for ${file}`);
         return fillTemplate(html, renderPage(PAGES[file], site));
       },
@@ -52,15 +54,33 @@ await build({
   build: {
     outDir: output,
     emptyOutDir: true,
-    rolldownOptions: { input: Object.keys(PAGES).map((file) => resolve(root, file)) },
+    rolldownOptions: {
+      input: [...Object.keys(PAGES), "docs.html"].map((file) => resolve(root, file)),
+    },
   },
 });
 await cp(resolve(serverOutput, "site"), resolve(output, "site"), {
   recursive: true,
   filter: (path) => !/\.(css|woff2)$/.test(path),
 });
+const { pages, files } = documentation(site);
+const template = await Bun.file(resolve(output, "docs.html")).text();
 await Promise.all([
-  Bun.write(resolve(output, "sitemap.xml"), sitemap(site.origin)),
+  rm(resolve(output, "docs.html")),
+  ...pages.map((page) =>
+    Bun.write(
+      resolve(output, "docs", page.slug + ".html"),
+      fillTemplate(template, renderer.renderGuide(page, pages, site)),
+    ),
+  ),
+  ...Array.from(files, ([path, contents]) => Bun.write(resolve(output, path.slice(1)), contents)),
+  Bun.write(
+    resolve(output, "sitemap.xml"),
+    sitemap(
+      site.origin,
+      pages.map((page) => page.url),
+    ),
+  ),
   Bun.write(resolve(output, "robots.txt"), robots(site.origin)),
   rm(serverOutput, { recursive: true }),
 ]);

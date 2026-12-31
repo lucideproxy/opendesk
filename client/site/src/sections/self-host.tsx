@@ -7,12 +7,12 @@ import { GuideLinks } from "../components/guide-links.tsx";
 export function SelfHost({ site }: { site: SiteConfig }) {
   const guides = [
     {
-      href: `${site.githubUrl}/blob/main/docs/self-hosting.md`,
+      href: "/docs/self-hosting",
       label: "Docker guide",
       icon: Server,
     },
     {
-      href: `${site.githubUrl}/blob/main/docs/setup.md#hosted-on-cloudflare`,
+      href: "/docs/setup#hosted-on-cloudflare",
       label: "Cloudflare guide",
       icon: Cloud,
     },

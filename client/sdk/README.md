@@ -195,7 +195,7 @@ await account.signOut();
 | `account.registerBrowser()`         | Register this browser's key and return its `Device`. `connect` does it when needed      |
 | `account.signOut()`                 | Sign out, which also ends the sessions this browser has open                            |
 
-`label` is the name people see for this browser in the dashboard and on the computer. To add a computer to the account, use `account.previewComputer(fragment)` and wait for the user to approve it. Reserve [`claimPairing`](#pair-a-computer) for project integrations. If you still use that method with a device code, pass `userId: device.userId` to bind both requests to that account.
+`label` is the name people see for this browser in the dashboard and on the computer. To add a computer to the account, use `account.previewComputer(fragment)` and wait for the user to approve it. Reserve [`claimPairing`](#attach-a-computer-to-a-project) for project integrations. If you still use that method with a device code, pass `userId: device.userId` to bind both requests to that account.
 
 **Cancelling:** every method that talks to the server, apart from `registerBrowser`, takes `{ signal }` last and rejects with the signal's reason. There's no timeout unless you pass one, such as `AbortSignal.timeout(10_000)`. To cancel a connection, close its session.
 

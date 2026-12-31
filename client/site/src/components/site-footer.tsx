@@ -5,7 +5,7 @@ export function SiteFooter({ site }: { site: SiteConfig }) {
   const links = [
     { href: site.dashboardUrl, label: "Dashboard" },
     { href: site.githubUrl, label: "GitHub" },
-    { href: `${site.githubUrl}/tree/main/docs`, label: "Docs" },
+    { href: "/docs/", label: "Docs" },
     { href: `${site.githubUrl}/issues`, label: "Report a problem" },
     { href: `${site.githubUrl}/blob/main/LICENSE`, label: "Apache-2.0" },
   ];

@@ -45,6 +45,12 @@ bun run --filter @opendesk/dashboard dev
 - **The protocol comes first.** A change to what goes over the wire starts in [`docs/protocol.md`](docs/protocol.md), then the schemas in `shared/`, then fixtures (`bun run fixtures`), so Go, TypeScript and Swift can't disagree.
 - **Original code only.** Contributions are under [Apache-2.0](LICENSE), so don't copy from GPL projects or anything you can't license that way.
 
+## Documentation
+
+Edit the Markdown in [docs](docs/index.md) or the [SDK README](client/sdk/README.md). Register new pages in [the guide catalog](client/site/prerender/guides.ts). Run `bun run --filter @opendesk/site dev` and open `/docs/` on the printed local URL.
+
+Build with `OPENDESK_SITE_DOMAIN=desk.example.com bun run --filter @opendesk/site build`, replacing the domain with the public site hostname. The HTML, Markdown, search index, `llms.txt` and `llms-full.txt` all come from the same sources. Run `bun run --filter @opendesk/site test` to check links, anchors and agent exports.
+
 ## Commits
 
 Use [Conventional Commits](https://www.conventionalcommits.org), with the area as the scope where one fits:
