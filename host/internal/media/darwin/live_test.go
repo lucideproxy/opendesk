@@ -12,6 +12,7 @@ import (
 )
 
 func TestLiveScreenCapture(t *testing.T) {
+	mediatest.RequireLiveScreen(t)
 	if !screenCapturePermitted() {
 		t.Fatal("grant Screen Recording to this terminal before running the live test")
 	}

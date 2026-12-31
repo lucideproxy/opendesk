@@ -102,6 +102,7 @@ jobs:
         env:
           OPENDESK_LIVE_INPUT: "1"
           OPENDESK_LIVE_CLIPBOARD: "1"
+          OPENDESK_LIVE_SCREEN: "1"
 
   installer:
     name: Windows installer

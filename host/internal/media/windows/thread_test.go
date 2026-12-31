@@ -10,6 +10,7 @@ import (
 	"golang.org/x/sys/windows"
 
 	"github.com/lucideproxy/opendesk/host/internal/media/capture"
+	"github.com/lucideproxy/opendesk/host/internal/media/mediatest"
 )
 
 var getProcessInformation = windows.NewLazySystemDLL("kernel32.dll").NewProc("GetProcessInformation")
@@ -53,6 +54,7 @@ func TestTheProcessIsFasterOnlyWhileItStreams(t *testing.T) {
 }
 
 func TestTheCaptureThreadReturnsToItsDesktop(t *testing.T) {
+	mediatest.RequireLiveScreen(t)
 	system := &desktop{}
 	leave, err := system.Enter()
 	if err != nil {
@@ -82,6 +84,7 @@ func TestTheCaptureThreadReturnsToItsDesktop(t *testing.T) {
 }
 
 func TestTheDesktopCanBeCopiedOrSaysWhyNot(t *testing.T) {
+	mediatest.RequireLiveScreen(t)
 	system := &desktop{}
 	leave, err := system.Enter()
 	if err != nil {

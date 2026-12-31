@@ -77,6 +77,7 @@ func refreshRate(t *testing.T) int {
 }
 
 func TestLiveFramePacing(t *testing.T) {
+	mediatest.RequireLiveScreen(t)
 	for _, fps := range []int{60, 120} {
 		t.Run(fmt.Sprintf("%d fps", fps), func(t *testing.T) {
 			hertz, watch := refreshRate(t), &mediatest.Stopwatch{}
@@ -123,6 +124,7 @@ func reportPacing(t *testing.T, measured mediatest.Pacing, hertz, fps int) {
 type watcher func(ctx context.Context, device *graphics.Device, duplication *graphics.Duplication) error
 
 func BenchmarkEncodingBesideTheCapture(b *testing.B) {
+	mediatest.RequireLiveScreen(b)
 	bench := newHardwareBench(b)
 	shown, err := displaywindows.Primary()
 	if err != nil {

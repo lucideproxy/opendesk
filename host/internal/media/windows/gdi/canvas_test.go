@@ -10,6 +10,7 @@ import (
 
 	"github.com/lucideproxy/opendesk/host/internal/media"
 	"github.com/lucideproxy/opendesk/host/internal/media/bgra"
+	"github.com/lucideproxy/opendesk/host/internal/media/mediatest"
 )
 
 const (
@@ -140,6 +141,7 @@ func TestLongSessionsLeakNothing(t *testing.T) {
 }
 
 func TestTheScreenCanBeCopied(t *testing.T) {
+	mediatest.RequireLiveScreen(t)
 	canvas := openCanvas(t, media.Size{Width: 64, Height: 64}, plain)
 	err := canvas.CopyScreen(0, 0)
 	if errors.Is(err, errRefused) {

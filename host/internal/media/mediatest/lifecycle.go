@@ -2,6 +2,7 @@ package mediatest
 
 import (
 	"context"
+	"os"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -10,6 +11,13 @@ import (
 )
 
 const quietPeriod = 40 * time.Millisecond
+
+func RequireLiveScreen(t testing.TB) {
+	t.Helper()
+	if os.Getenv("OPENDESK_LIVE_SCREEN") != "1" {
+		t.Skip("set OPENDESK_LIVE_SCREEN=1 on a disposable desktop to test live screen capture")
+	}
+}
 
 func CheckSilenceAfterTheEnd(t *testing.T, open func() media.Source, config media.Config) {
 	for name, viaContext := range map[string]bool{"close": false, "cancel": true} {

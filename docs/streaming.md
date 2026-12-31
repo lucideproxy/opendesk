@@ -41,8 +41,13 @@ go test -run '^$' -bench 'PauseBetweenPolls' ./internal/media/encoding
 The next two commands **capture the active desktop**. Use a test session with no private material on screen. The first compares encoding with no capture, blocking capture and capture that yields to the encoder. The second needs steady motion on every display refresh. It compares delivery against the updates the monitor could provide. A slow display can cause the high-refresh test to skip.
 
 ```powershell
-go test -tags screencapture -run '^$' -bench EncodingBesideTheCapture -benchtime=240x ./internal/media/windows
-go test -tags screencapture -run '^TestLiveFramePacing$' -count=1 -v ./internal/media/windows
+$env:OPENDESK_LIVE_SCREEN = "1"
+try {
+  go test -tags screencapture -run '^$' -bench EncodingBesideTheCapture -benchtime=240x ./internal/media/windows
+  go test -tags screencapture -run '^TestLiveFramePacing$' -count=1 -v ./internal/media/windows
+} finally {
+  Remove-Item Env:OPENDESK_LIVE_SCREEN
+}
 ```
 
 For browser measurements run `bun run e2e --server selfhost --project latency` from the repository root. The local test uses a moving pattern. Record the path and whether a real display or generated frames were used before comparing results.

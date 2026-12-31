@@ -11,6 +11,7 @@ import (
 )
 
 func TestLiveScreenCapture(t *testing.T) {
+	mediatest.RequireLiveScreen(t)
 	for name, profile := range profiles {
 		t.Run(name, func(t *testing.T) {
 			config := hd
