@@ -11,6 +11,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/lucideproxy/opendesk/host/internal/formfactor"
 	"github.com/lucideproxy/opendesk/host/internal/protocol"
 	"github.com/lucideproxy/opendesk/host/internal/trust"
 )
@@ -18,6 +19,8 @@ import (
 const (
 	dialTimeout     = 15 * time.Second
 	maxRefusalBytes = 1024
+
+	formFactorHeader = "X-OpenDesk-Form-Factor"
 
 	closeReplaced websocket.StatusCode = 4000
 	closeRemoved  websocket.StatusCode = 4001
@@ -41,10 +44,15 @@ func (c *Client) dial(ctx context.Context) (*websocket.Conn, error) {
 	}
 	address := "ws" + strings.TrimPrefix(c.config.Server, "http") +
 		"/api/signal/" + c.config.MachineID + "?role=" + string(protocol.RoleHost)
+	header := http.Header{}
+	if c.config.FormFactor != formfactor.Unknown {
+		header.Set(formFactorHeader, string(c.config.FormFactor))
+	}
 	conn, response, err := websocket.Dial(ctx, address, &websocket.DialOptions{
 		HTTPClient: &http.Client{
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
+		HTTPHeader:   header,
 		Subprotocols: []string{protocol.SignalingVersion, protocol.AuthPrefix + token},
 	})
 	if err != nil {

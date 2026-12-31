@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/lucideproxy/opendesk/host/internal/formfactor"
 	"github.com/lucideproxy/opendesk/host/internal/protocol"
 	"github.com/lucideproxy/opendesk/host/internal/trust"
 )
@@ -37,14 +38,15 @@ var DefaultTiming = Timing{
 }
 
 type Config struct {
-	Server    string
-	MachineID string
-	Key       trust.SigningKey
-	Timing    Timing
-	Log       *slog.Logger
-	Handle    func(protocol.Message)
-	OnOnline  func()
-	OnOffline func(error)
+	Server     string
+	MachineID  string
+	Key        trust.SigningKey
+	FormFactor formfactor.FormFactor
+	Timing     Timing
+	Log        *slog.Logger
+	Handle     func(protocol.Message)
+	OnOnline   func()
+	OnOffline  func(error)
 }
 
 type Client struct {

@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/lucideproxy/opendesk/host/internal/audio"
+	"github.com/lucideproxy/opendesk/host/internal/formfactor"
 	"github.com/lucideproxy/opendesk/host/internal/input"
 	"github.com/lucideproxy/opendesk/host/internal/media"
 	"github.com/lucideproxy/opendesk/host/internal/pairing"
@@ -34,7 +35,8 @@ func (h *Host) connect(machine *pairing.Machine) *connection {
 	})
 	client = signaling.New(signaling.Config{
 		Server: machine.Server, MachineID: machine.ID, Key: machine.Key, Timing: signaling.DefaultTiming,
-		Log: h.options.Log, Handle: opened.manager.Handle, OnOnline: h.showOnline, OnOffline: h.showOffline,
+		FormFactor: formfactor.Detect(),
+		Log:        h.options.Log, Handle: opened.manager.Handle, OnOnline: h.showOnline, OnOffline: h.showOffline,
 	})
 	managing, stopManaging := context.WithCancel(context.Background())
 	signalling, stopSignalling := context.WithCancel(context.Background())

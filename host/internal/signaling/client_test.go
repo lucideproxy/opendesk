@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/lucideproxy/opendesk/host/internal/formfactor"
 	"github.com/lucideproxy/opendesk/host/internal/protocol"
 	"github.com/lucideproxy/opendesk/host/internal/trust"
 )
@@ -268,6 +270,40 @@ func TestRefusalsAreExplained(t *testing.T) {
 		client := New(Config{Server: server.URL, MachineID: machineID, Key: trust.NewSigningKey()})
 		if _, err := client.dial(t.Context()); !errors.Is(err, item.want) {
 			t.Errorf("status %d reported as %v", item.status, err)
+		}
+		server.Close()
+	}
+}
+
+func TestOnlyAKnownFormFactorIsSent(t *testing.T) {
+	for _, item := range []struct {
+		formFactor formfactor.FormFactor
+		want       []string
+	}{
+		{formfactor.Unknown, nil},
+		{formfactor.Laptop, []string{"laptop"}},
+		{formfactor.Desktop, []string{"desktop"}},
+		{formfactor.AllInOne, []string{"all-in-one"}},
+		{formfactor.Mini, []string{"mini"}},
+		{formfactor.Studio, []string{"studio"}},
+	} {
+		requests := make(chan *http.Request, 1)
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			requests <- r
+			refuse(http.StatusUnauthorized, "")(w, r)
+		}))
+		client := New(Config{
+			Server: server.URL, MachineID: machineID, Key: trust.NewSigningKey(), FormFactor: item.formFactor,
+		})
+		if _, err := client.dial(t.Context()); !errors.Is(err, ErrUnauthorized) {
+			t.Errorf("%q: dial returned %v", item.formFactor, err)
+		}
+		request := await(t, requests, "the upgrade")
+		if got := request.Header.Values("X-OpenDesk-Form-Factor"); !slices.Equal(got, item.want) {
+			t.Errorf("%q was sent as %q", item.formFactor, got)
+		}
+		if request.URL.RawQuery != "role=host" {
+			t.Errorf("%q changed the address to %s", item.formFactor, request.URL)
 		}
 		server.Close()
 	}
