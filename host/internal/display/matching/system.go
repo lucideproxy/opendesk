@@ -6,8 +6,9 @@ import (
 )
 
 var (
-	ErrUnavailable = errors.New("this PC's resolution can't be changed right now, so your screen is shared as it is")
-	ErrAway        = errors.New("the display is out of reach")
+	ErrUnavailable  = errors.New("this PC's resolution can't be changed right now, so your screen is shared as it is")
+	ErrAway         = errors.New("the display is out of reach")
+	ErrScaleChanged = errors.New("the display's scale was changed by somebody else")
 )
 
 type Screen struct {
@@ -32,6 +33,8 @@ type System interface {
 	Check(screen Screen, mode Mode) error
 	Show(screen Screen, mode Mode) error
 	PutBack(screen Screen, mode Mode) error
+	ScalePercent(screen Screen) (current, maximum int, err error)
+	SetScalePercent(screen Screen, expected, percent int) error
 }
 
 func (m Mode) LooksLike(other Mode) bool {

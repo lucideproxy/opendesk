@@ -32,17 +32,20 @@ func at(width, height, hertz int) Mode {
 }
 
 type fakePC struct {
-	lock     sync.Mutex
-	shared   Screen
-	shown    map[Screen]Mode
-	saved    map[Screen]Mode
-	offered  []Mode
-	failure  error
-	away     error
-	unusable []Mode
-	becomes  map[Mode]Mode
-	events   []string
-	applying func()
+	lock                        sync.Mutex
+	shared                      Screen
+	shown                       map[Screen]Mode
+	saved                       map[Screen]Mode
+	offered                     []Mode
+	failure                     error
+	away                        error
+	unusable                    []Mode
+	becomes                     map[Mode]Mode
+	percent, maximum            int
+	scaleReadErr, scaleWriteErr error
+	settingScale                func()
+	events                      []string
+	applying                    func()
 }
 
 func newFakePC() *fakePC {
@@ -58,7 +61,39 @@ func newFakePC() *fakePC {
 func (f *fakePC) Shared() (Screen, float64, error) {
 	f.lock.Lock()
 	defer f.lock.Unlock()
-	return f.shared, 1, f.away
+	return f.shared, float64(max(f.percent, 100)) / 100, f.away
+}
+
+func (f *fakePC) ScalePercent(screen Screen) (int, int, error) {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	if f.away != nil || screen != desk {
+		return 0, 0, ErrAway
+	}
+	if f.percent == 0 {
+		return 0, 0, errRefused
+	}
+	return f.percent, f.maximum, f.scaleReadErr
+}
+
+func (f *fakePC) SetScalePercent(screen Screen, expected, percent int) error {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	if f.away != nil || screen != desk || percent > f.maximum {
+		return errRefused
+	}
+	if f.settingScale != nil {
+		f.settingScale()
+	}
+	if expected != f.percent {
+		return ErrScaleChanged
+	}
+	if f.scaleWriteErr != nil {
+		return f.scaleWriteErr
+	}
+	f.events = append(f.events, fmt.Sprintf("scale %d", percent))
+	f.percent = percent
+	return nil
 }
 
 func (f *fakePC) Current(screen Screen) (Mode, error) {

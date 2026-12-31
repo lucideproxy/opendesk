@@ -7,9 +7,21 @@ import (
 	"github.com/lucideproxy/opendesk/host/internal/display"
 )
 
-func (c *change) isMade() bool { return c.Pending != (Mode{}) || !c.Shown.Matches(c.Original) }
+func (c *change) modeChanged() bool { return c.Pending != (Mode{}) || !c.Shown.Matches(c.Original) }
+
+func (c *change) isMade() bool { return c.modeChanged() || c.DPI.changed() }
 
 func (m *Matcher) fit(target *activeChange, size display.Size) error {
+	if err := m.fitMode(target, size); err != nil {
+		return err
+	}
+	if err := m.fitScale(target, size); err != nil {
+		m.log.Warn("couldn't match Windows scaling, keeping the resolution", "error", err)
+	}
+	return nil
+}
+
+func (m *Matcher) fitMode(target *activeChange, size display.Size) error {
 	offered, err := m.system.Modes(target.Screen)
 	if err != nil {
 		return fmt.Errorf("list the resolutions: %w", err)
@@ -56,18 +68,21 @@ func (m *Matcher) show(target *activeChange, mode Mode) error {
 }
 
 func (m *Matcher) undo(target *activeChange) error {
-	if target.isMade() {
+	if target.modeChanged() {
 		touched, err := m.isTouched(target)
 		if err != nil {
 			return err
 		}
 		if touched {
 			m.log.Info("not putting the resolution back because somebody changed it")
-		} else if target.isMade() {
+		} else if target.modeChanged() {
 			if err := m.show(target, target.Original); err != nil {
 				return err
 			}
 		}
+	}
+	if err := m.restoreScale(target); err != nil {
+		return err
 	}
 	delete(m.changes, target.Screen)
 	m.save()

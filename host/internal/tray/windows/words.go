@@ -16,7 +16,7 @@ var words = panel.Words{
 	LockedPairing: "Windows can't unlock the saved pairing.",
 	StartAtLogin:  "Start with Windows",
 	FitScreen:     "Match resolution",
-	HowItFits:     "Changes this PC's resolution to the closest fit for your device, and back after you leave.",
+	HowItFits:     "Adjusts this PC's resolution and scale for your screen. Restores both when you leave.",
 }
 
 func sentenceCase(title string) string {

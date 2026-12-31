@@ -67,7 +67,7 @@ func (f *match) release() error {
 		}
 		if attempt == closeAttempts || errors.Is(err, ErrAway) {
 			f.matcher.settleLater()
-			return fmt.Errorf("put the resolution back later: %w", err)
+			return fmt.Errorf("put the display back later: %w", err)
 		}
 		time.Sleep(closePause)
 	}

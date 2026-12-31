@@ -38,7 +38,7 @@ func (m *Matcher) Recover() {
 	defer m.lock.Unlock()
 	left, err := m.record.load()
 	if err != nil {
-		m.log.Warn("the resolution may still be changed from last time", "error", err)
+		m.log.Warn("the display may still be changed from last time", "error", err)
 		return
 	}
 	for _, found := range left {
@@ -75,6 +75,16 @@ func (m *Matcher) begin(screen Screen, scale float64) (*activeChange, error) {
 			left.inUse = true
 			return left, nil
 		}
+		if left.DPI.changed() {
+			if err := m.restoreScale(left); err != nil {
+				return nil, err
+			}
+			shared, restored, err := m.system.Shared()
+			if err != nil || shared != screen {
+				return nil, errors.Join(ErrAway, err)
+			}
+			scale = restored
+		}
 	}
 	current, err := m.system.Current(screen)
 	if err != nil {
@@ -83,6 +93,7 @@ func (m *Matcher) begin(screen Screen, scale float64) (*activeChange, error) {
 	started := &activeChange{
 		change: change{Screen: screen, Scale: scale, Original: current, Shown: current}, inUse: true,
 	}
+	started.DPI = m.initialScale(screen, scale)
 	m.noteSaved(started)
 	m.changes[screen] = started
 	m.save()
@@ -110,7 +121,7 @@ func (m *Matcher) settle() (done bool) {
 			continue
 		}
 		if err := m.undo(left); err != nil {
-			m.log.Debug("the resolution can't be put back yet", "error", err)
+			m.log.Debug("the display can't be put back yet", "error", err)
 			done = false
 		}
 	}

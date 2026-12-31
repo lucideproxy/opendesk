@@ -54,7 +54,7 @@ That writes `build/OpenDesk-0.1.0-setup.exe` for 64-bit Windows 10 and 11, on In
 
 OpenDesk installs for your account only and runs without administrator rights. It can't show or control the lock screen, elevation prompts, or programs that run as administrator.
 
-**Match resolution** is on by default. It lets a controlling viewer temporarily change the primary display to a supported mode close to its window size. OpenDesk restores the previous mode 15 seconds after the last controlling viewer leaves, or immediately on quit. Turn it off in Settings to preserve the local resolution. It uses existing display modes and does not install a virtual display driver. A host you run from the command line leaves the display alone unless you turned the setting on. For a single run use `--match-display`.
+**Match resolution** is on by default. It lets OpenDesk adjust the primary display's resolution and, on supported Windows PCs, the size of text and apps to fit the viewer's window. Preview 0.1.1 only adjusts resolution. OpenDesk restores the original settings 15 seconds after the last controlling viewer leaves, or immediately on quit. Turn it off in Settings to keep the local display settings unchanged. It uses existing display modes and does not install a virtual display driver. A host you run from the command line leaves the display alone unless you turned the setting on. For a single run use `--match-display`.
 
 ### Linux
 

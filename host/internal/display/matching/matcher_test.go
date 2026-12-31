@@ -192,10 +192,11 @@ func TestAReturningViewerKeepsTheTrueOriginal(t *testing.T) {
 		if err := opened.Close(); !errors.Is(err, errRefused) {
 			t.Fatalf("closed with %v", err)
 		}
+		pc.expect(t, forLaptop, "show 1440x900")
 		pc.change(func() { pc.failure = nil })
 		again := pc.open(t, laptop)
 		time.Sleep(time.Minute)
-		pc.expect(t, forLaptop, "show 1440x900")
+		pc.expect(t, forLaptop)
 		must(t, again.Close())
 		pc.expect(t, native, "put back 1920x1080")
 	})

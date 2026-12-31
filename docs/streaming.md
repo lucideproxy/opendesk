@@ -10,18 +10,19 @@ Editing any stream limit switches to **Manual**. Existing manual settings surviv
 
 When the host shrinks the picture to save bandwidth or encoding time, **Automatic** resolution moves it down to a standard size such as 2560 × 1440, 1920 × 1080 or 1680 × 1050. It keeps the shape of the desktop, so a desktop that isn't 16:9 or 16:10 gets a standard height and its own width: 2560 × 1661 becomes 1664 × 1080. A desktop that arrives at full size is left alone. The viewer tries a larger size again after 30 healthy seconds, and waits up to 10 minutes between attempts that fail. To get a full 16:9 or 16:10 picture from a Windows desktop with another shape, leave **Match resolution** on in the OpenDesk app on that computer, or choose the resolution in Windows.
 
-**Fit** shows the whole picture. **Fill** crops the edges. Neither mode changes the host display. On a Mac, the optional virtual monitor provides a separate desktop. On Windows, **Match resolution** changes the real resolution of the primary display while someone controls the computer.
+**Fit** shows the whole picture. **Fill** crops the edges. Neither mode changes the host display. On a Mac, the optional virtual monitor provides a separate desktop. On Windows, **Match resolution** changes the primary display's resolution and, when available, its scale while someone controls the computer.
 
 ## Match resolution on Windows
 
 The Windows app changes the primary display to suit the viewer, and restores it 15 seconds after the last controlling viewer leaves or as soon as you quit. This is on unless you turn off **Match resolution** in Settings, and OpenDesk remembers that choice. Turn it off when someone else is using the same screen. A host run from the command line only does this with `--match-display` or when the setting was turned on.
 
 - **Size:** OpenDesk picks from the modes Windows lists for the display and prefers standard 16:9 and 16:10 sizes such as 1920 × 1080, 1920 × 1200 and 2560 × 1440. A 2560 × 1661 desktop at 100% scale becomes 1920 × 1080 for a maximized browser on a 1920 × 1080 screen. At 150% scale it becomes 2560 × 1440 if the display offers that. Another shape, such as 4:3, is used only when it fits the viewer much better.
+- **Windows scale** controls the size of apps, menus and text. OpenDesk chooses a supported percentage based on the resolution Windows actually applied and the viewer's window size. For example, a 1920 × 1080 window can use 100% on a 1920 × 1080 desktop or 200% on a 3840 × 2160 desktop. Scaling can change even if the resolution stays the same. Preview 0.1.1 adjusts resolution only.
 - **Small viewers:** A phone or a small window counts as at least 800 pixels tall before scaling, and turning a phone doesn't change the size.
 - **Refresh rate:** The current rate is preferred. A lower one is accepted down to 60 Hz when the display has no better match at the current rate.
-- **Changes:** A new window size is applied at most every two seconds, and only when it's a clear improvement. If you change the resolution yourself during a session, OpenDesk leaves it alone.
+- **Changes:** A new window size is applied at most every two seconds, and only when it's a clear improvement. If you change the resolution or scale yourself, OpenDesk leaves that setting alone.
 
-View-only viewers never change the display. The size stays as it is when the display has no better mode, or when the computer is in a Remote Desktop session.
+View-only viewers never change the display. OpenDesk also leaves the display alone in a Windows Remote Desktop session. If the display is duplicated or OpenDesk cannot verify its scale, it only matches resolution.
 
 ## Read the stats
 

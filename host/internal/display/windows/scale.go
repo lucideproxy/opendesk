@@ -5,7 +5,6 @@ package windows
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"time"
 	"unsafe"
 
@@ -19,17 +18,7 @@ const (
 	scalePause   = 50 * time.Millisecond
 )
 
-var (
-	scalePercents = [...]int{100, 125, 150, 175, 200, 225, 250, 300, 350, 400, 450, 500}
-
-	errNoIdentity   = errors.New("the display can't be identified, so its scale is left alone")
-	errOddScale     = errors.New("the display's scale isn't one of the standard sizes")
-	errScaleChanged = errors.New("the display's scale was changed by somebody else")
-)
-
-type scaleSteps struct {
-	lowest, current, highest int32
-}
+var errNoIdentity = errors.New("the display can't be identified, so its scale is left alone")
 
 type scaleReading struct {
 	source configSource
@@ -59,7 +48,7 @@ func changeScale(expected, percent int, read func() (scaleReading, error), write
 		return err
 	}
 	if current != expected {
-		return fmt.Errorf("%w: it is %d%%, not %d%%", errScaleChanged, current, expected)
+		return fmt.Errorf("%w: it is %d%%, not %d%%", matching.ErrScaleChanged, current, expected)
 	}
 	step, err := before.steps.stepFor(percent)
 	if err != nil {
@@ -103,27 +92,6 @@ func (r scaleReading) percents() (current, maximum int, err error) {
 		return 0, 0, fmt.Errorf("%w: it shows %d dots per inch at %d%%", errOddScale, r.dpi, current)
 	}
 	return current, maximum, nil
-}
-
-func (s scaleSteps) percents() (current, maximum int, err error) {
-	recommended, last := -int64(s.lowest), int64(len(scalePercents)-1)
-	if recommended < 0 || recommended > last || s.highest < 0 || recommended+int64(s.highest) > last ||
-		s.current < s.lowest || s.current > s.highest {
-		return 0, 0, fmt.Errorf("%w: step %d of %d to %d", errOddScale, s.current, s.lowest, s.highest)
-	}
-	return scalePercents[recommended+int64(s.current)], scalePercents[recommended+int64(s.highest)], nil
-}
-
-func (s scaleSteps) stepFor(percent int) (int32, error) {
-	_, maximum, err := s.percents()
-	if err != nil {
-		return 0, err
-	}
-	index := slices.Index(scalePercents[:], percent)
-	if index < 0 || percent > maximum {
-		return 0, fmt.Errorf("%w: %d%% isn't offered up to %d%%", errOddScale, percent, maximum)
-	}
-	return int32(index) + s.lowest, nil
 }
 
 func readScale(screen matching.Screen) (scaleReading, error) {

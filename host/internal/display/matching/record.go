@@ -11,6 +11,7 @@ import (
 type change struct {
 	Screen   Screen  `json:"screen"`
 	Scale    float64 `json:"scale"`
+	DPI      scaling `json:"dpi,omitzero"`
 	Original Mode    `json:"original"`
 	Shown    Mode    `json:"shown"`
 	Pending  Mode    `json:"pending,omitzero"`

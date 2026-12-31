@@ -102,9 +102,10 @@ func TestImpossibleModesAreRefusedWithoutShowingThem(t *testing.T) {
 
 func TestLiveMatching(t *testing.T) {
 	if os.Getenv(liveVariable) != "1" {
-		t.Skipf("set %s=1 to change the resolution of the main display for a few seconds", liveVariable)
+		t.Skipf("set %s=1 to change the main display's resolution and scale for a few seconds", liveVariable)
 	}
 	screen, before := sharedScreen(t)
+	scale, _, scaleErr := Screens{}.ScalePercent(screen)
 	matcher := matching.New(Screens{}, filepath.Join(t.TempDir(), "display.json"), slog.Default())
 	size := alternateSize(t, screen, before)
 	opened, err := matcher.Open(size)
@@ -125,6 +126,50 @@ func TestLiveMatching(t *testing.T) {
 	}
 	if after, err := (Screens{}).Current(screen); err != nil || !after.Matches(before) {
 		t.Fatalf("shows %v, %v afterwards, want %v", after, err, before)
+	}
+	if scaleErr == nil {
+		if after, _, err := (Screens{}).ScalePercent(screen); err != nil || after != scale {
+			t.Errorf("scale afterwards is %d%%, %v, want %d%%", after, err, scale)
+		}
+	}
+}
+
+type fixedResolution struct{ Screens }
+
+func (fixedResolution) Modes(matching.Screen) ([]matching.Mode, error) { return nil, nil }
+
+func TestLiveScaling(t *testing.T) {
+	if os.Getenv(liveVariable) != "1" {
+		t.Skipf("set %s=1 to change the main display's scale for a few seconds", liveVariable)
+	}
+	screen, mode := sharedScreen(t)
+	system := fixedResolution{}
+	before, maximum, err := system.ScalePercent(screen)
+	if err != nil || maximum < 125 {
+		t.Skipf("no alternate scale available, maximum %d%%, %v", maximum, err)
+	}
+	want := 100
+	if before == 100 {
+		want = 125
+	}
+	view := display.Size{Width: mode.Width * 100 / want, Height: mode.Height * 100 / want}
+	if min(view.Width, view.Height) < 800 || max(view.Width, view.Height) < 1024 {
+		t.Skip("the display is too small for this check")
+	}
+	matcher := matching.New(system, filepath.Join(t.TempDir(), "display.json"), slog.Default())
+	opened, err := matcher.Open(view)
+	if err != nil {
+		t.Fatal(err)
+	}
+	during, _, readErr := system.ScalePercent(screen)
+	if err := opened.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if readErr != nil || during != want {
+		t.Errorf("during the session got %d%%, %v, want %d%%", during, readErr, want)
+	}
+	if after, _, err := system.ScalePercent(screen); err != nil || after != before {
+		t.Errorf("scale afterwards is %d%%, %v, want %d%%", after, err, before)
 	}
 }
 
