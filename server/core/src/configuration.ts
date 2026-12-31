@@ -10,6 +10,7 @@ import {
 import * as v from "valibot";
 import { isContactLink, isPublicLink, resolveLink } from "./public-link.ts";
 import { SIGNUP_MODES, type SignupMode } from "./auth/signup.ts";
+import { SECURITY_EVENT_MODES, type SecurityEventMode } from "./support/security-events.ts";
 
 const DEFAULT_STUN_URL = "stun:stun.cloudflare.com:3478";
 const DAY_SECONDS = 86_400;
@@ -78,6 +79,7 @@ const Environment = v.object({
   RELAY_TTL_SECONDS: v.optional(integerBetween(60, 2 * DAY_SECONDS), String(DAY_SECONDS)),
   RELAY_MINUTES_PER_MONTH: v.optional(integerBetween(1, 1_000_000)),
   RELAY_TOTAL_MINUTES_PER_MONTH: v.optional(integerBetween(1, 1_000_000)),
+  SECURITY_EVENTS: v.optional(v.picklist(SECURITY_EVENT_MODES), "off"),
 });
 type Environment = v.InferOutput<typeof Environment>;
 
@@ -97,6 +99,7 @@ export type Configuration = {
   relayTtlSeconds: number;
   relayMinutesPerMonth: number | null;
   relayTotalMinutesPerMonth: number | null;
+  securityEvents: SecurityEventMode;
 };
 
 function readCloudflare(environment: Environment): CloudflareTurn | null {
@@ -139,6 +142,7 @@ const EXPECTED: Partial<Record<string, string>> = {
   WINDOWS_DOWNLOAD_URL: LINK_FORMAT,
   COTURN_URLS: URL_LIMIT,
   STUN_URLS: URL_LIMIT,
+  SECURITY_EVENTS: "must be off, anonymous or ip",
 };
 
 function parseEnvironment(source: Record<string, unknown>): Environment {
@@ -179,5 +183,6 @@ export function readConfiguration(source: Record<string, unknown>): Configuratio
     relayTtlSeconds: environment.RELAY_TTL_SECONDS,
     relayMinutesPerMonth: environment.RELAY_MINUTES_PER_MONTH ?? null,
     relayTotalMinutesPerMonth: environment.RELAY_TOTAL_MINUTES_PER_MONTH ?? null,
+    securityEvents: environment.SECURITY_EVENTS,
   };
 }

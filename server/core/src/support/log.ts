@@ -1,10 +1,23 @@
-export type LogEntry = {
+export type SecurityEventEntry = {
+  level: "info";
+  message: "security event";
+  at: string;
+  event: string;
+  outcome?: string | undefined;
+  route?: string | undefined;
+  suppressed?: string;
+  userHash?: string | undefined;
+  accountHash?: string | undefined;
+  ip?: string | undefined;
+};
+export type OperationalEntry = {
   level: "error" | "warn";
   message: string;
   error?: string;
   route?: string;
   machineId?: string;
 };
+export type LogEntry = OperationalEntry | SecurityEventEntry;
 export type Log = (entry: LogEntry) => void;
 
 export function withoutQueryParameters(message: string): string {

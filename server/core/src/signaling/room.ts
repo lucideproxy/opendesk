@@ -66,8 +66,12 @@ export class SignalingRoom {
     } else if (peer.role === "host") {
       await this.#admitHost({ connection: joined, peer }, issuers);
     } else {
-      joined.savePeer({ ...peer, ready: true });
+      const { address, ...admitted } = peer;
+      const { userHash, accountHash } = peer;
+      joined.savePeer({ ...admitted, ready: true });
       this.#sendReady(joined, { hostOnline: this.hostOnline() });
+      const event = "viewer.admitted";
+      this.#services.events.record({ event, address, userHash, accountHash, source: userHash });
     }
   }
 

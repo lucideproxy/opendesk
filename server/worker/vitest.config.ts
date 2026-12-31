@@ -22,6 +22,7 @@ export default defineConfig({
                 COTURN_URLS: "turn:turn.example:3478",
                 COTURN_SECRET: "runtime-coturn-secret",
                 RELAY_MINUTES_PER_MONTH: "15",
+                SECURITY_EVENTS: "ip",
                 TEST_MIGRATIONS: await readD1Migrations(migrations),
               },
             },

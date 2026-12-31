@@ -9,7 +9,7 @@ import type { SignalingHub } from "../../src/signaling/hub.ts";
 import type { Peer } from "../../src/signaling/peers.ts";
 import { createRoomServices } from "../../src/signaling/services.ts";
 import { systemClock } from "../../src/support/clock.ts";
-import { jsonLog } from "../../src/support/log.ts";
+import { jsonLog, type Log } from "../../src/support/log.ts";
 import type { ContractServer, StartServer } from "../contract/index.ts";
 import { createBunHub } from "./bun-hub.ts";
 import { createTestDatabase } from "./database.ts";
@@ -23,18 +23,24 @@ type Overrides = {
   wrapHub?: (hub: SignalingHub) => SignalingHub;
   mailer?: Mailer | null;
   database?: Database;
+  log?: Log;
 };
 
 export async function startBunServerWith(
   environment: Record<string, string>,
-  { wrapHub = (hub) => hub, mailer = null, database = createTestDatabase() }: Overrides = {},
+  {
+    wrapHub = (hub) => hub,
+    mailer = null,
+    database = createTestDatabase(),
+    log = jsonLog,
+  }: Overrides = {},
 ): Promise<ContractServer> {
   const services = {
     configuration: readConfiguration(environment),
     database,
     limiter: createMemoryRateLimiter(systemClock),
     clock: systemClock,
-    log: jsonLog,
+    log,
   };
   const dashboard = await dashboardFile.text();
   const { hub, websocket } = createBunHub(createRoomServices(services), () => server);

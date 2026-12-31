@@ -117,6 +117,7 @@ test("a database failure is reported without leaking query parameters", async ()
     error: { code: "internal", message: "the server failed" },
   });
   expect(logs).toHaveLength(1);
-  expect(logs[0]?.error).toContain("no such table: pairings");
+  expect(logs[0]?.level).toBe("error");
+  expect(JSON.stringify(logs)).toContain("no such table: pairings");
   expect(JSON.stringify(logs)).not.toContain(created.pairingId);
 });

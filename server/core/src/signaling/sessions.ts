@@ -9,6 +9,7 @@ import {
 import type * as v from "valibot";
 import type { RateLimiter } from "../limits/limiter.ts";
 import { describeError } from "../support/log.ts";
+import type { SecurityEvents } from "../support/security-events.ts";
 import type { Vouching } from "./admission.ts";
 import type { Member, RoomMembers } from "./members.ts";
 import { send, sendError } from "./outbox.ts";
@@ -19,6 +20,7 @@ import { concernsSession, findSession, withoutSession, withSession } from "./vie
 export type SessionServices = LeaseServices & {
   routes: readonly Route[];
   limiter: RateLimiter;
+  events: SecurityEvents;
   confirmGrant: (viewer: ViewerPeer, grant: string) => Promise<Vouching | null>;
 };
 type Refusal = ServerErrorCode | "unauthorized";
@@ -135,6 +137,8 @@ export class RoomSessions {
     send(viewer.connection, { type: "session.ice", ...offered });
     const { browser } = vouching;
     send(host.connection, { ...request, iceServers, ...(browser && { browser }) });
+    const event = "session.route-issued";
+    this.#services.events.record({ event, route, userHash, accountHash, source: userHash });
     return null;
   }
 

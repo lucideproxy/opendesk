@@ -34,6 +34,7 @@ describe("configuration", () => {
       relayTtlSeconds: 86_400,
       relayMinutesPerMonth: null,
       relayTotalMinutesPerMonth: null,
+      securityEvents: "off",
     });
   });
 
@@ -151,6 +152,7 @@ describe("configuration", () => {
       [{ ROUTES: "carrier-pigeon" }, "ROUTES"],
       [{ ROUTES: "coturn" }, "ROUTES"],
       [{ RELAY_TTL_SECONDS: "172801" }, "RELAY_TTL_SECONDS"],
+      [{ SECURITY_EVENTS: "full" }, "SECURITY_EVENTS must be off, anonymous or ip"],
       [{ TURN_KEY_ID: "id" }, "TURN_KEY_API_TOKEN"],
       [{ COTURN_SECRET: "secret" }, "COTURN_URLS"],
     ];

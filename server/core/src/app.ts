@@ -21,7 +21,9 @@ import { projectRoutes } from "./http/routes/projects.ts";
 import { signalRoutes } from "./http/routes/signal.ts";
 import { securityHeaders } from "./http/security-headers.ts";
 import { addressBucket } from "./limits/address.ts";
+import { withViewerAddress } from "./signaling/viewer-address.ts";
 import { describeError } from "./support/log.ts";
+import { createSecurityEvents } from "./support/security-events.ts";
 
 export function createApp(
   dependencies: AppDependencies,
@@ -30,6 +32,8 @@ export function createApp(
   const { configuration, database, clientAddress, dashboard, mailer, log } = dependencies;
   const { brandAssets = NO_BRAND_ASSETS } = dependencies;
   const auth = createAuth(dependencies);
+  const events = createSecurityEvents(dependencies);
+  const signalingHub = withViewerAddress(dependencies.hub, events, clientAddress);
   const app = new Hono<AppEnvironment>();
 
   app.use(securityHeaders(configuration.publicOrigin));
@@ -47,12 +51,12 @@ export function createApp(
     const response: ServerConfig = { name, routes, signup, email: mailer !== null, branding };
     return context.json(response);
   });
-  app.route(AUTH_PATH, authRoutes(dependencies, auth));
+  app.route(AUTH_PATH, authRoutes(dependencies, auth, events));
   app.route("/api/pairings", pairingRoutes(dependencies, auth));
   app.route("/api/machines", machineRoutes(dependencies, auth));
   app.route("/api/devices", deviceRoutes(dependencies, auth));
   app.route("/api/projects", projectRoutes(dependencies, auth));
-  app.route("/api/signal", signalRoutes(dependencies));
+  app.route("/api/signal", signalRoutes({ ...dependencies, hub: signalingHub }));
   app.all("/api/*", () => {
     throw new ApiFailure("not-found", "no such endpoint");
   });

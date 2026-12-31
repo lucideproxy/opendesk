@@ -14,6 +14,7 @@ export type ViewerPeer = PeerBase & {
   issuer: string;
   userHash: string;
   accountHash: string;
+  address?: string;
   sessions: ViewerSession[];
 };
 export type Peer = HostPeer | ViewerPeer;

@@ -8,6 +8,7 @@ import { createRelayLeaseStore } from "../store/relay-leases.ts";
 import { createStoredRelayUsage } from "../store/relay-usage.ts";
 import type { Clock } from "../support/clock.ts";
 import type { Log } from "../support/log.ts";
+import { createSecurityEvents } from "../support/security-events.ts";
 import { confirmGrant } from "./admission.ts";
 import type { RoomServices } from "./room.ts";
 
@@ -29,6 +30,7 @@ export function createRoomServices(dependencies: RoomDependencies): RoomServices
     limiter,
     clock,
     log,
+    events: createSecurityEvents({ configuration, clock, log }),
     iceProviders: createIceProviders(configuration, clock),
     relayLeases: createRelayLeaseStore(database),
     relayUsage:

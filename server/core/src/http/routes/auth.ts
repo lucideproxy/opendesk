@@ -2,6 +2,8 @@ import { Token } from "@opendesk/protocol";
 import { Hono } from "hono";
 import * as v from "valibot";
 import type { Auth } from "../../auth/auth.ts";
+import type { SecurityEvents } from "../../support/security-events.ts";
+import { recordAuthEvents } from "../auth-events.ts";
 import { requireSameOrigin } from "../authentication.ts";
 import { readBody } from "../body.ts";
 import type { AppDependencies } from "../dependencies.ts";
@@ -13,9 +15,12 @@ const PASSWORD_PATHS = ["/sign-in/email", "/sign-up/email", "/change-password", 
 const MAIL_PATHS = ["/request-password-reset", "/send-verification-email"];
 const ConfirmEmailRequest = v.object({ token: Token });
 
-export function authRoutes({ configuration, limiter }: AppDependencies, auth: Auth) {
+export function authRoutes(dependencies: AppDependencies, auth: Auth, events: SecurityEvents) {
+  const { configuration, limiter } = dependencies;
   const routes = new Hono<AppEnvironment>();
   routes.use(requireSameOrigin(configuration.publicOrigin));
+  routes.post("/sign-in/email", recordAuthEvents(dependencies, events, "auth.sign-in"));
+  routes.post("/sign-up/email", recordAuthEvents(dependencies, events, "auth.sign-up"));
   for (const path of PASSWORD_PATHS) routes.use(path, limitByAddress(limiter, "sign-in"));
   routes.use("/sign-in/email", limitByEmail(limiter, "sign-in-email"));
   for (const path of MAIL_PATHS) {

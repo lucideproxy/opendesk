@@ -97,13 +97,13 @@ async function connect(
   machineId: string,
   role: string,
   token: string,
-  formFactor?: FormFactor,
+  extra: Record<string, string> = {},
 ): Promise<RoomSocket> {
   const url = `https://opendesk.example/api/signal/${machineId}?role=${role}`;
   const headers = {
+    ...extra,
     upgrade: "websocket",
     "sec-websocket-protocol": signalingProtocols(token).join(", "),
-    ...(formFactor && { [FORM_FACTOR_HEADER]: formFactor }),
   };
   const response = await exports.default.fetch(url, { headers });
   if (!response.webSocket) throw new Error(`the upgrade failed with ${response.status}`);
@@ -115,11 +115,19 @@ export async function connectHost(
   formFactor?: FormFactor,
 ) {
   const claims = { aud: "https://opendesk.example", mid: machineId };
-  return connect(machineId, "host", await signHostToken(hostKey, claims), formFactor);
+  return connect(
+    machineId,
+    "host",
+    await signHostToken(hostKey, claims),
+    formFactor ? { [FORM_FACTOR_HEADER]: formFactor } : {},
+  );
 }
 
-export async function connectViewer({ machineId, deviceKey }: RegisteredMachine) {
+export async function connectViewer(
+  { machineId, deviceKey }: RegisteredMachine,
+  headers?: Record<string, string>,
+) {
   const { publicKey: vk } = await generateSigningKey();
   const grant = await signGrant(deviceKey, { sub: "ada", aud: machineId, vk, perm: ["view"] });
-  return { grant, socket: await connect(machineId, "viewer", grant) };
+  return { grant, socket: await connect(machineId, "viewer", grant, headers) };
 }

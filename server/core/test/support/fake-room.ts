@@ -5,6 +5,7 @@ import type { HostPeer, Peer, RoomConnection, ViewerPeer } from "../../src/signa
 import { type RoomServices, SignalingRoom } from "../../src/signaling/room.ts";
 import { createRelayLeaseStore } from "../../src/store/relay-leases.ts";
 import type { LogEntry } from "../../src/support/log.ts";
+import { createEventBudget, createSecurityEvents } from "../../src/support/security-events.ts";
 import { createTestClock } from "./clock.ts";
 import { createTestDatabase } from "./database.ts";
 
@@ -78,7 +79,7 @@ export function createRelayProvider() {
   return { provider, revoked };
 }
 
-function viewerPeer(pingedAt: number, issuer = ISSUER): ViewerPeer {
+function viewerPeer(pingedAt: number, issuer = ISSUER, address?: string): ViewerPeer {
   const base = { role: "viewer" as const, id: randomId(), machineId: MACHINE_ID, ready: false };
   const peer: ViewerPeer = {
     ...base,
@@ -87,6 +88,7 @@ function viewerPeer(pingedAt: number, issuer = ISSUER): ViewerPeer {
     userHash: "user-hash",
     accountHash: "account-hash",
     sessions: [],
+    ...(address !== undefined && { address }),
   };
   return peer;
 }
@@ -101,6 +103,8 @@ export function createFakeRoom(
   const journal: string[] = [];
   const wakes: number[] = [];
   const sockets = new Set<FakeSocket>();
+  const configuration = { securityEvents: "off" } as const;
+  const log = (entry: LogEntry) => logs.push(entry);
   const services: RoomServices = {
     routes: ["cloudflare", "coturn", "direct"],
     routeTimeoutMs: 4000,
@@ -109,7 +113,8 @@ export function createFakeRoom(
     relayLeases: createRelayLeaseStore(database),
     limiter: unlimited,
     clock,
-    log: (entry) => logs.push(entry),
+    log,
+    events: createSecurityEvents({ configuration, clock, log }, createEventBudget()),
     confirmGrant: () => Promise.resolve({ browser: BROWSER }),
     machineIssuers: () => Promise.resolve([ISSUER, OTHER_ISSUER]),
     machineSeen: (_machineId, at, formFactor) => {
@@ -167,7 +172,8 @@ export function createFakeRoom(
     joinHost: () => accept(hostPeer()),
     joinViewer: () => accept(viewerPeer(clock.now().getTime())),
     connectHost: (formFactor?: FormFactor) => connect(hostPeer(formFactor)),
-    connectViewer: (issuer?: string) => connect(viewerPeer(clock.now().getTime(), issuer)),
+    connectViewer: (issuer?: string, address?: string) =>
+      connect(viewerPeer(clock.now().getTime(), issuer, address)),
     deliver: (socket: FakeSocket, message: unknown) =>
       freshRoom().receive(
         socket.connection(),
