@@ -23,7 +23,7 @@ func versionCard(state tray.State) Card {
 	}
 	return append(content, Block{
 		Kind: KindSwitch, Text: "Automatic updates",
-		Detail:  "Checks GitHub for new versions and installs them while nobody is connected.",
+		Detail:  "Checks opendesk.rip and installs GitHub downloads when idle.",
 		On:      state.Update.Automatic,
 		Buttons: []Button{{Command: CommandSetAutomaticUpdates, Payload: strconv.FormatBool(!state.Update.Automatic)}},
 	})

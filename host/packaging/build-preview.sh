@@ -15,6 +15,7 @@ key=$(cd "$(dirname "$key")" && pwd)/$(basename "$key")
 mkdir "$destination"
 destination=$(cd "$destination" && pwd)
 work=$(mktemp -d)
+umask 022
 trap 'rm -rf "$work"' EXIT
 export OPENDESK_VERSION="$version" OPENDESK_RELEASE="$version"
 export OPENDESK_DEFAULT_SERVER=https://opendesk.rip
