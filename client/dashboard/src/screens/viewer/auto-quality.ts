@@ -20,7 +20,9 @@ export type AutoQuality = {
   slow: number;
   clear: number;
   retry: number;
-  fastUnavailable: boolean;
+  fastRetry: number;
+  probe: number;
+  backoff: number;
 };
 
 export function initialQuality(): AutoQuality {
@@ -30,7 +32,9 @@ export function initialQuality(): AutoQuality {
     slow: 0,
     clear: 0,
     retry: 0,
-    fastUnavailable: false,
+    fastRetry: 0,
+    probe: 0,
+    backoff: 0,
   };
 }
 
@@ -53,20 +57,21 @@ export function adaptQuality(
   const drops = sample.frameDropRate ?? 0;
   const busyMs = Math.max(sample.encodeMs ?? 0, sample.decodeMs ?? 0);
   const active = Math.max(sample.sentFps ?? 0, sample.fps) >= 12;
-  const capped = level === FAST_LEVEL && (!highRefresh || (active && sample.fps < 75));
+  const capped = level === FAST_LEVEL && (!highRefresh || (sample.fps >= 50 && sample.fps < 75));
   const overloaded = active && (busyMs > 950 / maxFps || drops > 0.06);
   const congested = loss > 0.025 || buffer > 45 || (delay > 60 && buffer > 15);
-  const strained = capped || overloaded || congested;
+  const strained = overloaded || congested;
+  const nextFps = LEVELS[level + 1]?.maxFps ?? maxFps;
+  const delivered = sample.sentFps == null ? sample.fps : Math.min(sample.sentFps, maxFps);
   const comfortable =
-    active &&
-    sample.fps >= maxFps * 0.8 &&
+    sample.fps >= Math.max(12, delivered * 0.85) &&
     rtt !== null &&
     delay < 20 &&
     buffer < 18 &&
     loss < 0.005 &&
     drops < 0.01 &&
-    busyMs < 650 / maxFps;
-  const slow = strained ? previous.slow + 1 : 0;
+    busyMs < 750 / nextFps;
+  const slow = strained || capped ? previous.slow + 1 : 0;
   const clear = comfortable ? previous.clear + 1 : 0;
   const next = {
     ...previous,
@@ -74,27 +79,33 @@ export function adaptQuality(
     slow,
     clear,
     retry: Math.max(0, previous.retry - 1),
+    fastRetry: Math.max(0, previous.fastRetry - 1),
+    probe: Math.max(0, previous.probe - 1),
+    backoff: previous.probe === 1 ? 0 : previous.backoff,
   };
-  if (slow >= SLOW_SAMPLES) {
+  if (slow >= (strained || !highRefresh ? SLOW_SAMPLES : CLEAR_SAMPLES)) {
+    const backoff = previous.probe > 0 ? Math.min(120, Math.max(24, previous.backoff * 2)) : 0;
     return {
       ...next,
       level: Math.max(0, level - 1),
       slow: 0,
       clear: 0,
-      retry: 12,
-      fastUnavailable: previous.fastUnavailable || capped,
+      retry: Math.max(12, backoff),
+      fastRetry: level === FAST_LEVEL ? 60 : next.fastRetry,
+      probe: 0,
+      backoff,
     };
   }
   if (next.retry > 0 || clear < CLEAR_SAMPLES || level === FAST_LEVEL) return next;
   if (
     level + 1 === FAST_LEVEL &&
     (!highRefresh ||
-      previous.fastUnavailable ||
+      next.fastRetry > 0 ||
       busyMs > 6 ||
       sample.fps < 55 ||
       rtt === null ||
       rtt > 50)
   )
     return next;
-  return { ...next, level: level + 1, clear: 0 };
+  return { ...next, level: level + 1, clear: 0, probe: CLEAR_SAMPLES };
 }

@@ -289,6 +289,7 @@ describe("viewer", () => {
       keepSize: false,
     });
     await choose("Resolution", "Native");
+    expect(text()).toContain("4096 pixels");
     const manual = { maxWidth: 7680, maxHeight: 4320, keepSize: true, maxFps: 30, maxKbps: 5000 };
     for (let i = 0; i < 4; i++) await emit("stats", pressure);
     expect(session.settingsUpdates.at(-1)).toEqual(manual);
@@ -301,6 +302,20 @@ describe("viewer", () => {
     await choose("Quality mode", "Manual");
     expect(session.settingsUpdates.at(-1)).toEqual(manual);
     expect(openSession()).toBe(session);
+  });
+
+  test("editing bitrate after Auto scales down preserves adaptive sizing", async () => {
+    const session = await openViewer();
+    await emit("state", connected);
+    await click(button("Quality"));
+    for (let i = 0; i < 2; i++)
+      await emit("stats", { fps: 45, packetLossRate: 0.1, roundTripMs: 120 });
+    await choose("Bitrate", "5 Mbps");
+    expect(session.settingsUpdates.at(-1)).toMatchObject({
+      keepSize: false,
+      maxFps: 60,
+      maxKbps: 5000,
+    });
   });
 
   test("Fill changes the picture without reconnecting or changing the stream", async () => {

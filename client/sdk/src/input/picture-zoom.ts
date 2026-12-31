@@ -12,9 +12,17 @@ function middle([a, b]: Pair): Point {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 }
 
-function keepInView(offset: number, start: number, length: number, room: number): number {
-  if (length <= room) return (room - length) / 2 - start;
-  return Math.min(Math.max(offset, room - length - start), -start);
+function keepInView(
+  offset: number,
+  start: number,
+  length: number,
+  room: number,
+  scale: number,
+): number {
+  const left = Math.max(0, start);
+  const right = Math.min(room * scale, start + length);
+  if (right - left <= room) return (room - right - left) / 2;
+  return Math.min(Math.max(offset, room - right), -left);
 }
 
 export class PictureZoom {
@@ -86,8 +94,8 @@ export class PictureZoom {
       scale === 1
         ? { x: 0, y: 0 }
         : {
-            x: keepInView(offset.x, start.x, picture.width * growth, frame.width),
-            y: keepInView(offset.y, start.y, picture.height * growth, frame.height),
+            x: keepInView(offset.x, start.x, picture.width * growth, frame.width, scale),
+            y: keepInView(offset.y, start.y, picture.height * growth, frame.height, scale),
           };
     this.place(frame);
     this.onChange();

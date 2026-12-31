@@ -71,3 +71,36 @@ test("only probes 120 on a fast display with headroom, backs off if the source c
   expect(limits(samples(15, { fps: 119 }, probe, true)).maxFps).toBe(120);
   expect(limits(samples(50, {}, probe, true)).maxFps).toBe(60);
 });
+
+test("a healthy low-motion stream recovers from the floor even at 20 fps", () => {
+  const low = samples(6, { packetLossRate: 0.05 });
+  expect(limits(low).maxKbps).toBe(2000);
+  expect(limits(samples(180, { fps: 20, sentFps: 20 }, low)).maxKbps).toBe(35000);
+  expect(limits(samples(180, { fps: 20, sentFps: 30 }, low)).maxKbps).toBe(2000);
+});
+
+test("a decoder that cannot handle 60 fps settles at 30 without oscillating", () => {
+  const slow = { decodeMs: 18, fps: 30, sentFps: 30 };
+  let quality = samples(4, slow);
+  for (let i = 0; i < 90; i++) {
+    quality = samples(1, slow, quality);
+    expect(limits(quality).maxFps).toBe(30);
+  }
+});
+
+test("a failed upgrade backs off for longer before probing again", () => {
+  const slow = { frameDropRate: 0.11 };
+  const retry = samples(2, slow, samples(8, {}));
+  expect(retry.retry).toBe(24);
+  expect(samples(2, slow, samples(24, {}, retry)).retry).toBe(48);
+});
+
+test("a short low-motion clip doesn't disable fast refresh and capped sources can retry", () => {
+  const fast = samples(16, {}, initialQuality(), true);
+  const clip = samples(2, { fps: 30, sentFps: 30 }, fast, true);
+  expect(limits(clip).maxFps).toBe(120);
+  const capped = samples(8, { fps: 60, sentFps: 60 }, clip, true);
+  expect(limits(capped).maxFps).toBe(60);
+  expect(limits(samples(55, {}, capped, true)).maxFps).toBe(60);
+  expect(limits(samples(60, {}, capped, true)).maxFps).toBe(120);
+});

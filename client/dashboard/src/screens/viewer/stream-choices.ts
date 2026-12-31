@@ -106,7 +106,7 @@ export function useStreamChoices(connected: boolean) {
   const choices = auto
     ? {
         ...saved,
-        resolution: settings.maxHeight ? `${settings.maxHeight}p` : "auto",
+        resolution: "auto",
         frameRate: String(settings.maxFps),
         bitrate: String((settings.maxKbps ?? 20_000) / 1000),
       }

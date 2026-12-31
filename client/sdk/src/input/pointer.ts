@@ -25,6 +25,7 @@ export class PointerTracker {
     private readonly surface: HTMLElement,
     private readonly sink: InputSink,
     private readonly measure: () => Box | null,
+    private readonly frame: () => Box,
   ) {}
 
   get isHolding(): boolean {
@@ -88,7 +89,9 @@ export class PointerTracker {
     this.pacer.flushPending();
     const place = this.isLocked ? null : this.measure();
     const point = place && toDisplayPoint(this.position, place);
-    const canPress = this.isLocked || (place !== null && isInside(this.position, place));
+    const canPress =
+      this.isLocked ||
+      (place !== null && isInside(this.position, place) && isInside(this.position, this.frame()));
     for (const { mask, button } of BUTTONS) {
       const isDown = (buttons & mask) !== 0;
       if (isDown === ((previous & mask) !== 0)) continue;

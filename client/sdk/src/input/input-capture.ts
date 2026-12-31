@@ -33,7 +33,12 @@ export class InputCapture {
 
   constructor(private readonly options: InputCaptureOptions) {
     const { surface, video, sink, display, zoom, keyboardChanged, report } = options;
-    this.pointer = new PointerTracker(surface, sink, () => contentBox(video, display()));
+    this.pointer = new PointerTracker(
+      surface,
+      sink,
+      () => contentBox(video, display()),
+      () => zoom.frame(),
+    );
     this.touch = new TouchGestures({
       pointer: this.pointer,
       zoom,

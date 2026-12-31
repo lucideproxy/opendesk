@@ -43,6 +43,12 @@ export function QualityPanel({ choices, onChoose }: QualityPanelProps) {
           ? "Auto adjusts stream limits as conditions change. Editing a limit switches to manual."
           : "These are upper limits. The stream may use less."}
       </p>
+      {choices.resolution === "native" ? (
+        <p className="text-xs text-muted-foreground">
+          Native uses the host display size up to 8.3 megapixels (4K), with at most 4096 pixels on
+          either side.
+        </p>
+      ) : null}
       {choices.scale === "fill" ? (
         <p className="text-xs text-muted-foreground">
           Fill crops the edges. Choose Fit to see the whole desktop.

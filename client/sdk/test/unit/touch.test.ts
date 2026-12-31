@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, jest, test } from "bun:test";
 import type { ControlFromViewer } from "@opendesk/protocol";
 import { InputStage } from "./support/input-stage.ts";
+import { sizeVideo } from "./support/page.ts";
 
 let stage: InputStage;
 beforeEach(() => {
@@ -174,6 +175,27 @@ describe("two fingers", () => {
     expect(style.transformOrigin).toBe("0 0");
     stage.dispose();
     expect([style.transform, style.transformOrigin, style.clipPath]).toEqual(["", "left", ""]);
+  });
+
+  test("Fill keeps the painted picture under the fingers and ignores cropped taps", () => {
+    const { video } = stage.page;
+    sizeVideo(video, { width: 360, height: 800 }, { width: 1920, height: 1080 });
+    video.style.objectFit = "cover";
+    stage.zoom?.pinch(
+      [
+        { x: 30, y: 300 },
+        { x: 90, y: 300 },
+      ],
+      [
+        { x: 170, y: 300 },
+        { x: 290, y: 300 },
+      ],
+    );
+    expect(pictureTransform()).toBe("translate(0px, -300px) scale(2)");
+    stage.tap(-20, 300);
+    expect(stage.takeControl()).toEqual([]);
+    stage.tap(50, 300, 1500);
+    expect(stage.takeControl()).toEqual(click(0, { x: 25625, y: 24576 }));
   });
 
   test("a tap after zooming lands on what is under the finger", () => {
