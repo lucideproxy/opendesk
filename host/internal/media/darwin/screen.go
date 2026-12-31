@@ -89,7 +89,7 @@ func (s *screenFeed) startFirstCapture(ctx context.Context) error {
 	deadline := time.Now().Add(displayWakeTimeout)
 	for {
 		err := s.startCapture(ctx)
-		if !errors.Is(err, errNoDisplay) || time.Now().After(deadline) {
+		if !errors.Is(err, errNoDisplay) || isPermanent(err) || time.Now().After(deadline) {
 			return err
 		}
 		select {
@@ -125,24 +125,32 @@ func (s *screenFeed) startCapture(ctx context.Context) error {
 
 func (s *screenFeed) supervise(ctx context.Context) {
 	defer s.allowSleep()
-	defer s.stopCapture(ctx)
+	err := s.keepCapturing(ctx)
+	if stopped := s.stopCapture(ctx); stopped != nil {
+		err = stopped
+	}
+	if err != nil {
+		s.failures <- err
+	}
+}
+
+func (s *screenFeed) keepCapturing(ctx context.Context) error {
 	checks := time.NewTicker(displayCheckInterval)
 	defer checks.Stop()
 	for {
 		var err error
 		select {
 		case <-ctx.Done():
-			return
+			return nil
 		case s.wanted = <-s.demands:
-			s.reconfigure(ctx)
+			err = s.reconfigure(ctx)
 		case cause := <-s.stopped():
 			err = s.captureStopped(ctx, cause)
 		case <-checks.C:
 			err = s.checkCapture(ctx)
 		}
 		if err != nil {
-			s.failures <- err
-			return
+			return err
 		}
 	}
 }
@@ -157,8 +165,10 @@ func (s *screenFeed) stopped() <-chan error {
 func (s *screenFeed) captureStopped(ctx context.Context, cause error) error {
 	slog.Warn("screen capture stopped", "error", cause)
 	wasReplaced := s.system.isChanging() || s.capture.change() == displayReplaced
-	s.stopCapture(ctx)
-	if wasReplaced {
+	if stopped := s.stopCapture(ctx); stopped != nil {
+		return stopped
+	}
+	if wasReplaced && !errors.Is(cause, media.ErrStoppedByUser) {
 		s.recovery.Succeeded()
 		return nil
 	}
@@ -180,7 +190,9 @@ func (s *screenFeed) checkCapture(ctx context.Context) error {
 			}
 			return nil
 		}
-		s.stopCapture(ctx)
+		if stopped := s.stopCapture(ctx); stopped != nil {
+			return stopped
+		}
 		if change == displayReplaced {
 			s.recovery.Succeeded()
 		} else if s.recovery.Exhausted() {
@@ -205,31 +217,38 @@ func (s *screenFeed) giveUpOn(err error) error {
 }
 
 func isPermanent(err error) bool {
-	return errors.Is(err, media.ErrPermission) || errors.Is(err, errStoppedByUser)
+	return errors.Is(err, media.ErrPermission) || errors.Is(err, media.ErrStoppedByUser)
 }
 
-func (s *screenFeed) reconfigure(ctx context.Context) {
+func (s *screenFeed) reconfigure(ctx context.Context) error {
 	if s.capture == nil {
-		return
+		return nil
 	}
-	if err := s.capture.reconfigure(ctx, s.wanted); err != nil {
+	err := s.capture.reconfigure(ctx, s.wanted)
+	if errors.Is(err, media.ErrStoppedByUser) {
+		return err
+	}
+	if err != nil {
 		slog.Warn("keeping the previous capture settings", "error", err)
 	}
+	return nil
 }
 
-func (s *screenFeed) stopCapture(ctx context.Context) {
+func (s *screenFeed) stopCapture(ctx context.Context) (stoppedByUser error) {
 	if s.capture == nil {
-		return
+		return nil
 	}
 	stopping := s.capture
 	s.capture = nil
 	stopping.detach()
+	stoppedByUser = media.UserStop(stopping.stopped())
 	if err := pipeline.AwaitDone(ctx, func() error {
 		stopping.finish()
 		return nil
 	}); err != nil {
 		slog.Debug("not waiting for screen capture to confirm that it stopped", "error", err)
 	}
+	return stoppedByUser
 }
 
 func (s *screenFeed) preventSleep() {

@@ -184,3 +184,22 @@ func TestMissingPermissionDoesNotGiveUpTheVirtualMonitor(t *testing.T) {
 	}
 	h.monitors.expect(t, "create 1440x900")
 }
+
+func TestStoppingScreenSharingAtTheStartDoesNotTryTheMainScreen(t *testing.T) {
+	h := startHost(t)
+	h.monitors.keeper.SetEnabled(true)
+	h.configure(func(h *testHost) {
+		h.prepare = func() *fakeSource {
+			source := newFakeSource()
+			source.startErr = fmt.Errorf("%w: %w", media.ErrUnavailable, media.ErrStoppedByUser)
+			return source
+		}
+	})
+	v := h.newViewer(t, "user-1")
+	v.connect()
+	v.expectEnd(protocol.EndHostStopped)
+	h.monitors.expect(t, "create 1440x900")
+	if h.captures() != 1 {
+		t.Fatalf("opened %d screen sources", h.captures())
+	}
+}

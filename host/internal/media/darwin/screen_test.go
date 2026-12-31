@@ -5,6 +5,7 @@ package darwin
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"sync"
 	"testing"
@@ -35,6 +36,8 @@ type fakeMac struct {
 	restless   bool
 	replaced   int
 	changing   bool
+	lastWords  error
+	refusal    error
 }
 
 type fakeCapture struct {
@@ -172,15 +175,26 @@ func (c *fakeCapture) change() displayChange {
 func (c *fakeCapture) reconfigure(ctx context.Context, wanted pipeline.Demand) error {
 	return pipeline.AwaitDone(ctx, func() error {
 		c.mac.hang("reconfigure")
+		var refusal error
 		c.mac.change(func() {
+			if refusal = c.mac.refusal; refusal != nil {
+				return
+			}
 			c.mac.wanted = wanted
 			c.pixels = pipeline.Fit(c.shown, wanted.Limit, wanted.Area)
 		})
-		return nil
+		return refusal
 	})
 }
 
-func (c *fakeCapture) detach() { c.mac.change(func() { c.mac.log("stop") }) }
+func (c *fakeCapture) detach() {
+	c.mac.change(func() {
+		c.mac.log("stop")
+		if c.mac.lastWords != nil {
+			c.ended <- c.mac.lastWords
+		}
+	})
+}
 
 func (c *fakeCapture) finish() { c.mac.hang("finish") }
 
@@ -417,6 +431,57 @@ func TestStoppingFromTheMenuBarIsFinal(t *testing.T) {
 		mediatest.AssertFailure(t, source, errStoppedByUser)
 		if mac.count("start") != 1 {
 			t.Fatal("capture restarted against the user's wish")
+		}
+	})
+}
+
+func TestStoppingOutranksEverythingThatEndsACapture(t *testing.T) {
+	wrapped := fmt.Errorf("the stream ended: %w", errStoppedByUser)
+	for name, interrupt := range map[string]func(mac *fakeMac, cancel func()){
+		"cancellation":        func(_ *fakeMac, cancel func()) { cancel() },
+		"replaced display":    func(mac *fakeMac, _ func()) { mac.change(func() { mac.replaced++ }) },
+		"disturbed display":   func(mac *fakeMac, _ func()) { mac.change(func() { mac.restless = true }) },
+		"sleeping display":    func(mac *fakeMac, _ func()) { mac.change(func() { mac.sleeping = true }) },
+		"temporary trouble":   func(mac *fakeMac, _ func()) { mac.endCapture(errTemporary) },
+		"trouble while moved": func(mac *fakeMac, _ func()) { mac.change(func() { mac.replaced++ }); mac.endCapture(errTemporary) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				mac := newFakeMac()
+				ctx, cancel := context.WithCancel(t.Context())
+				defer cancel()
+				source, _ := startScreen(t, ctx, mac)
+				defer mediatest.MustClose(t, source)
+				mac.change(func() { mac.lastWords = wrapped })
+				interrupt(mac, cancel)
+				time.Sleep(time.Second)
+				mediatest.AssertFailure(t, source, media.ErrStoppedByUser)
+				assertHistory(t, mac, "wake", "hold", "start", "stop", "release")
+			})
+		})
+	}
+}
+
+func TestStoppingWhileTheSettingsChangeIsFinal(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		mac := newFakeMac()
+		source, _ := startScreen(t, t.Context(), mac)
+		defer mediatest.MustClose(t, source)
+		mac.change(func() { mac.refusal = fmt.Errorf("change the settings: %w", errStoppedByUser) })
+		source.SetFrameRate(10)
+		time.Sleep(time.Second)
+		mediatest.AssertFailure(t, source, media.ErrStoppedByUser)
+		assertHistory(t, mac, "wake", "hold", "start", "stop", "release")
+	})
+}
+
+func TestStoppingWhileTheDisplayIsMissingIsFinal(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		mac := newFakeMac()
+		mac.startFails = func() error { return errors.Join(errNoDisplay, errStoppedByUser) }
+		err := mac.source().Start(t.Context(), hd, func(media.Frame) {})
+		if !errors.Is(err, media.ErrStoppedByUser) || mac.count("start failed") != 1 {
+			t.Fatalf("got %v after %q", err, mac.history())
 		}
 	})
 }

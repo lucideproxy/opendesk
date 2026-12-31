@@ -3,6 +3,7 @@
 package darwin
 
 import (
+	"fmt"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -67,11 +68,33 @@ func TestARemovedDisplayMovesTheCaptureInsteadOfEndingIt(t *testing.T) {
 		source, _ := startScreen(t, t.Context(), mac)
 		defer mediatest.MustClose(t, source)
 		mac.change(func() { mac.replaced++ })
-		mac.endCapture(errStoppedByUser)
+		mac.endCapture(errTemporary)
 		time.Sleep(time.Second)
 		mediatest.AssertNoFailure(t, source)
 		assertHistory(t, mac, "wake", "hold", "start", "stop", "wake", "start")
 	})
+}
+
+func TestStoppingWhileTheDisplayIsReplacedIsFinal(t *testing.T) {
+	for name, disturb := range map[string]func(mac *fakeMac){
+		"changing": func(mac *fakeMac) { mac.changing, mac.restless = true, true },
+		"replaced": func(mac *fakeMac) { mac.replaced++ },
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				mac := newFakeMac()
+				source, _ := startScreen(t, t.Context(), mac)
+				defer mediatest.MustClose(t, source)
+				mac.change(func() { disturb(mac) })
+				mac.endCapture(fmt.Errorf("the stream ended: %w", errStoppedByUser))
+				time.Sleep(time.Second)
+				mac.change(func() { mac.changing, mac.restless = false, false })
+				time.Sleep(time.Second)
+				mediatest.AssertFailure(t, source, media.ErrStoppedByUser)
+				assertHistory(t, mac, "wake", "hold", "start", "stop", "release")
+			})
+		})
+	}
 }
 
 func TestAReplacedDisplayThatCannotBeCapturedIsGivenUpOn(t *testing.T) {

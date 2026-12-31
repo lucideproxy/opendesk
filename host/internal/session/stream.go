@@ -91,21 +91,21 @@ func (a *attempt) captureScreen() error {
 		a.tasks.Go(func() { feed.run(a.ctx) })
 		select {
 		case <-a.ctx.Done():
-			return nil
+			return a.endCapture(stopped)
 		case err := <-stopped:
 			return a.explainStop(err)
 		case <-feed.lost:
 		}
 		if a.ctx.Err() != nil {
-			return nil
+			return a.endCapture(stopped)
 		}
-		if stopped, err = a.recaptureWithCursor(feed); err != nil {
+		if stopped, err = a.recaptureWithCursor(feed, stopped); err != nil {
 			return a.explainCapture(err)
 		}
 	}
 	select {
 	case <-a.ctx.Done():
-		return nil
+		return a.endCapture(stopped)
 	case err := <-stopped:
 		return a.explainStop(err)
 	}
@@ -113,24 +113,35 @@ func (a *attempt) captureScreen() error {
 
 func (a *attempt) startCapture() (<-chan error, error) {
 	stopped, err := a.capture.start(a.ctx, a.config.OpenSource, a.pipeline.deliver)
-	if err == nil || a.ctx.Err() != nil || errors.Is(err, media.ErrPermission) || !a.monitor.GiveUp(err) {
+	if err == nil || a.ctx.Err() != nil || isRefusal(err) || !a.monitor.GiveUp(err) {
 		return stopped, err
 	}
 	a.monitor.Ready(a.ctx)
 	return a.capture.start(a.ctx, a.config.OpenSource, a.pipeline.deliver)
 }
 
-func (a *attempt) recaptureWithCursor(feed *cursorFeed) (<-chan error, error) {
-	defer feed.returnToVideo()
-	a.capture.hideCursor(false)
+func isRefusal(err error) bool {
+	return errors.Is(err, media.ErrPermission) || errors.Is(err, media.ErrStoppedByUser)
+}
+
+func (a *attempt) endCapture(stopped <-chan error) (stoppedByUser error) {
 	if err := a.capture.closeSource(); err != nil {
 		a.log.Warn("could not stop the screen source", "error", err)
+	}
+	return media.UserStop(stopped)
+}
+
+func (a *attempt) recaptureWithCursor(feed *cursorFeed, stopped <-chan error) (<-chan error, error) {
+	defer feed.returnToVideo()
+	a.capture.hideCursor(false)
+	if err := a.endCapture(stopped); err != nil {
+		return nil, err
 	}
 	return a.startCapture()
 }
 
 func (a *attempt) explainCapture(err error) error {
-	if !errors.Is(err, media.ErrPermission) {
+	if errors.Is(err, media.ErrStoppedByUser) || !errors.Is(err, media.ErrPermission) {
 		return err
 	}
 	a.log.Warn("screen capture permission is missing")

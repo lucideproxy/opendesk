@@ -50,3 +50,14 @@ type Source interface {
 	Failed() <-chan error
 	Close() error
 }
+
+func UserStop(failures <-chan error) error {
+	select {
+	case err := <-failures:
+		if errors.Is(err, ErrStoppedByUser) {
+			return err
+		}
+	default:
+	}
+	return nil
+}

@@ -2,6 +2,7 @@ package pipeline
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -253,6 +254,30 @@ func TestFailureOfTheFeedEndsTheSourceOnce(t *testing.T) {
 			t.Fatalf("the feed was closed %d times", screen.closed)
 		}
 	})
+}
+
+func TestStoppingOutranksCancellation(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		stopped := fmt.Errorf("the feed ended: %w", media.ErrStoppedByUser)
+		for last, want := range map[error]error{stopped: media.ErrStoppedByUser, errTemporary: nil} {
+			screen, source, _ := startStillScreen(t, workingEncoder)
+			screen.last = last
+			mediatest.MustClose(t, source)
+			if want != nil {
+				mediatest.AssertFailure(t, source, want)
+			}
+			mediatest.AssertNoFailure(t, source)
+		}
+	})
+}
+
+func TestStoppingOutranksAnEncoderThatCannotBeCreated(t *testing.T) {
+	screen := newFakeScreen()
+	screen.last = media.ErrStoppedByUser
+	source := NewSource(screen.open, func(EncoderSettings) (Encoder[*fakeSurface], error) { return nil, errTemporary })
+	if err := source.Start(t.Context(), hd, func(media.Frame) {}); !errors.Is(err, media.ErrStoppedByUser) {
+		t.Fatalf("got %v", err)
+	}
 }
 
 func TestEveryPictureIsReleasedOnce(t *testing.T) {

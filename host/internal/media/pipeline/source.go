@@ -69,6 +69,9 @@ func (s *source[S]) prepare(
 	encoder, err := s.newEncoder(settings)
 	if err != nil {
 		feed.Close()
+		if stopped := media.UserStop(feed.Failed()); stopped != nil {
+			return nil, stopped
+		}
 		return nil, err
 	}
 	return &stream[S]{
@@ -88,7 +91,11 @@ func (s *source[S]) launch(ctx context.Context, stream *stream[S]) {
 	s.finished = finished
 	go func() {
 		defer close(finished)
-		if err := stream.run(ctx); err != nil && ctx.Err() == nil {
+		err := stream.run(ctx)
+		if stopped := media.UserStop(stream.feed.Failed()); stopped != nil {
+			err = stopped
+		}
+		if errors.Is(err, media.ErrStoppedByUser) || err != nil && ctx.Err() == nil {
 			s.failures <- err
 		}
 	}()

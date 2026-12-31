@@ -62,6 +62,7 @@ type fakeScreen struct {
 	demands []Demand
 	shown   []*fakeSurface
 	closed  int
+	last    error
 }
 
 func newFakeScreen() *fakeScreen {
@@ -95,6 +96,9 @@ func (f *fakeScreen) Close() {
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
 	f.closed++
+	if f.last != nil {
+		f.ended <- f.last
+	}
 }
 
 func (f *fakeScreen) show() {

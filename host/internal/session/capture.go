@@ -10,6 +10,7 @@ import (
 )
 
 type capture struct {
+	closing sync.Mutex
 	lock    sync.Mutex
 	config  media.Config
 	source  media.Source
@@ -40,7 +41,8 @@ func (c *capture) start(
 	c.lock.Lock()
 	defer c.lock.Unlock()
 	if c.stopped {
-		return nil, source.Close()
+		err := source.Close()
+		return source.Failed(), err
 	}
 	c.source = source
 	if c.config.BitrateKbps != config.BitrateKbps {
@@ -104,6 +106,8 @@ func (c *capture) stop() error {
 }
 
 func (c *capture) closeSource() error {
+	c.closing.Lock()
+	defer c.closing.Unlock()
 	c.lock.Lock()
 	source := c.source
 	c.source = nil

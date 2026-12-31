@@ -2,6 +2,7 @@ package session
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -404,6 +405,36 @@ func TestStoppingScreenSharingPreventsAnAutomaticReconnect(t *testing.T) {
 	h.source(t, 0).failed <- media.ErrStoppedByUser
 	v.expectEnd(protocol.EndHostStopped)
 	v.comeBack().expectEnd(protocol.EndHostStopped)
+}
+
+func stoppedWhenClosed() *fakeSource {
+	source := newFakeSource()
+	source.beforeClose = func() { source.failed <- fmt.Errorf("the capture ended: %w", media.ErrStoppedByUser) }
+	return source
+}
+
+func TestStoppingScreenSharingOutranksLosingTheViewer(t *testing.T) {
+	h := startHost(t)
+	h.configure(func(h *testHost) { h.prepare = stoppedWhenClosed })
+	v := h.newViewer(t, "user-1")
+	v.connect()
+	v.awaitVideo()
+	v.leave()
+	v.comeBack().expectEnd(protocol.EndHostStopped)
+}
+
+func TestStoppingScreenSharingOutranksReturningTheCursorToTheVideo(t *testing.T) {
+	h := startHost(t)
+	h.configure(func(h *testHost) { h.prepare = stoppedWhenClosed })
+	v := h.newViewer(t, "user-1")
+	v.cursor = protocol.CursorLocal
+	v.connect()
+	v.awaitVideo()
+	h.watcher(t, 0).fail <- errors.New("the cursor is gone")
+	v.expectEnd(protocol.EndHostStopped)
+	if h.captures() != 1 {
+		t.Fatal("capture restarted against the user's wish")
+	}
 }
 
 func TestAnAnswerAfterBeingReplacedIsRefused(t *testing.T) {
