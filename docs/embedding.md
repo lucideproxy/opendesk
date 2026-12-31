@@ -6,7 +6,7 @@ This guide is for an app with its own accounts. If people sign in with their Ope
 
 ## Run the example
 
-You need [Bun](https://bun.sh), an OpenDesk server ([self-hosted](self-hosting.md) or on [Cloudflare](../README.md#hosted-on-cloudflare)) and a computer running the [host app](../README.md#the-host-app).
+You need [Bun](https://bun.sh), an OpenDesk server ([self-hosted](self-hosting.md) or on [Cloudflare](setup.md#hosted-on-cloudflare)) and a computer running the [host app](setup.md#the-host-app).
 
 ```sh
 bun install
@@ -27,7 +27,7 @@ Set `OPENDESK_URL` in `.env` to your server's address, then run `bun run key`. I
 
 The server only lets a key be registered by someone who holds it, so you paste in a short proof signed with the private key instead of the public key. In your OpenDesk dashboard, open Settings and, under Projects, paste the proof from `bun run key` into **Key proof** and register the project. It's valid for five minutes and only on the server named in it. If it expires, run the command again: with `OPENDESK_PROJECT_KEY` already set, it keeps that key and prints a new proof. Don't share a proof, because anyone who has it in time can register your key under their own account.
 
-If your server is brand new, create your account as soon as it's deployed. Sign-up closes by itself once one account exists, and [the quick start](../README.md#quick-start) says what to do if someone beat you to it.
+On a new server, create the first account before allowing public traffic. Registration closes after the first account by default.
 
 The project belongs to the account that registered it, so use one your team controls. Relay use by all your users counts against that account, and removing the project removes every computer paired with it.
 

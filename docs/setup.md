@@ -1,0 +1,112 @@
+# Set up OpenDesk
+
+## Quick start
+
+To build OpenDesk from source you need the repository, [Bun](https://bun.sh) 1.4.4, and a computer running the host app.
+
+```sh
+git clone https://github.com/lucideproxy/opendesk
+cd opendesk
+bun install
+```
+
+## The host app
+
+1. Set up [your own server](self-hosting.md) or [the Cloudflare Worker](#hosted-on-cloudflare). When upgrading, deploy the matching API and dashboard together before installing the new host. Reload any open dashboard tabs. Computers already on the account stay registered.
+2. Install the host on the computer you want to control. Enter the dashboard address if prompted, then choose **Sign In**. Sign in or create an account in the browser. Check the computer name and account email, then choose **Add computer**. Only approve sign-ins you started yourself.
+3. On your other device, open the same dashboard, sign in to the same account and select the computer to connect. The host keeps running when you close its window. Look in the Mac menu bar or beside the Windows clock to open it again.
+
+To hear the computer in the browser, turn on **Share sound** in the host's settings before connecting, then select **Sound** in the viewer. [The sound guide](audio.md) covers permissions and muting.
+
+To build apps for a particular server, set `OPENDESK_DEFAULT_SERVER` to its HTTPS origin before running either desktop build below. The release workflow also accepts this as a repository variable. Existing pairings and explicit server choices take precedence. To offer downloads in the dashboard, set `VITE_OPENDESK_MAC_DOWNLOAD` and `VITE_OPENDESK_WINDOWS_DOWNLOAD` to the URLs of the installers you host before building the dashboard. Omit them to hide the buttons. A server can also set them [when it starts](self-hosting.md#your-own-name-logo-and-links), without a build, and that takes precedence. These are public build settings. Keep credentials out of them.
+
+### Mac
+
+Building it needs macOS 13 or later, the Go version in [`host/go.mod`](../host/go.mod) and the Xcode command line tools.
+
+```sh
+bash host/packaging/macos/build-app.sh build
+```
+
+That writes `build/OpenDesk.app`. macOS asks you to allow Screen Recording and Accessibility before it can show the screen or take input.
+
+Turn on **Virtual monitor** in its settings to share a separate screen that fits the device you connect from. It relies on an undocumented part of macOS, so an update could break it, and the app then shares your main screen instead.
+
+The app is unsigned, so macOS treats every new build as a different app. After an update you may need to sign in on the Mac again and click **Turn On…** for both permissions again. To avoid that on a Mac you build for yourself, sign with your own certificate by setting `OPENDESK_SIGNING_IDENTITY` to its SHA-1 from `security find-identity -v -p codesigning`.
+
+### Windows
+
+The installer builds on a Mac, on Linux or in Git Bash on Windows. It needs Go and [NSIS](https://nsis.sourceforge.io), which is `makensis` in Homebrew and `nsis` in apt.
+
+```sh
+bash host/packaging/windows/build-installer.sh build
+```
+
+That writes `build/OpenDesk-0.1.0-setup.exe` for 64-bit Windows 10 and 11, on Intel, AMD and ARM. The installer is unsigned. Verify its source before you run it.
+
+OpenDesk installs for your account only and runs without administrator rights. It can't show or control the lock screen, elevation prompts, or programs that run as administrator.
+
+**Match resolution** in Settings lets a controlling viewer temporarily change the primary display to a supported mode close to its window size. OpenDesk restores the previous mode 15 seconds after the last controlling viewer leaves, or immediately on quit. Leave this off to preserve the local resolution. It uses existing display modes and does not install a virtual display driver. For a single command-line run use `--match-display`.
+
+### Linux
+
+See [the X11 setup guide](linux.md) for the required FFmpeg and input tools, testing and limitations. Run `bash host/packaging/linux/build-archive.sh build` to make amd64 and arm64 archives.
+
+### Using the browser viewer
+
+The artwork on **Machines** reflects the type of computer reported by the host. Hover over the picture or open **Details** to read the type. Older hosts and some virtual machines show a generic computer. Updating the host refreshes the picture when it reconnects.
+
+If you reinstall the host or sign in again after unpairing, select the offline entry and choose **Replace** when approving the computer. The old entry stays until the new host connects. Choose **Keep both** for different computers that share a name. If you renamed the old computer, expand **Reinstalled this computer?** to find it.
+
+- **Ctrl+Alt+Shift+M** moves keyboard focus from the remote desktop to the session controls.
+- **Quality → Auto** adjusts the bitrate, frame rate and resolution limits during a session. Manual choices remain available. **Fit** keeps the full desktop visible. **Fill** crops the edges without stretching the picture.
+- **Stats** shows the network path, round trip, encode and decode time, current loss and frame delivery. See [performance checks](streaming.md) for the limits and benchmarks.
+- **Controller** maps a gamepad to keyboard and mouse input. Windows can also present a virtual controller if a compatible driver is already installed. [Controller setup](gamepad.md) explains the restrictions. **Consoles** offers a local controller test and shortcuts for official Remote Play clients. OpenDesk only pairs computers.
+
+## Hosted on Cloudflare
+
+The Worker serves the dashboard, the API and signaling, with D1 for storage and a Durable Object for each computer. You need a Cloudflare account and a TURN key from its dashboard.
+
+```sh
+cd server/worker
+bun run wrangler login
+bun run wrangler d1 create opendesk
+```
+
+In [`wrangler.jsonc`](../server/worker/wrangler.jsonc), add the printed `database_id` to the D1 binding and set `PUBLIC_ORIGIN` to the address the Worker will have. Then build the dashboard, set the secrets and deploy:
+
+```sh
+bun run --filter @opendesk/dashboard build
+bun run wrangler secret put AUTH_SECRET
+bun run wrangler secret put TURN_KEY_ID
+bun run wrangler secret put TURN_KEY_API_TOKEN
+bun run deploy
+```
+
+`AUTH_SECRET` is any random string of 32 characters or more.
+
+Keep the new deployment private while you create the first account. With the default `SIGNUP=first`, registration closes after that. If a new deployment already has an account you don't recognize, restrict access and investigate before connecting any computers.
+
+If you lose your password, `bun run reset-password` prints a link where you choose a new one.
+
+To have people confirm their address and reset their own password, turn on [Email Sending](https://developers.cloudflare.com/email-service/) for a domain in your account and set `EMAIL_FROM` to an address on it, such as `desk@example.com`. Sending to anyone but yourself needs the Workers Paid plan. Accounts made before that confirm their address the next time they sign in.
+
+The landing page in [`client/site`](../client/site) can share the domain. Deploy it as its own Worker and add it to the dashboard's `wrangler.jsonc` as a service binding named `SITE`. It then answers at `/`, and the dashboard stays at `/machines`.
+
+To let more people in later, set `SIGNUP` in `wrangler.jsonc` to `open` and deploy again. It takes `first`, which is the default, `open` or `closed`.
+
+## On your iPhone or iPad
+
+The dashboard works in any phone's browser. The app adds a full screen without browser bars, and support for hardware keyboards and trackpads. It needs iOS 26, a Mac with Xcode 26 or later, and one of the two servers above.
+
+Create `client/ios/Config/Local.xcconfig`, which Git ignores:
+
+```
+DEVELOPMENT_TEAM = ABCDE12345
+OPENDESK_BUNDLE_ID = com.example.opendesk
+OPENDESK_SERVER = https:/$()/desk.example.com
+```
+
+The team ID is on your [Apple developer account page](https://developer.apple.com/account), and the bundle ID can be anything nobody else uses. The server line is optional and saves typing the address in the app. It needs the odd `/$()/`, because these files treat `//` as a comment.
+
+Open `client/ios/OpenDesk.xcodeproj` in Xcode, choose your iPhone and press Run. A free Apple account works, but its apps stop opening after seven days and need another Run.
