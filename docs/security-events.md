@@ -6,23 +6,24 @@ OpenDesk can write a structured log line when someone signs in, signs up, starts
 
 Set `SECURITY_EVENTS` in `deploy/.env` or the portable server's `.env`, or in `vars` of your Wrangler configuration, then restart or redeploy.
 
-| Value       | What it writes                                                        |
-| ----------- | --------------------------------------------------------------------- |
-| `off`       | Nothing. This is the default                                          |
+| Value    | What it writes                                                        |
+| -------- | --------------------------------------------------------------------- |
+| `off`    | Nothing. This is the default                                          |
 | `hashed` | Events with hashed user and account identifiers, without IP addresses |
-| `ip`        | The same, plus the client's IP address where the table below says so  |
+| `ip`     | The same, plus the client's IP address where the table below says so  |
 
 Any other value stops the server from starting. `hashed` means there's no address or name in the line. The hashes still follow one person across events, so treat the log as pseudonymous personal data.
 
 ## Events
 
-| `event`                | `outcome`                                                         | Other fields                                            |
-| ---------------------- | ----------------------------------------------------------------- | ------------------------------------------------------- |
-| `auth.sign-in`         | `succeeded`, `unconfirmed`, `refused`, `rate-limited` or `failed` | `ip`, and `userHash` and `accountHash` when it succeeds |
-| `auth.sign-up`         | `succeeded`, `refused`, `rate-limited` or `failed`                | `ip`, and `userHash` and `accountHash` when it succeeds |
-| `viewer.admitted`      |                                                                   | `ip`, `userHash`, `accountHash`                         |
-| `session.route-issued` |                                                                   | `route`, `userHash`, `accountHash`                      |
-| `events.suppressed`    |                                                                   | `suppressed`, the kind of event that reached its limit  |
+| `event`                | `outcome`                                                         | Other fields                                                           |
+| ---------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `auth.sign-in`         | `succeeded`, `unconfirmed`, `refused`, `rate-limited` or `failed` | `ip`, and `userHash` and `accountHash` when it succeeds                |
+| `auth.sign-up`         | `succeeded`, `refused`, `rate-limited` or `failed`                | `ip`, and `userHash` and `accountHash` when it succeeds                |
+| `viewer.admitted`      |                                                                   | `ip`, `userHash`, `accountHash`                                        |
+| `session.route-issued` |                                                                   | `route`, `userHash`, `accountHash`                                     |
+| `session.relay-limit`  |                                                                   | `userHash`, `accountHash` and the requested `route` on initial refusal |
+| `events.suppressed`    |                                                                   | `suppressed`, the kind of event that reached its limit                 |
 
 Every line also has `level` (`info`), `message` (`security event`) and `at`, a UTC time.
 
@@ -35,6 +36,8 @@ Every line also has `level` (`info`), `message` (`security event`) and `at`, a U
 - **Sign-up.** `succeeded` means an account was created, even if its email address still has to be confirmed. `refused` covers closed registration, invalid details and an address that already has an account. The visitor's answer doesn't change.
 - **Viewer.** `viewer.admitted` means a browser or app with a valid grant joined a computer's signaling room. Opening the page again or reconnecting writes another line.
 - **Route.** `session.route-issued` means the server gave a viewer connection details for `direct`, `cloudflare` or `coturn` and passed the request to the computer. It doesn't mean that video connected. A session that falls back to another route writes a line for each one, so don't read these lines as finished sessions or relay minutes.
+
+- **Relay limit.** A refused reservation, a machine at its credential limit or a session cut short on renewal generates `session.relay-limit`. The event omits the IP address.
 
 Requests from another origin, sign-out, password changes and resets, email confirmation, pairing and refused viewers aren't recorded. With account mail on, confirming an address also signs the person in, and that sign-in has no line of its own.
 

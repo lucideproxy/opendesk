@@ -206,3 +206,15 @@ describe("registering a project", () => {
     expect(calls.some((call) => call.method === "POST")).toBe(false);
   });
 });
+
+test("relay usage shows the account reservation and limit in minutes", async () => {
+  const { RelayUsage } = await import("../src/screens/settings/relay-usage.tsx");
+  const calls = serve({
+    "GET /api/usage": () => json({ month: "2026-12", reservedSeconds: 622, limitSeconds: 1500 }),
+  });
+  await render(<RelayUsage userId="owner" />);
+  await see("10 min 22 s of 25 min");
+  expect(text()).toContain("UTC");
+  expect(calls[0]?.headers.get("x-opendesk-expected-user")).toBe("owner");
+  expect(document.querySelector("progress")?.value).toBe(622);
+});

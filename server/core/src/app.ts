@@ -20,6 +20,7 @@ import { pairingRoutes } from "./http/routes/pairings.ts";
 import { projectRoutes } from "./http/routes/projects.ts";
 import { RETIRE_PATH, retireRoutes } from "./http/routes/retire.ts";
 import { signalRoutes } from "./http/routes/signal.ts";
+import { usageRoutes } from "./http/routes/usage.ts";
 import { securityHeaders } from "./http/security-headers.ts";
 import { addressBucket } from "./limits/address.ts";
 import { withViewerAddress } from "./signaling/viewer-address.ts";
@@ -49,12 +50,22 @@ export function createApp(
     const { name, routes } = configuration;
     const branding = { ...configuration.branding, logo: brandAssetUrl("logo", brandAssets) };
     const signup = await isSignupOpen(database, configuration.signup);
-    const response: ServerConfig = { name, routes, signup, email: mailer !== null, branding };
+    const { securityEvents, relayMinutesPerMonth } = configuration;
+    const response: ServerConfig = {
+      name,
+      routes,
+      signup,
+      email: mailer !== null,
+      branding,
+      ...(securityEvents !== "off" && { securityEvents }),
+      ...(relayMinutesPerMonth !== null && { relayMetered: true }),
+    };
     return context.json(response);
   });
   app.route(AUTH_PATH, authRoutes(dependencies, auth, events));
   app.route("/api/pairings", pairingRoutes(dependencies, auth));
   app.route("/api/machines", machineRoutes(dependencies, auth));
+  app.route("/api/usage", usageRoutes(dependencies, auth));
   app.route("/api/devices", deviceRoutes(dependencies, auth));
   app.route("/api/projects", projectRoutes(dependencies, auth));
   app.route("/api/signal", signalRoutes({ ...dependencies, hub: signalingHub }));

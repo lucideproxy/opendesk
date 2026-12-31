@@ -25,6 +25,14 @@ export const ServerConfig = v.object({
   signup: v.boolean(),
   email: v.boolean(),
   branding: v.optional(Branding),
+  securityEvents: v.optional(v.picklist(["hashed", "ip"])),
+  relayMetered: v.optional(v.boolean()),
+});
+
+export const RelayAllowance = v.object({
+  month: v.string(),
+  reservedSeconds: v.number(),
+  limitSeconds: v.nullable(v.number()),
 });
 
 export const CreatePairingRequest = v.object({
@@ -129,6 +137,7 @@ export const ApiError = v.object({
   error: v.object({ code: ApiErrorCode, message: v.string() }),
 });
 
+export type RelayAllowance = v.InferOutput<typeof RelayAllowance>;
 export type Branding = v.InferOutput<typeof Branding>;
 export type ServerConfig = v.InferOutput<typeof ServerConfig>;
 export type CreatePairingRequest = v.InferOutput<typeof CreatePairingRequest>;

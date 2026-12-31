@@ -1,4 +1,4 @@
-import { MIN_PASSWORD_LENGTH } from "@opendesk/protocol";
+import { MIN_PASSWORD_LENGTH, type ServerConfig } from "@opendesk/protocol";
 import { cn } from "cn";
 import { type SyntheticEvent, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -25,6 +25,7 @@ type Step =
 type SignInProps = {
   name: string;
   onConfirmEmail?: (() => void) | undefined;
+  securityEvents?: ServerConfig["securityEvents"];
   signupAllowed: boolean;
   sendsEmail: boolean;
   onSignupChanged: () => Promise<void>;
@@ -34,6 +35,7 @@ const SIGNUP_CLOSED = "Sign-up has closed on this server. Sign in with an existi
 
 export function SignIn({
   name,
+  securityEvents,
   signupAllowed,
   sendsEmail,
   onSignupChanged,
@@ -125,6 +127,13 @@ export function SignIn({
             minLength={creating ? MIN_PASSWORD_LENGTH : 1}
             required
           />
+          {securityEvents ? (
+            <p className="text-muted-foreground text-sm">
+              {securityEvents === "ip"
+                ? "This server logs sign-in and connection activity, including your IP address, to detect abuse."
+                : "This server logs sign-in and connection activity with hashed account IDs to detect abuse."}
+            </p>
+          ) : null}
           {task.error ? <ErrorNotice message={task.error} /> : null}
           <PendingButton type="submit" pending={task.pending}>
             {creating ? "Create account" : "Sign in"}

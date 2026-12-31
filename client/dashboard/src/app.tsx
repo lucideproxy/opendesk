@@ -126,7 +126,12 @@ function SignedIn({ hostLogin, clearLogin, config, user, sessionId, onSignedOut 
           />
         ) : null}
         {page.name === "settings" ? (
-          <Settings login={login} email={user.email} onSignOut={signOut} />
+          <Settings
+            relayMetered={config.relayMetered === true}
+            login={login}
+            email={user.email}
+            onSignOut={signOut}
+          />
         ) : null}
         {page.name === "not-found" ? (
           <CenteredPage>
@@ -237,6 +242,7 @@ function Screens({ config, name }: { config: Resource<ServerConfig>; name: strin
       <SignIn
         onConfirmEmail={hostLogin ? () => keepHostLogin(hostLogin) : undefined}
         name={name}
+        securityEvents={config.data.securityEvents}
         signupAllowed={config.data.signup}
         sendsEmail={config.data.email}
         onSignupChanged={config.reload}

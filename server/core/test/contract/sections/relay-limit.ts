@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { RelayAllowance } from "@opendesk/protocol";
+import { ApiClient, expectBody, expectError } from "../support/client.ts";
 import { sessionRequest } from "../support/messages.ts";
 import {
   addProject,
@@ -47,6 +49,21 @@ export const totalRelayLimitSection: Section = ({ test }, server) => {
 
 export const relayLimitSection: Section = ({ describe, test }, server) => {
   describe("with a monthly relay limit", () => {
+    test("only the signed-in account can read its own UTC relay allowance", async () => {
+      const path = "/api/usage";
+      expectError(await new ApiClient(server()).get(path), 401, "unauthorized");
+      const issuer = await createDeviceUser(server());
+      assert.equal(await askOnce(server(), issuer), "session.ice");
+      const usage = expectBody(await issuer.client.get(path), 200, RelayAllowance);
+      assert.match(usage.month, /^\d{4}-\d{2}$/);
+      assert.equal(usage.reservedSeconds, 600);
+      assert.equal(usage.limitSeconds, 900);
+      const other = await signUp(server());
+      assert.equal(expectBody(await other.get(path), 200, RelayAllowance).reservedSeconds, 0);
+      const project = await projectClient(server(), await addProject(issuer.client), "user");
+      expectError(await project.client.get(path), 401, "unauthorized");
+    });
+
     test("reserves the time of a credential before handing it out", async () => {
       const issuer = await createDeviceUser(server());
       const machine = await pairHost(server(), issuer);

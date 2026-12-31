@@ -69,6 +69,17 @@ function recordingRoom(changes: Parameters<typeof createFakeRoom>[0] = {}) {
   return { ...recorder, room };
 }
 
+test.each(["hashed", "ip", "off"])(
+  "discloses the %s logging mode on the public config",
+  async (mode) => {
+    const running = await start(mode);
+    const response = await new ApiClient(running.server).get("/api/config");
+    expect((response.body as { securityEvents?: string }).securityEvents).toBe(
+      mode === "off" ? undefined : mode,
+    );
+  },
+);
+
 async function start(mode: string, mailed = false) {
   const lines: string[] = [];
   const mailer = mailed ? { send: () => {} } : null;

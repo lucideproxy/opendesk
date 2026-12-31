@@ -132,6 +132,23 @@ Without coturn you only need 80 and 443.
 
 Put `direct` first, with a relay after it for the networks that block it. That has the least delay and only uses the relay when it's needed. Putting a relay first keeps the viewer's IP address from the computer being controlled, at the price of some delay and relay traffic. It doesn't work the other way round: the computer still offers the viewer its own addresses.
 
+## Relay budgets
+
+For a limited trial, these example settings reserve at most 60 minutes per account within a 600-minute shared monthly allowance. Set real limits from your own budget.
+
+```dotenv
+RELAY_MINUTES_PER_MONTH=60
+RELAY_TOTAL_MINUTES_PER_MONTH=600
+RELAY_TTL_SECONDS=600
+SECURITY_EVENTS=hashed
+```
+
+A shared limit requires a smaller per-account limit. Projects charge their owner's allowance. Reservations count against the UTC month in which they were made. Direct connections still work after a relay limit is reached. Only enable [security events](security-events.md) after choosing who can see logs and how long to keep them. The sign-in page discloses logging. Raw IP addresses require `SECURITY_EVENTS=ip`.
+
+With both limits on, Cloudflare credentials reserve their full lifetime up front, up to ten minutes or the account limit, whichever is smaller. A successful early revocation returns unused time. A failed revocation keeps the reservation. Coturn always reserves ten minutes because issued credentials cannot be recalled. A smaller remaining allowance cannot start a coturn session. Active connections that outlast the initial reservation need additional minutes.
+
+**Settings → Relay usage** shows used and reserved time for the account. **Stats** in the viewer estimates bytes sent and received over the current connection, including direct traffic and reconnects. For provider traffic use [Cloudflare TURN analytics](https://developers.cloudflare.com/realtime/turn/analytics/) grouped by `keyId` and `customIdentifier` with `ingressBytes` and `egressBytes`. Keep analytics credentials on the operator side. For your own relays, measure transfer at each relay and apply [coturn capacity and allocation limits](https://github.com/coturn/coturn/blob/master/examples/etc/turnserver.conf). Time limits cannot guarantee a byte limit or a maximum invoice.
+
 ## Running coturn
 
 Set these in `.env`, then run `docker compose up -d`:

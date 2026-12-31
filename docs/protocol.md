@@ -19,6 +19,10 @@ This is the contract between the viewer SDK, the server and the host app. The sc
 
 `branding` holds `accent` (`#rrggbb`), `logo` (a path on the server), `helpUrl` (`https:` or `mailto:`) and `downloads` with `mac` and `windows` (`https:` links to installers). Each is `null` when the owner hasn't set it. Clients treat a missing `branding` as all `null`. On a server whose own origin is `http:`, its own links start with that instead.
 
+When configured, `securityEvents` discloses `hashed` or `ip` logging before sign-in. An absent field means the feature is off or the server is older. `relayMetered: true` enables the allowance panel. Account-authenticated `GET /api/usage` returns the UTC `month` as `YYYY-MM`, `reservedSeconds` and `limitSeconds` for that account. A null limit means relay time is unmetered. Project credentials cannot read account usage.
+
+Account clients send `x-opendesk-expected-user` with the ID of the account they opened. If another account is now signed in, the server rejects the management request or sign-out with 401. A project token cannot be combined with this header. Keep it intact through custom transports and proxies. Upgrade the server first because older servers ignore this optional header.
+
 ## Tokens
 
 | `typ`                  | Signed by                 | Claims                                                                                                                               |

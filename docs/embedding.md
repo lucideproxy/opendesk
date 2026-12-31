@@ -4,6 +4,8 @@ Your app keeps its own accounts and its own idea of who has paid. OpenDesk only 
 
 This guide is for an app with its own accounts. If people sign in with their OpenDesk account and you only want a different interface, you don't need a project key or a backend: see [your own interface for an OpenDesk server](#your-own-interface-for-an-opendesk-server).
 
+If you only need a “My computers” button across many sites, [start with a static link](hosted-integrations.md). It works without a project key.
+
 ## Run the example
 
 You need [Bun](https://bun.sh), an OpenDesk server ([self-hosted](self-hosting.md) or on [Cloudflare](setup.md#hosted-on-cloudflare)) and a computer running the [host app](setup.md#the-host-app).

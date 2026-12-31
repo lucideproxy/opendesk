@@ -112,3 +112,17 @@ describe("a server that sends email", () => {
     expect(sentTo(calls, RESET)).toEqual([{ email: EMAIL }]);
   });
 });
+
+test.each(["hashed", "ip"] as const)("discloses %s security logs before sign-in", async (mode) => {
+  await render(
+    <SignIn
+      name="OpenDesk"
+      signupAllowed
+      sendsEmail={false}
+      onSignupChanged={() => Promise.resolve()}
+      securityEvents={mode}
+    />,
+  );
+  expect(text()).toContain("to detect abuse");
+  expect(text().includes("IP address")).toBe(mode === "ip");
+});
