@@ -134,7 +134,7 @@ func BenchmarkEncodingBesideTheCapture(b *testing.B) {
 	}{{"no capture", nil}, {"capture holds the device", holdTheDevice}, {"capture yields", yieldTheDevice}}
 	for _, codec := range bench.codecs {
 		for _, capture := range captures {
-			b.Run(codec.Name()+"/"+capture.name, func(b *testing.B) {
+			runOnEncoderThread(b, codec.Name()+"/"+capture.name, func(b *testing.B) {
 				if capture.watch != nil {
 					watchWhile(b, bench.device, shown.Device, capture.watch)
 				}

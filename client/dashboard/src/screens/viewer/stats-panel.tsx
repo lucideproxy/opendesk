@@ -21,7 +21,7 @@ function rows(stats: SessionStats): [string, string][] {
   ];
   if (typeof stats.sentFps === "number")
     values.push(["Host output", `${Math.round(stats.sentFps)} fps`]);
-  values.push(["Decoded", `${Math.round(stats.fps)} fps`]);
+  values.push(["Frame rate", `${Math.round(stats.fps)} fps`]);
   if (typeof stats.renderedFps === "number")
     values.push(["Rendered", `${Math.round(stats.renderedFps)} fps`]);
   if (typeof stats.frameDropRate === "number")
