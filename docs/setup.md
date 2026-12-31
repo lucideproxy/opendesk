@@ -2,6 +2,14 @@
 
 ## Quick start
 
+[Download the desktop preview](https://opendesk.rip/download) on the computer you want to control. Windows may warn about the unsigned installer. The Mac app has no Developer ID or notarization and macOS may block it. Copy the app to Applications before opening it. Linux users can follow the [X11 guide](linux.md).
+
+On Mac and Windows the server field suggests `https://opendesk.rip` for existing accounts. For a self-hosted account, replace it with your own dashboard address before choosing **Connect**. You can use the same download with either server. An upgrade preserves your server. To switch later, choose **Unpair** in Settings, then **Change Server**.
+
+The preview offers manual update checks in Settings. Automatic updates are off by default. If you enable them, the host checks `https://opendesk.rip/updates.json` and fetches new packages from GitHub when idle. It verifies the signed file list and package digest before installation. These updates are separate from your server. Linux updates are manual.
+
+### Build from source
+
 To build OpenDesk from source you need the repository, [Bun](https://bun.sh) 1.4.4, and a computer running the host app.
 
 ```sh
@@ -13,7 +21,7 @@ bun install
 ## The host app
 
 1. Set up [your own server](self-hosting.md) or [the Cloudflare Worker](#hosted-on-cloudflare). When upgrading, deploy the matching API and dashboard together before installing the new host. Reload any open dashboard tabs. Computers already on the account stay registered.
-2. Install the host on the computer you want to control. Enter the dashboard address if prompted, then choose **Sign In**. Sign in or create an account in the browser. Check the computer name and account email, then choose **Add computer**. Only approve sign-ins you started yourself.
+2. Install the host on the computer you want to control. Enter your dashboard address, choose **Connect**, then **Sign In**. Sign in or create an account in the browser. Check the computer name and account email, then choose **Add computer**. Only approve sign-ins you started yourself.
 3. On your other device, open the same dashboard, sign in to the same account and select the computer to connect. The host keeps running when you close its window. Look in the Mac menu bar or beside the Windows clock to open it again.
 
 To hear the computer in the browser, turn on **Share sound** in the host's settings before connecting, then select **Sound** in the viewer. [The sound guide](audio.md) covers permissions and muting.

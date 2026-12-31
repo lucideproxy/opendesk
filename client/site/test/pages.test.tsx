@@ -18,7 +18,7 @@ function open(page: PageName) {
   return window.document;
 }
 
-describe.each(["home", "not-found"] as const)("%s page", (page) => {
+describe.each(["home", "download", "not-found"] as const)("%s page", (page) => {
   test("works under a policy without inline styles or scripts", () => {
     const { head, body } = renderPage(page, site);
     expect(`${head}${body}`).not.toMatch(/\sstyle=|<style|<script|\son[a-z]+=/);
@@ -80,4 +80,28 @@ describe("home page", () => {
 
 test("the missing page stays out of search results", () => {
   expect(renderPage("not-found", site).head).toContain('content="noindex"');
+});
+
+test("the preview links to versioned installers and explains where to sign in", () => {
+  const link = open("home").querySelector(".hero a");
+  expect(link?.getAttribute("href")).toBe("/download");
+  const page = open("download");
+  expect(page.querySelector("link[rel=canonical]")?.getAttribute("href")).toBe(
+    site.origin + "/download",
+  );
+  const base = site.githubUrl + "/releases/download/v0.1.0/";
+  for (const file of [
+    "OpenDesk-0.1.0-windows-setup.exe",
+    "OpenDesk-0.1.0-arm64-unsigned.dmg",
+    "OpenDesk-0.1.0-amd64-unsigned.dmg",
+    "opendesk-host-0.1.0-linux-amd64.tar.gz",
+    "opendesk-host-0.1.0-linux-arm64.tar.gz",
+    "SHA256SUMS",
+  ]) {
+    expect(page.querySelector(`a[href="${base}${file}"]`), file).not.toBeNull();
+  }
+  expect(page.querySelector("#mac")?.textContent).toContain("Developer ID");
+  expect(page.querySelector("#windows")?.textContent).toContain("unsigned");
+  expect(page.body.textContent).toContain("existing accounts");
+  expect(page.querySelector("a[href='/docs/self-hosting']")).not.toBeNull();
 });

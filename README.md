@@ -2,12 +2,12 @@
 
 Control a Mac, Windows PC or Linux desktop from a browser, including on a phone or tablet. OpenDesk streams video, audio and input over WebRTC. It connects directly when possible and can fall back to a TURN relay.
 
-**Preview.** Build from source. Linux requires X11. OpenDesk has not had an independent security audit.
+**[Download the desktop preview](https://opendesk.rip/download)** or [build from source](docs/setup.md). The Windows installer is unsigned and the Mac app has no Developer ID. Linux requires X11. OpenDesk has not had an independent security audit.
 
 ## Quick start
 
 1. Set up a server with [Docker Compose](docs/self-hosting.md) or [Cloudflare Workers](docs/setup.md#hosted-on-cloudflare). Create the first account before opening the server to others.
-2. [Install the host](docs/setup.md#the-host-app) on the computer you want to control. Choose **Sign In** and approve the computer in your browser.
+2. Install the host on the computer you want to control. Replace the suggested `opendesk.rip` address with your server and choose **Connect**. Choose **Sign In** and approve the computer in your browser.
 3. Open the dashboard on another device, sign in to the same account and choose **Connect**. Only approve computers you recognize.
 
 [Viewer controls](docs/setup.md#using-the-browser-viewer) · [Sound](docs/audio.md) · [Game controllers](docs/gamepad.md)

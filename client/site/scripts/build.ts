@@ -76,10 +76,7 @@ await Promise.all([
   ...Array.from(files, ([path, contents]) => Bun.write(resolve(output, path.slice(1)), contents)),
   Bun.write(
     resolve(output, "sitemap.xml"),
-    sitemap(
-      site.origin,
-      pages.map((page) => page.url),
-    ),
+    sitemap(site.origin, ["/download", ...pages.map((page) => page.url)]),
   ),
   Bun.write(resolve(output, "robots.txt"), robots(site.origin)),
   rm(serverOutput, { recursive: true }),

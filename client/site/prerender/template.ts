@@ -2,7 +2,11 @@ import type { RenderedPage } from "../src/render.tsx";
 
 const SLOTS = { head: "{{head}}", body: "{{body}}" };
 
-export const PAGES = { "index.html": "home", "404.html": "not-found" } as const;
+export const PAGES = {
+  "index.html": "home",
+  "download.html": "download",
+  "404.html": "not-found",
+} as const;
 
 export type PageFile = keyof typeof PAGES;
 

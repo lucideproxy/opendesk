@@ -8,7 +8,9 @@ The viewer sees **the entire X11 root screen**, including all monitors in an ext
 
 Install FFmpeg with the `x11grab` input, `libx264` encoder and `tee`, `framecrc`, `h264` and `rawvideo` muxers. Control needs XTEST, the standard Linux evdev key layout and `xdotool` for typing text. XFIXES supplies cursor images. On Debian or Ubuntu, install the runtime packages with `apt install ffmpeg xdotool`.
 
-From the repository root with the Go version specified in `host/go.mod`, build for your Linux machine.
+Download the [Linux preview](https://opendesk.rip/download#linux) for your processor, extract it and open a terminal in the extracted directory. To update, stop the host and replace the binary. The packaged host uses `https://opendesk.rip` on first run unless you pass `--server`. Saved registrations keep their original address.
+
+Alternatively, build it from the repository root with the Go version specified in `host/go.mod`.
 
 ```sh
 cd host

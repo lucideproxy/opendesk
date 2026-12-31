@@ -1,0 +1,96 @@
+.downloads {
+  padding-block: 24px 56px;
+}
+.downloads header {
+  text-align: center;
+}
+.downloads header img {
+  margin: 0 auto 16px;
+}
+.downloads h1 {
+  font: 400 clamp(34px, 7vw, 64px)/1 var(--font-pixel);
+  letter-spacing: -0.03em;
+}
+.downloads h2 {
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+.downloads p {
+  color: var(--ink-2);
+  margin-top: 10px;
+  line-height: 1.55;
+}
+.downloads p a {
+  color: var(--ink);
+  text-underline-offset: 3px;
+}
+.downloads p a:hover {
+  color: var(--accent-400);
+}
+.downloads .release-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-block: 22px 32px;
+  font-size: 14px;
+}
+.release-links strong {
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  padding: 4px 10px;
+  border-radius: var(--radius-control);
+}
+.builds {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.builds section {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  padding: 20px;
+}
+.builds section:target {
+  border-color: var(--accent-400);
+}
+.builds p {
+  font-size: 14px;
+}
+.builds .platform {
+  margin-top: 2px;
+  color: var(--ink);
+}
+.build-links {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding-top: 24px;
+}
+.build-links a {
+  flex: 1 0 auto;
+}
+.start-host {
+  max-width: 660px;
+  margin: 0 auto;
+}
+.start-host h2 {
+  margin-top: 32px;
+}
+@media (max-width: 920px) {
+  .builds {
+    grid-template-columns: 1fr;
+  }
+  .downloads {
+    max-width: 660px;
+  }
+  .build-links {
+    padding-top: 16px;
+  }
+}

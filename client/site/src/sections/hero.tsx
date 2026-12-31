@@ -17,8 +17,8 @@ export function Hero({ site }: { site: SiteConfig }) {
         </h1>
         <p>Free, open-source remote desktop for Windows, macOS and Linux</p>
         <div className="hero-actions">
-          <a href="#self-host" className={buttonClass({ variant: "primary", size: "lg" })}>
-            Host it yourself
+          <a href="/download" className={buttonClass({ variant: "primary", size: "lg" })}>
+            Download OpenDesk
           </a>
           <a href={site.githubUrl} className={buttonClass({ variant: "secondary", size: "lg" })}>
             View on GitHub

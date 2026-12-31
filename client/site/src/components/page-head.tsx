@@ -33,16 +33,21 @@ export function PageHead({ page, site }: Props) {
       </>
     );
   }
-  const url = `${site.origin}/`;
+  const download = page === "download";
+  const url = `${site.origin}/${download ? "download" : ""}`;
+  const title = download ? "Download OpenDesk for Windows, Mac and Linux" : TITLE;
+  const description = download
+    ? "Get the OpenDesk desktop preview. Install the host on the computer you want to control and sign in through your own server or opendesk.rip."
+    : DESCRIPTION;
   return (
     <>
-      <title>{TITLE}</title>
-      <meta name="description" content={DESCRIPTION} />
+      <title>{title}</title>
+      <meta name="description" content={description} />
       <link rel="canonical" href={url} />
       <meta property="og:type" content="website" />
       <meta property="og:site_name" content={site.name} />
-      <meta property="og:title" content={TITLE} />
-      <meta property="og:description" content={DESCRIPTION} />
+      <meta property="og:title" content={title} />
+      <meta property="og:description" content={description} />
       <meta property="og:url" content={url} />
       <SocialImage site={site} />
     </>

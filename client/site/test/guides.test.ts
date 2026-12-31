@@ -21,7 +21,11 @@ afterAll(() => window.happyDOM.close());
 test("the homepage and guides link to existing files, pages and sections", () => {
   const targets = new Map<string, Set<string>>();
   const links: URL[] = [];
-  for (const { url, body } of [home, ...rendered]) {
+  for (const { url, body } of [
+    home,
+    { ...renderPage("download", site), url: "/download" },
+    ...rendered,
+  ]) {
     window.document.body.innerHTML = body;
     const ids = Array.from(window.document.querySelectorAll("[id]"), (el) => el.id);
     expect(new Set(ids).size).toBe(ids.length);

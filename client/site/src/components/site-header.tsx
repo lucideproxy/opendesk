@@ -16,7 +16,7 @@ export function SiteHeader({ site }: { site: SiteConfig }) {
             <a href="/#embed">Embed</a>
           </li>
           <li>
-            <a href={site.githubUrl}>GitHub</a>
+            <a href="/download">Download</a>
           </li>
           <li>
             <a href="/docs/">Docs</a>
