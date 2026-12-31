@@ -3,8 +3,11 @@
 package windows
 
 import (
+	"errors"
 	"testing"
 	"time"
+
+	"golang.org/x/sys/windows"
 
 	"github.com/lucideproxy/opendesk/host/internal/media"
 	"github.com/lucideproxy/opendesk/host/internal/media/bgra"
@@ -79,6 +82,18 @@ func newHardwareBench(b *testing.B) *hardwareBench {
 	return made
 }
 
+func runOnEncoderThread(b *testing.B, name string, run func(b *testing.B)) {
+	b.Helper()
+	b.Run(name, func(b *testing.B) {
+		leave, err := mediaFoundation{}.EnterThread()
+		if err != nil {
+			b.Fatal(err)
+		}
+		b.Cleanup(leave)
+		run(b)
+	})
+}
+
 func (h *hardwareBench) measure(b *testing.B, codec encoding.Codec, fps int) {
 	b.Helper()
 	settings := pipeline.EncoderSettings{
@@ -93,20 +108,24 @@ func (h *hardwareBench) measure(b *testing.B, codec encoding.Codec, fps int) {
 	}
 	defer session.Close()
 	screen := newMovingScreen(b, h.device, settings.Size)
-	var samples []time.Duration
+	var submits, encodes, totals []time.Duration
 	dropped, late := 0, 0
 	began := time.Now()
 	for index := range warmupPictures + b.N {
 		if fps > 0 {
 			time.Sleep(time.Until(began.Add(time.Duration(index) * pipeline.FrameInterval(fps))))
 		}
+		if index == warmupPictures {
+			b.ResetTimer()
+		}
+		started := time.Now()
 		shown, err := screen.picture(index)
 		if err != nil {
 			b.Fatal(err)
 		}
 		submitted := time.Now()
 		unit, err := session.Encode(shown)
-		took := time.Since(submitted)
+		ended := time.Now()
 		shown.Release()
 		if err != nil {
 			b.Fatal(err)
@@ -114,16 +133,20 @@ func (h *hardwareBench) measure(b *testing.B, codec encoding.Codec, fps int) {
 		if index < warmupPictures {
 			continue
 		}
-		samples = append(samples, took)
+		submits = append(submits, submitted.Sub(started))
+		encodes = append(encodes, ended.Sub(submitted))
+		totals = append(totals, ended.Sub(started))
 		if unit.Dropped() {
 			dropped++
 		}
-		if took > pipeline.FrameInterval(settings.FPS) {
+		if ended.Sub(started) > pipeline.FrameInterval(settings.FPS) {
 			late++
 		}
 	}
 	b.StopTimer()
-	reportSpread(b, "encode", mediatest.SpreadOf(samples))
+	reportSpread(b, "submit", mediatest.SpreadOf(submits))
+	reportSpread(b, "encode", mediatest.SpreadOf(encodes))
+	reportSpread(b, "total", mediatest.SpreadOf(totals))
 	b.ReportMetric(float64(late)*100/float64(b.N), "late-%")
 	b.ReportMetric(float64(dropped), "dropped")
 }
@@ -144,7 +167,68 @@ func BenchmarkHardwareEncoders(b *testing.B) {
 	}{{"60 fps", 60}, {"120 fps", 120}, {"without pauses", 0}}
 	for _, codec := range bench.codecs {
 		for _, pace := range paces {
-			b.Run(codec.Name()+"/"+pace.name, func(b *testing.B) { bench.measure(b, codec, pace.fps) })
+			runOnEncoderThread(b, codec.Name()+"/"+pace.name, func(b *testing.B) { bench.measure(b, codec, pace.fps) })
 		}
+	}
+}
+
+func BenchmarkConversion(b *testing.B) {
+	device := openVideoDevice(b)
+	b.Cleanup(boost.Acquire())
+	runOnEncoderThread(b, "desktop to video", func(b *testing.B) {
+		screen := newMovingScreen(b, device, fullHD.Size)
+		var converting, reading []time.Duration
+		for index := range warmupPictures + b.N {
+			if index == warmupPictures {
+				b.ResetTimer()
+			}
+			started := time.Now()
+			shown, err := screen.picture(index)
+			if err != nil {
+				b.Fatal(err)
+			}
+			finished := readBack(b, shown)
+			again := readBack(b, shown)
+			shown.Release()
+			if index >= warmupPictures {
+				converting = append(converting, finished.Sub(started)-again.Sub(finished))
+				reading = append(reading, again.Sub(finished))
+			}
+		}
+		b.StopTimer()
+		reportSpread(b, "convert", mediatest.SpreadOf(converting))
+		reportSpread(b, "read", mediatest.SpreadOf(reading))
+	})
+}
+
+func readBack(b *testing.B, shown *surface.Surface) (finished time.Time) {
+	b.Helper()
+	if shown.Hardware() == nil {
+		b.Fatal("the picture was converted without the graphics adapter")
+	}
+	if _, err := shown.Hardware().Read(); err != nil {
+		b.Fatal(err)
+	}
+	return time.Now()
+}
+
+func TestEveryBenchmarkEntersItsOwnThread(t *testing.T) {
+	const alreadyEntered = windows.Errno(1)
+	runs := 0
+	result := testing.Benchmark(func(b *testing.B) {
+		enterApartment(b)
+		runOnEncoderThread(b, "nested", func(b *testing.B) {
+			runs++
+			err := windows.CoInitializeEx(0, windows.COINIT_MULTITHREADED|windows.COINIT_DISABLE_OLE1DDE)
+			if err == nil || errors.Is(err, alreadyEntered) {
+				windows.CoUninitialize()
+			}
+			if !errors.Is(err, alreadyEntered) {
+				t.Errorf("the thread of the benchmark was not prepared: %v", err)
+			}
+		})
+	})
+	if runs == 0 {
+		t.Fatalf("no benchmark ran: %v", result)
 	}
 }
