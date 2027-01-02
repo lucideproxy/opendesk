@@ -1,8 +1,0 @@
-{$DOMAIN} {
-	encode zstd gzip
-	reverse_proxy server:8080
-}
-
-{$TURN_DOMAIN} {
-	respond 404
-}

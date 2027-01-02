@@ -1,4 +1,0 @@
-PUBLIC_ORIGIN="http://localhost:8787"
-AUTH_SECRET="replace-with-32-or-more-random-characters"
-TURN_KEY_ID=""
-TURN_KEY_API_TOKEN=""

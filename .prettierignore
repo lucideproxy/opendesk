@@ -1,6 +1,0 @@
-bun.lock
-**/drizzle/**
-**/migrations/**
-**/worker-configuration.d.ts
-shared/fixtures/**
-client/site/public/updates.json

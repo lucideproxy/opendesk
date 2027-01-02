@@ -1,1 +1,0 @@
-ALTER TABLE `relay_leases` ADD `guard_keys` text;
